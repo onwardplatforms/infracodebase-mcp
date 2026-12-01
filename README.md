@@ -102,7 +102,7 @@ A few terms show up throughout the tools.
 
 ## Tools
 
-The server gives your agent 30 tools, grouped into eight areas. Your saved session is loaded and refreshed locally, so credentials never appear in tool arguments or MCP configuration. When in doubt, start with `get_workspace_context`. Called with no arguments it detects the repo from the client's workspace root or the directory the server was started in, and tells the agent everything it needs to know about that repo. Read-only tools are annotated as such, so clients that honor MCP annotations can run them without a permission prompt.
+The server gives your agent 31 tools, grouped into eight areas. Your saved session is loaded and refreshed locally, so credentials never appear in tool arguments or MCP configuration. When in doubt, start with `get_workspace_context`. Called with no arguments it detects the repo from the client's workspace root or the directory the server was started in, and tells the agent everything it needs to know about that repo. Read-only tools are annotated as such, so clients that honor MCP annotations can run them without a permission prompt.
 
 ### Workspace
 
@@ -176,13 +176,14 @@ When the repository does not exist yet (an empty directory, or a remote nobody c
 
 ### Workflows
 
-A workflow is a procedure your team runs the same way every time. An agent in infracodebase Work does its steps, a rule or policy checks each result, and people approve where a person must sign off. Your agent can find one, start it, and read how it went; infracodebase carries out the run, so it keeps going after the call returns and shows up in the app like any other run. Approvals happen in the app, by someone with permission to approve: no tool here can approve a step.
+A workflow is a procedure your team runs the same way every time. An agent in infracodebase Work does its steps, a rule or policy checks each result, and people approve where a person must sign off. Your agent can find one, start it, read how it went, and once what a failed run found is fixed, re-run it as the next attempt; infracodebase carries out the run, so it keeps going after the call returns and shows up in the app like any other run. Approvals happen in the app, by someone with permission to approve: no tool here can approve a step.
 
 | Tool | What it does | Key inputs |
 | --- | --- | --- |
 | `list_workflows` | See the workflows a workspace can start, with each one's inputs and steps: how each step is checked, which connections it uses, and when each path of a decision is taken. | `workspace_id` |
 | `start_workflow` | Start a workflow with its inputs. Returns the run, a link to share, and the request ID that makes a retry safe. | `workspace_id`, `slug`, `inputs`, `request_id?`, `external_reference?` |
 | `get_workflow_run` | Read a run: the current step, what it's waiting for, and its verified result once it finishes. | `workspace_id`, `run_id` |
+| `rerun_workflow` | Start a finished run again as its next attempt, once what it found is fixed. Every step runs again on the current code; `attempt`, `retry_of` and `retried_by` link the attempts. | `workspace_id`, `run_id`, `request_id?`, `note?` |
 
 Most workspace-scoped tools also take an optional `enterprise_id`. It lets the server skip an extra lookup, and you can leave it out.
 

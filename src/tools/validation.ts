@@ -614,6 +614,29 @@ export const TOOL_SHAPES = {
     run_id: z.string().uuid().describe("The run's ID, from start_workflow."),
     ...enterpriseHint,
   },
+
+  rerun_workflow: {
+    workspace_id: z.string().min(1).describe("Workspace ID."),
+    run_id: z
+      .string()
+      .uuid()
+      .describe("The finished run to start again. It must be the latest attempt (no retried_by)."),
+    request_id: z
+      .string()
+      .uuid()
+      .describe(
+        "A UUID for this request. Retrying with the same ID returns the attempt it started " +
+          "instead of starting another. Omit it and one is generated and returned; reuse that " +
+          "one if you retry."
+      )
+      .optional(),
+    note: z
+      .string()
+      .max(2000)
+      .describe("What changed since the last attempt, in a sentence. Shown with the new run.")
+      .optional(),
+    ...enterpriseHint,
+  },
 } as const;
 
 export type ToolName = keyof typeof TOOL_SHAPES;
@@ -673,6 +696,8 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     "List the published workflows a workspace can start: procedures an agent in infracodebase Work carries out step by step, where a rule or policy checks each result and people approve where a person must sign off. Each workflow comes with its inputs (key, type, whether required, choices) and its steps in order: what each step does, how it's checked, which connections it uses, and for a decision, each path and when it's taken. `can_run` says whether the caller may start them. Use it before start_workflow to find the right workflow and its required inputs.",
   start_workflow:
     "Start a published workflow in a workspace with structured inputs. The run is carried out by infracodebase, not by you: it continues after this call returns, and the same run is visible in the app and through the API. Fill the inputs from what the user asked for and ask them for any required input you don't have. Returns the run with `run_url` to share, `request_id` (reuse it if you retry, so the run isn't started twice), any `warnings` found at start, and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
+  rerun_workflow:
+    "Start a finished workflow run again as its next attempt, after what it found was fixed: the same workflow and inputs, on the repository as it is now, with the workflow's latest published version. Every step runs again with its own checks, so the new run's result covers the current code. Only the latest attempt of a run can be re-run, once it has finished. Returns the new run with `attempt` and `retry_of`, `run_url` to share, `request_id` (reuse it if you retry), and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
   get_workflow_run:
     "Read a workflow run: its status, the current step, what it's waiting for (an approval, an answer, an outside system, or a person to fix a problem), each step's status, and, once it finishes, its verified result. Call it once when the user asks or later on; never in a loop. The response's `next` says what to tell the user.",
   update_workspace_resources:
@@ -762,4 +787,6 @@ export const TOOL_ANNOTATIONS: Record<ToolName, ToolAnnotations> = {
   get_workflow_run: readOnly("Get workflow run"),
   // Starts work that acts on the workspace's connections; a retry with the same request ID is a no-op.
   start_workflow: writes("Start workflow", { destructive: false, idempotent: true }),
+  // Starts the next attempt; a retry with the same request ID is a no-op.
+  rerun_workflow: writes("Re-run workflow", { destructive: false, idempotent: true }),
 };

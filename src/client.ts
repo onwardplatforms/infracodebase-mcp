@@ -590,6 +590,28 @@ export class InfracodebaseClient {
     });
   }
 
+  /**
+   * Start a finished run again as its next attempt, with the same inputs and
+   * reference. Retrying with the same `clientId` returns the attempt it
+   * started; a run already re-run, or still going, is a 409.
+   */
+  async rerunWorkflowRun(
+    enterpriseId: string,
+    workspaceId: string,
+    runId: string,
+    body: { client_id: string; note?: string }
+  ) {
+    return this.request<{
+      conversation_id: string | null;
+      workflow_run: Record<string, unknown>;
+      warnings: string[];
+    }>(
+      "POST",
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}/rerun`,
+      { body }
+    );
+  }
+
   async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string) {
     return this.request<Record<string, unknown>>(
       "GET",
