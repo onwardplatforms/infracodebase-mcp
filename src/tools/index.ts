@@ -41,6 +41,9 @@ import { setupWorkspace } from "./setup_workspace.js";
 import { createWorkspace } from "./create_workspace.js";
 import { linkWorkspaceToRepo } from "./link_workspace_to_repo.js";
 import { updateWorkspaceResources } from "./update_workspace_resources.js";
+import { listWorkflows } from "./list_workflows.js";
+import { startWorkflow } from "./start_workflow.js";
+import { getWorkflowRun } from "./get_workflow_run.js";
 
 /** Every tool registered on the server, in registration order. */
 export const TOOLS: ToolDef[] = [
@@ -78,6 +81,10 @@ export const TOOLS: ToolDef[] = [
   createWorkspace,
   linkWorkspaceToRepo,
   updateWorkspaceResources,
+  // Workflows
+  listWorkflows,
+  startWorkflow,
+  getWorkflowRun,
 ];
 
 /** Register every tool in {@link TOOLS} on the server. */

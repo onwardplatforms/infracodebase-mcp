@@ -552,6 +552,50 @@ export class InfracodebaseClient {
       }
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Workflows
+  // ---------------------------------------------------------------------------
+
+  /** Published workflows this workspace can start, with their inputs and steps. */
+  async listWorkflows(enterpriseId: string, workspaceId: string) {
+    return this.request<{ can_run: boolean; data: Array<Record<string, unknown>> }>(
+      "GET",
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflows`
+    );
+  }
+
+  /**
+   * Start a published workflow. Retrying with the same `clientId` and inputs
+   * returns the original run; different inputs under the same ID are a 409.
+   */
+  async startWorkflowRun(
+    enterpriseId: string,
+    workspaceId: string,
+    body: {
+      client_id: string;
+      run: {
+        slug: string;
+        inputs: Record<string, unknown>;
+        external_reference?: Record<string, string>;
+      };
+    }
+  ) {
+    return this.request<{
+      conversation_id: string | null;
+      workflow_run: Record<string, unknown>;
+      warnings: string[];
+    }>("POST", `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs`, {
+      body,
+    });
+  }
+
+  async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string) {
+    return this.request<Record<string, unknown>>(
+      "GET",
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}`
+    );
+  }
 }
 
 // -----------------------------------------------------------------------------
