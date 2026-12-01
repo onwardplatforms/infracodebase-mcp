@@ -33,11 +33,22 @@ export const NEXT = {
     "The run finished. Report result.verdict and result.summary to the user. `verified` means " +
     "every step that ran passed its check; anything else is not a success. Share run_url for the " +
     "full record, and result.evidence_url for how each check was verified.",
+  notVerified:
+    "The run finished without passing. Report result.summary to the user: it says which step " +
+    "didn't pass and what its check saw. Its verdict stands; nothing resumes it. Once what it " +
+    "found is fixed (by the user, or by you in their repository and pushed), call rerun_workflow " +
+    "with this run's ID to check again as the next attempt. Never re-run without a change: it " +
+    "would find the same thing.",
+  superseded:
+    "This run was re-run: a newer attempt carries on from it (retried_by). Read that one with " +
+    "get_workflow_run, and re-run that one if needed, not this one.",
   cancelled: "The run was cancelled. Nothing more will run. Share run_url for what was recorded.",
 } as const;
 
 export function runNext(run: Run): string {
-  if (run.status === "completed" || run.status === "failed") return NEXT.finished;
+  if (run.retried_by) return NEXT.superseded;
+  if (run.status === "completed" && run.outcome === "succeeded") return NEXT.finished;
+  if (run.status === "completed" || run.status === "failed") return NEXT.notVerified;
   if (run.status === "cancelled") return NEXT.cancelled;
   if (run.status === "needs_attention") return NEXT.attention;
   switch (run.waiting_for?.kind) {
@@ -61,6 +72,9 @@ export function runView(run: Run) {
     id: run.id,
     workflow: run.slug,
     version: run.workflow_version,
+    attempt: run.attempt ?? 1,
+    retry_of: run.retry_of ?? null,
+    retried_by: run.retried_by ?? null,
     status: run.status,
     outcome: run.outcome ?? null,
     summary: run.summary ?? null,

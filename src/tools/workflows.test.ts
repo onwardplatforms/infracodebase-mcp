@@ -3,6 +3,7 @@ import { mockClient, mockContext } from "../test-helpers.js";
 import { listWorkflows, LIST_NEXT, CANNOT_RUN_NEXT } from "./list_workflows.js";
 import { startWorkflow } from "./start_workflow.js";
 import { getWorkflowRun } from "./get_workflow_run.js";
+import { rerunWorkflow } from "./rerun_workflow.js";
 import { NEXT, runNext } from "./workflow-run.js";
 
 const workflow = {
@@ -126,6 +127,14 @@ describe("get_workflow_run", () => {
     expect(result).toMatchObject({ status: "completed", result: { verdict: "verified" }, next: NEXT.finished });
   });
 
+  it("tells the agent a failed run stands, and to re-run it only after a fix", () => {
+    const failed = apiRun({ status: "completed", outcome: "failed", result: { verdict: "not_verified" } });
+    expect(runNext(failed)).toBe(NEXT.notVerified);
+    expect(NEXT.notVerified).toContain("rerun_workflow");
+    // A run already re-run points to its newer attempt instead.
+    expect(runNext({ ...failed, retried_by: "1b2c3d4e-0000-4000-8000-000000000000" })).toBe(NEXT.superseded);
+  });
+
   it("guides the agent by what the run is waiting for", () => {
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: true } }))).toBe(NEXT.approval);
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: false } }))).toBe(NEXT.noApprovers);
@@ -134,5 +143,37 @@ describe("get_workflow_run", () => {
     expect(runNext(apiRun({ status: "needs_attention", waiting_for: { kind: "attention" } }))).toBe(NEXT.attention);
     expect(runNext(apiRun({ status: "cancelled", waiting_for: null }))).toBe(NEXT.cancelled);
     expect(runNext(apiRun({ status: "queued", waiting_for: { kind: "start" } }))).toBe(NEXT.inProgress);
+  });
+});
+
+describe("rerun_workflow", () => {
+  it("starts the next attempt with the caller's request ID and note, linked to the run it repeats", async () => {
+    const runId = apiRun().id;
+    const next = apiRun({ id: "2b2c3d4e-0000-4000-8000-000000000002", attempt: 2, retry_of: runId, status: "queued" });
+    const rerun = vi.fn().mockResolvedValue({ conversation_id: "c", workflow_run: next, warnings: [] });
+    const requestId = "0f0e0d0c-0b0a-4908-8706-050403020100";
+    const result = (await rerunWorkflow.run(ctxWith({ rerunWorkflowRun: rerun }), {
+      workspace_id: "ws_1",
+      run_id: runId,
+      request_id: requestId,
+      note: "Added versions.tf.",
+    })) as Record<string, any>;
+    expect(rerun).toHaveBeenCalledWith("ent_1", "ws_1", runId, {
+      client_id: requestId,
+      note: "Added versions.tf.",
+    });
+    expect(result.request_id).toBe(requestId);
+    expect(result.run).toMatchObject({ attempt: 2, retry_of: runId, retried_by: null, status: "queued" });
+    expect(result.next).toBe(NEXT.inProgress);
+  });
+
+  it("generates a request ID when none is given and sends no empty note", async () => {
+    const rerun = vi.fn().mockResolvedValue({ conversation_id: "c", workflow_run: apiRun({ attempt: 2 }), warnings: [] });
+    const result = (await rerunWorkflow.run(ctxWith({ rerunWorkflowRun: rerun }), {
+      workspace_id: "ws_1",
+      run_id: apiRun().id,
+    })) as Record<string, any>;
+    expect(result.request_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(rerun.mock.calls[0][3]).toEqual({ client_id: result.request_id });
   });
 });

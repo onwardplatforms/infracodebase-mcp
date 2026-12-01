@@ -44,6 +44,7 @@ import { updateWorkspaceResources } from "./update_workspace_resources.js";
 import { listWorkflows } from "./list_workflows.js";
 import { startWorkflow } from "./start_workflow.js";
 import { getWorkflowRun } from "./get_workflow_run.js";
+import { rerunWorkflow } from "./rerun_workflow.js";
 
 /** Every tool registered on the server, in registration order. */
 export const TOOLS: ToolDef[] = [
@@ -85,6 +86,7 @@ export const TOOLS: ToolDef[] = [
   listWorkflows,
   startWorkflow,
   getWorkflowRun,
+  rerunWorkflow,
 ];
 
 /** Register every tool in {@link TOOLS} on the server. */
