@@ -102,7 +102,7 @@ A few terms show up throughout the tools.
 
 ## Tools
 
-The server gives your agent 27 tools, grouped into seven areas. Your saved session is loaded and refreshed locally, so credentials never appear in tool arguments or MCP configuration. When in doubt, start with `get_workspace_context`. Called with no arguments it detects the repo from the client's workspace root or the directory the server was started in, and tells the agent everything it needs to know about that repo. Read-only tools are annotated as such, so clients that honor MCP annotations can run them without a permission prompt.
+The server gives your agent 30 tools, grouped into eight areas. Your saved session is loaded and refreshed locally, so credentials never appear in tool arguments or MCP configuration. When in doubt, start with `get_workspace_context`. Called with no arguments it detects the repo from the client's workspace root or the directory the server was started in, and tells the agent everything it needs to know about that repo. Read-only tools are annotated as such, so clients that honor MCP annotations can run them without a permission prompt.
 
 ### Workspace
 
@@ -173,6 +173,16 @@ When the repository does not exist yet (an empty directory, or a remote nobody c
 | `create_workspace` | Create a workspace, and optionally attach rules and link a repo. | `enterprise_id`, `name`, resource and repo fields (optional) |
 | `link_workspace_to_repo` | Connect a workspace to a repo (any provider) so every push gets checked. | `workspace_id`, `connection_id`, `repo_path`, `branch` |
 | `update_workspace_resources` | Attach or detach rulesets, MCP servers, or workflows on a workspace. | `workspace_id`, add and remove id lists |
+
+### Workflows
+
+A workflow is a procedure your team runs the same way every time. An agent in infracodebase Work does its steps, a rule or policy checks each result, and people approve where a person must sign off. Your agent can find one, start it, and read how it went; infracodebase carries out the run, so it keeps going after the call returns and shows up in the app like any other run. Approvals happen in the app, by someone with permission to approve: no tool here can approve a step.
+
+| Tool | What it does | Key inputs |
+| --- | --- | --- |
+| `list_workflows` | See the workflows a workspace can start, with each one's inputs and steps: how each step is checked, which connections it uses, and when each path of a decision is taken. | `workspace_id` |
+| `start_workflow` | Start a workflow with its inputs. Returns the run, a link to share, and the request ID that makes a retry safe. | `workspace_id`, `slug`, `inputs`, `request_id?`, `external_reference?` |
+| `get_workflow_run` | Read a run: the current step, what it's waiting for, and its verified result once it finishes. | `workspace_id`, `run_id` |
 
 Most workspace-scoped tools also take an optional `enterprise_id`. It lets the server skip an extra lookup, and you can leave it out.
 
