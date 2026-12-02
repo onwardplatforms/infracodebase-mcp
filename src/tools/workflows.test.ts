@@ -199,3 +199,30 @@ describe("a notify step in a run", () => {
     expect(view.steps[0]).toMatchObject({ kind: "notify", notified: ["Ana Ruiz"], not_notified: ["Lee Park"] });
   });
 });
+
+describe("guidance for how a run ended", () => {
+  it("tells the agent what a rejection or a platform failure means, and not to treat either as a failed check", () => {
+    expect(runNext(apiRun({ status: "completed", outcome: "rejected", result: { verdict: "rejected" } }))).toBe(
+      NEXT.rejected
+    );
+    expect(runNext(apiRun({ status: "failed", outcome: null, result: { verdict: "failed" } }))).toBe(NEXT.failed);
+    expect(NEXT.finished).not.toContain("share result.evidence_url");
+  });
+});
+
+describe("a start that fails before it answers", () => {
+  it("keeps the request ID in the error so a retry can't start a second run", async () => {
+    const { keepRequestId } = await import("./workflow-run.js");
+    await expect(
+      keepRequestId("req-1", async () => {
+        throw new Error("The request timed out.");
+      })
+    ).rejects.toThrow('pass request_id "req-1"');
+    // A refusal that started nothing is passed through as is.
+    await expect(
+      keepRequestId("req-2", async () => {
+        throw new Error("That workflow isn't available. [workflow_not_found, HTTP 404]");
+      })
+    ).rejects.toThrow(/^That workflow isn't available\. \[workflow_not_found, HTTP 404\]$/);
+  });
+});

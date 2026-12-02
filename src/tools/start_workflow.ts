@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ToolDef } from "./helpers.js";
-import { runNext, runView } from "./workflow-run.js";
+import { keepRequestId, runNext, runView } from "./workflow-run.js";
 
 /**
  * Start a published workflow. The request ID makes a retry safe: the same ID
@@ -12,14 +12,14 @@ export const startWorkflow: ToolDef = {
   async run(ctx, a) {
     const enterpriseId = await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id);
     const requestId: string = a.request_id ?? randomUUID();
-    const result = await ctx.client.startWorkflowRun(enterpriseId, a.workspace_id, {
+    const result = await keepRequestId(requestId, () => ctx.client.startWorkflowRun(enterpriseId, a.workspace_id, {
       client_id: requestId,
       run: {
         slug: a.slug,
         inputs: a.inputs ?? {},
         ...(a.external_reference ? { external_reference: a.external_reference } : {}),
       },
-    });
+    }));
     const run = runView(result.workflow_run);
     return {
       request_id: requestId,
