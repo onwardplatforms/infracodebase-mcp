@@ -711,6 +711,10 @@ function hintFor(
       ? `This login does not include write access. Run \`infracodebase login --api-url ${baseUrl}\` again to reconnect.`
       : `This token is read-only. Creating or linking workspaces and attaching rulesets need a "Read and write" token from ${origin}/settings/tokens; ask the user to create one and update INFRACODEBASE_TOKEN.`;
   }
+  if (body.code === "too_many_workflow_runs")
+    return "Don't retry in a loop. Tell the user the workspace is at its limit of workflow runs in progress, and start this once some finish or are cancelled.";
+  if (body.code === "workflows_paused")
+    return "Workflows are paused for maintenance. Tell the user; don't retry now. Runs already started resume on their own.";
   if (status === 429) return "Rate limited. Wait before retrying.";
   if (status >= 500) {
     return (

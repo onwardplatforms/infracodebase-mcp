@@ -136,6 +136,8 @@ describe("get_workflow_run", () => {
   });
 
   it("guides the agent by what the run is waiting for", () => {
+    expect(runNext(apiRun({ status: "running", waiting_for: { kind: "capacity" } }))).toBe(NEXT.capacity);
+    expect(NEXT.capacity).toContain("do not start the workflow again");
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: true } }))).toBe(NEXT.approval);
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: false } }))).toBe(NEXT.noApprovers);
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "answer" } }))).toBe(NEXT.answer);
@@ -175,5 +177,25 @@ describe("rerun_workflow", () => {
     })) as Record<string, any>;
     expect(result.request_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(rerun.mock.calls[0][3]).toEqual({ client_id: result.request_id });
+  });
+});
+
+describe("a notify step in a run", () => {
+  it("says who it reached and who it couldn't", async () => {
+    const { runView } = await import("./workflow-run.js");
+    const view = runView(
+      apiRun({
+        steps: [
+          {
+            id: "tell_owner",
+            label: "Tell the owner",
+            kind: "notify",
+            status: "passed",
+            delivery: { message: "Ready.", notified: ["Ana Ruiz"], opted_out: [], without_access: ["Lee Park"] },
+          },
+        ],
+      })
+    );
+    expect(view.steps[0]).toMatchObject({ kind: "notify", notified: ["Ana Ruiz"], not_notified: ["Lee Park"] });
   });
 });
