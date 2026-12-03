@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { ToolDef } from "./helpers.js";
 import { keepRequestId, runNext, runView } from "./workflow-run.js";
 
@@ -11,7 +10,7 @@ export const rerunWorkflow: ToolDef = {
   name: "rerun_workflow",
   async run(ctx, a) {
     const enterpriseId = await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id);
-    const requestId: string = a.request_id ?? randomUUID();
+    const requestId: string = a.request_id;
     const result = await keepRequestId(requestId, () => ctx.client.rerunWorkflowRun(enterpriseId, a.workspace_id, a.run_id, {
       client_id: requestId,
       ...(a.note ? { note: a.note } : {}),

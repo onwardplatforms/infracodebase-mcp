@@ -5,8 +5,8 @@ export const LIST_NEXT =
   "user asked for. Ask the user for a required input you don't have; never guess one.";
 
 export const CANNOT_RUN_NEXT =
-  "You can see these workflows but can't start them in this workspace: starting one needs the " +
-  "Start published workflows permission (Editor and up). Tell the user.";
+  "You can view these workflows. To start one, you need permission to edit this workspace and run workflows. " +
+  "If you use a personal access token or OAuth, it also needs write access.";
 
 /** Published workflows a workspace can start, with each one's inputs and steps. */
 export const listWorkflows: ToolDef = {

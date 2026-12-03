@@ -124,6 +124,8 @@ const branchToLink = z
       "or the link fails."
   );
 
+const workflowRequestId = z.string().uuid().describe("Generate a UUID before the first call. Keep it and reuse it for every retry of the same request.");
+
 export const TOOL_SHAPES = {
   list_enterprises: {},
 
@@ -590,15 +592,7 @@ export const TOOL_SHAPES = {
           "required one; the server checks each value before the run starts."
       )
       .optional(),
-    request_id: z
-      .string()
-      .uuid()
-      .describe(
-        "A UUID for this request. Retrying with the same ID and inputs returns the original run " +
-          "instead of starting another. Omit it and one is generated and returned; reuse that " +
-          "one if you retry."
-      )
-      .optional(),
+    request_id: workflowRequestId,
     external_reference: z
       .record(z.string(), z.string())
       .describe(
@@ -621,15 +615,7 @@ export const TOOL_SHAPES = {
       .string()
       .uuid()
       .describe("The finished run to start again. It must be the latest attempt (no retried_by)."),
-    request_id: z
-      .string()
-      .uuid()
-      .describe(
-        "A UUID for this request. Retrying with the same ID returns the attempt it started " +
-          "instead of starting another. Omit it and one is generated and returned; reuse that " +
-          "one if you retry."
-      )
-      .optional(),
+    request_id: workflowRequestId,
     note: z
       .string()
       .max(2000)
@@ -697,7 +683,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   start_workflow:
     "Start a published workflow in a workspace with structured inputs. The run is carried out by infracodebase, not by you: it continues after this call returns, and the same run is visible in the app and through the API. Fill the inputs from what the user asked for and ask them for any required input you don't have. Returns the run with `run_url` to share, `request_id` (reuse it if you retry, so the run isn't started twice), any `warnings` found at start, and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
   rerun_workflow:
-    "Start a finished workflow run again as its next attempt, after what it found was fixed: the same workflow and inputs, on the repository as it is now, with the version the workspace runs now (its pinned version, or else the latest published one). Every step runs again with its own checks, so the new run's result covers the current code. Only the latest attempt of a run can be re-run, once it has finished. Returns the new run with `attempt` and `retry_of`, `run_url` to share, `request_id` (reuse it if you retry), and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
+    "Start a finished workflow run again as its next attempt, after what it found was fixed: the same workflow and inputs, on the repository as it is now, with the version the workspace runs now (its pinned version, or else the latest published one). Every step runs again and records its own evidence. Only the latest attempt of a run can be re-run, once it has finished. Returns the new run with `attempt` and `retry_of`, `run_url` to share, `request_id` (reuse it if you retry), and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
   get_workflow_run:
     "Read a workflow run: its status, the current step, what it's waiting for (an approval, an answer, an outside system, or a person to fix a problem), each step's status, and, once it finishes, its verified result. Call it once when the user asks or later on; never in a loop. The response's `next` says what to tell the user.",
   update_workspace_resources:
