@@ -11,6 +11,7 @@ import { NEXT, runNext } from "./workflow-run.js";
 const workflow = {
   slug: "azure-inventory",
   name: "Azure inventory",
+  launch_details: "Plan only\nTarget: Azure development\nState: Local",
   inputs: [{ key: "subscription", label: "Subscription", type: "string", required: true }],
   steps: [{ id: "inventory", label: "Inventory", kind: "agent", connections: ["Azure"] }],
 };
