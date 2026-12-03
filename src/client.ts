@@ -713,8 +713,6 @@ function hintFor(
   }
   if (body.code === "too_many_workflow_runs")
     return "Don't retry in a loop. Tell the user the workspace is at its limit of workflow runs in progress, and start this once some finish or are cancelled.";
-  if (body.code === "workflows_paused")
-    return "Workflows are paused for maintenance. Tell the user; don't retry now. Runs already started resume on their own.";
   if (status === 429) return "Rate limited. Wait before retrying.";
   if (status >= 500) {
     return (
