@@ -596,7 +596,7 @@ describe("ApiError — message formatting", () => {
     expect(text).not.toContain("https://");
   });
 
-  it("tells the agent not to retry a workflow start the workspace has no room for, or while paused", () => {
+  it("tells the agent not to retry a workflow start the workspace has no room for", () => {
     const full = formatApiError(
       429,
       envelope({ code: "too_many_workflow_runs", message: "This workspace already has 25 workflow runs in progress." }),
@@ -605,14 +605,6 @@ describe("ApiError — message formatting", () => {
     );
     expect(full).toContain("Don't retry in a loop");
     expect(full).not.toContain("Rate limited");
-    const paused = formatApiError(
-      503,
-      envelope({ code: "workflows_paused", message: "Workflows are paused for maintenance." }),
-      "/workflow-runs",
-      "https://api.example.com"
-    );
-    expect(paused).toContain("don't retry now");
-    expect(paused).not.toContain("The server failed");
   });
 
   it("names the offending param when the API gives one", () => {

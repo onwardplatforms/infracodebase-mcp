@@ -136,8 +136,8 @@ describe("get_workflow_run", () => {
   });
 
   it("guides the agent by what the run is waiting for", () => {
-    expect(runNext(apiRun({ status: "running", waiting_for: { kind: "capacity" } }))).toBe(NEXT.capacity);
-    expect(NEXT.capacity).toContain("do not start the workflow again");
+    expect(runNext(apiRun({ status: "running", waiting_for: { kind: "queued" } }))).toBe(NEXT.queued);
+    expect(NEXT.queued).toContain("do not start the workflow again");
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: true } }))).toBe(NEXT.approval);
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "approval", approvers_available: false } }))).toBe(NEXT.noApprovers);
     expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "answer" } }))).toBe(NEXT.answer);

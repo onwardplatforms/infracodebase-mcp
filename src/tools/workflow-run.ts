@@ -24,10 +24,9 @@ export const NEXT = {
   answer:
     "The agent running the workflow asked a question in the run's conversation. Share run_url so " +
     "the user can answer it there; the run continues once they do.",
-  capacity:
-    "The run is waiting to start its next agent step (waiting_for.summary): the workspace is at " +
-    "its limit of agent steps running at once, or workflows are paused. It starts on its own. " +
-    "Share run_url and stop: do not poll, and do not start the workflow again.",
+  queued:
+    "The run's next agent step is queued for a free agent slot (waiting_for.summary). It starts " +
+    "on its own. Share run_url and stop: do not poll, and do not start the workflow again.",
   event:
     "The run is waiting for an outside system to report back (waiting_for.summary). Tell the user " +
     "what it's waiting for. Nothing is stuck; check again later or when the user asks.",
@@ -76,8 +75,8 @@ export function runNext(run: Run): string {
       return NEXT.answer;
     case "event":
       return NEXT.event;
-    case "capacity":
-      return NEXT.capacity;
+    case "queued":
+      return NEXT.queued;
     case "attention":
       return NEXT.attention;
     default:
@@ -117,7 +116,7 @@ export function runView(run: Run) {
             not_notified: step.delivery.without_access ?? [],
           }
         : {}),
-      ...(step.held ? { held: step.held } : {}),
+      ...(step.queued ? { queued: true } : {}),
     })),
     result: run.result ?? null,
     inputs: run.inputs,
