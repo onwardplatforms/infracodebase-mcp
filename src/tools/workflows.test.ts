@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { TOOL_SHAPES } from "./validation.js";
 import { describe, it, expect, vi } from "vitest";
 import { mockClient, mockContext } from "../test-helpers.js";
 import { listWorkflows, LIST_NEXT, CANNOT_RUN_NEXT } from "./list_workflows.js";
@@ -86,17 +88,9 @@ describe("start_workflow", () => {
     expect(result.next).toBe(NEXT.inProgress);
   });
 
-  it("generates a request ID when none is given and returns it for a retry", async () => {
-    const start = vi.fn().mockResolvedValue({ conversation_id: "c", workflow_run: apiRun(), warnings: [] });
-    const result = (await startWorkflow.run(ctxWith({ startWorkflowRun: start }), {
-      workspace_id: "ws_1",
-      slug: "azure-inventory",
-    })) as Record<string, any>;
-    expect(result.request_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(start.mock.calls[0][2]).toEqual({
-      client_id: result.request_id,
-      run: { slug: "azure-inventory", inputs: {} },
-    });
+  it("requires a caller-generated request ID before dispatch", () => {
+    const schema = z.object(TOOL_SHAPES.start_workflow);
+    expect(schema.safeParse({ workspace_id: "ws_1", slug: "azure-inventory" }).success).toBe(false);
   });
 
   it("asks the agent to relay warnings found at start", async () => {
@@ -108,6 +102,7 @@ describe("start_workflow", () => {
     const result = (await startWorkflow.run(ctxWith({ startWorkflowRun: start }), {
       workspace_id: "ws_1",
       slug: "azure-inventory",
+      request_id: "0f0e0d0c-0b0a-4908-8706-050403020100",
     })) as Record<string, any>;
     expect(result.warnings).toHaveLength(1);
     expect(result.next).toMatch(/^Tell the user about each warning/);
@@ -169,14 +164,9 @@ describe("rerun_workflow", () => {
     expect(result.next).toBe(NEXT.inProgress);
   });
 
-  it("generates a request ID when none is given and sends no empty note", async () => {
-    const rerun = vi.fn().mockResolvedValue({ conversation_id: "c", workflow_run: apiRun({ attempt: 2 }), warnings: [] });
-    const result = (await rerunWorkflow.run(ctxWith({ rerunWorkflowRun: rerun }), {
-      workspace_id: "ws_1",
-      run_id: apiRun().id,
-    })) as Record<string, any>;
-    expect(result.request_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(rerun.mock.calls[0][3]).toEqual({ client_id: result.request_id });
+  it("requires a caller-generated request ID before dispatch", () => {
+    const schema = z.object(TOOL_SHAPES.rerun_workflow);
+    expect(schema.safeParse({ workspace_id: "ws_1", run_id: apiRun().id }).success).toBe(false);
   });
 });
 

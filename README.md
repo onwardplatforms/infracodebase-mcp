@@ -181,9 +181,9 @@ A workflow is a procedure your team runs the same way every time. An agent in in
 | Tool | What it does | Key inputs |
 | --- | --- | --- |
 | `list_workflows` | See the workflows a workspace can start, with each one's inputs and steps: how each step is checked, which connections it uses, and when each path of a decision is taken. | `workspace_id` |
-| `start_workflow` | Start a workflow with its inputs. Returns the run, a link to share, and the request ID that makes a retry safe. | `workspace_id`, `slug`, `inputs`, `request_id?`, `external_reference?` |
+| `start_workflow` | Start a workflow with its inputs. Returns the run, a link to share, and the request ID that makes a retry safe. | `workspace_id`, `slug`, `inputs`, `request_id`, `external_reference?` |
 | `get_workflow_run` | Read a run: the current step, what it's waiting for, and its verified result once it finishes. | `workspace_id`, `run_id` |
-| `rerun_workflow` | Start a finished run again as its next attempt, once what it found is fixed. Every step runs again on the current code; `attempt`, `retry_of` and `retried_by` link the attempts. | `workspace_id`, `run_id`, `request_id?`, `note?` |
+| `rerun_workflow` | Start a finished run again as its next attempt, once what it found is fixed. Every step runs again on the current code; `attempt`, `retry_of` and `retried_by` link the attempts. | `workspace_id`, `run_id`, `request_id`, `note?` |
 
 Most workspace-scoped tools also take an optional `enterprise_id`. It lets the server skip an extra lookup, and you can leave it out.
 
