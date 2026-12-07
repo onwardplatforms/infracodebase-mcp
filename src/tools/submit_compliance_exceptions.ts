@@ -83,6 +83,14 @@ export const submitComplianceExceptions: ToolDef = {
   name: "submit_compliance_exceptions",
   async run(ctx, a) {
     const enterpriseId = await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id);
+    let branch = a.branch;
+    if (!branch && !a.evaluation_id) {
+      const repo = await ctx.getWorkspaceRepo(a.workspace_id, enterpriseId);
+      if (repo) {
+        branch = (await ctx.resolveBranch(undefined, { repo })).branch;
+        if (!branch) throw new Error("Specify the branch to check or pass the evaluation ID from the findings you reviewed.");
+      }
+    }
     const mode = a.grant ? "grant" : "request";
     const entries = a.exceptions as ExceptionInput[];
 
@@ -98,6 +106,7 @@ export const submitComplianceExceptions: ToolDef = {
           justification: e.justification,
           expires_in_days: e.expires_in_days,
           evaluation_id: a.evaluation_id,
+          ...(branch ? { branch } : {}),
           mode,
         });
         (result.state === "active" ? granted : requested).push(result);

@@ -35,6 +35,16 @@ type Result = {
 };
 
 describe("submit_compliance_exceptions", () => {
+  it("sends the matched checkout branch for each unpinned rule", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const ctx = ctxWith({ submitComplianceException: submit });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({owner:"acme",name:"infra"});
+    ctx.resolveBranch = vi.fn().mockResolvedValue({branch:"feature/demo"});
+    await submitComplianceExceptions.run(ctx, {workspace_id:"ws_1", exceptions:leftovers});
+    expect(submit).toHaveBeenCalledTimes(3);
+    for (const call of submit.mock.calls) expect(call).toEqual(["ent_1","ws_1",expect.objectContaining({branch:"feature/demo"})]);
+  });
+
   it("requests review by default, one call per rule", async () => {
     const submit = vi.fn(async (_e: string, _w: string, body: { rule_id: string }) =>
       pending(body.rule_id)

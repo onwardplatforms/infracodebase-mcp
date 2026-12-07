@@ -374,6 +374,7 @@ export class InfracodebaseClient {
       justification: string;
       expires_in_days?: number;
       evaluation_id?: string;
+      branch?: string;
       mode?: "request" | "grant";
     }
   ) {

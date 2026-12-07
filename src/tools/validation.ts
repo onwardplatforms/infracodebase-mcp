@@ -377,13 +377,13 @@ export const TOOL_SHAPES = {
           "it fails unless the user holds compliance approve permission."
       )
       .optional(),
+    branch: z.string().min(1).max(255).optional().describe("For exceptions on the current head of a branch, name that branch even when passing an evaluation ID."),
     evaluation_id: z
       .string()
       .min(1)
       .describe(
         "The evaluation_id from the list_compliance_findings response the rules came from, so each " +
-          "exception is judged against that finding. Omit only when the findings were the default " +
-          "branch's latest, which is what the server assumes without it."
+          "exception is judged against that finding. With no evaluation ID, use the named branch or the matching local checkout."
       )
       .optional(),
     ...enterpriseHint,
