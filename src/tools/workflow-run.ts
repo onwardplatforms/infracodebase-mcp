@@ -42,8 +42,8 @@ export const NEXT = {
     "then retries the step in the app.",
   evidenceBroken:
     "The run's recorded history failed its integrity check (evidence_intact is false), so its " +
-    "status and result can't be relied on. Tell the user, never report it as verified, and share " +
-    "run_url so someone can look into it.",
+    "status and result can't be relied on (result.verdict is evidence_unverifiable). Tell the " +
+    "user, never report it as verified, and share run_url so someone can look into it.",
   attention:
     "The run paused instead of guessing. Tell the user why (attention.detail) and share run_url. " +
     "If attention.reason can be resumed, the person who started it or an approver retries the " +
@@ -75,7 +75,10 @@ export const NEXT = {
 } as const;
 
 export function runNext(run: Run): string {
-  if (run.evidence_intact === false) return NEXT.evidenceBroken;
+  // Integrity first: a broken run that was re-run still carries the warning.
+  if (run.evidence_intact === false) {
+    return run.retried_by ? `${NEXT.evidenceBroken} ${NEXT.superseded}` : NEXT.evidenceBroken;
+  }
   if (run.retried_by) return NEXT.superseded;
   if (run.status === "completed" && run.outcome === "succeeded") return NEXT.finished;
   if (run.result?.verdict === "rejected" || run.outcome === "rejected") return NEXT.rejected;
@@ -108,7 +111,12 @@ function attentionNext(run: Run): string {
   return run.attention?.reason === "agent_interrupted" ? NEXT.interrupted : NEXT.attention;
 }
 
-/** The run, trimmed to what an agent reports back. */
+/**
+ * The run, trimmed to what an agent reports back. A run whose evidence failed
+ * its integrity check keeps its outcome, ID and link for investigation, but
+ * its verdict reads `evidence_unverifiable` and its summary and step verdicts
+ * are withheld: a `verified` the record can't back must never reach the agent.
+ */
 export function runView(run: Run) {
   const steps: Run[] = Array.isArray(run.steps) ? run.steps : [];
   const evidenceBroken = run.evidence_intact === false;
@@ -120,7 +128,7 @@ export function runView(run: Run) {
     retry_of: run.retry_of ?? null,
     retried_by: run.retried_by ?? null,
     status: run.status,
-    outcome: evidenceBroken ? null : (run.outcome ?? null),
+    outcome: run.outcome ?? null,
     summary: evidenceBroken ? null : (run.summary ?? null),
     current_step: run.current_step
       ? { id: run.current_step.id, label: run.current_step.label, status: run.current_step.status }
@@ -143,7 +151,9 @@ export function runView(run: Run) {
         : {}),
       ...(step.queued ? { queued: true } : {}),
     })),
-    result: evidenceBroken ? null : (run.result ?? null),
+    result: evidenceBroken
+      ? { ...run.result, verdict: "evidence_unverifiable" }
+      : (run.result ?? null),
     inputs: run.inputs,
     external_reference: run.external_reference ?? null,
     evidence_intact: run.evidence_intact ?? null,

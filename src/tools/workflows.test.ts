@@ -178,9 +178,9 @@ describe("get_workflow_run", () => {
       id: tampered.id,
       run_url: tampered.run_url,
       evidence_intact: false,
-      outcome: null,
+      outcome: "succeeded",
       summary: null,
-      result: null,
+      result: { verdict: "evidence_unverifiable" },
       steps: [{ id: "check", verdict: null }],
       next: NEXT.evidenceBroken,
     });
@@ -196,7 +196,64 @@ describe("get_workflow_run", () => {
       steps: [{ id: "check", verdict: "pass" }],
       next: NEXT.finished,
     });
-    expect(runNext({ ...tampered, retried_by: "retry-2" })).toBe(NEXT.evidenceBroken);
+  });
+
+  it("keeps the integrity warning on a broken run that was re-run", async () => {
+    const tampered = apiRun({
+      status: "completed",
+      outcome: "succeeded",
+      result: { verdict: "verified" },
+      evidence_intact: false,
+      retried_by: "1b2c3d4e-0000-4000-8000-000000000000",
+    });
+    const get = vi.fn().mockResolvedValue(tampered);
+    const result = (await getWorkflowRun.run(ctxWith({ getWorkflowRun: get }), {
+      workspace_id: "ws_1",
+      run_id: tampered.id,
+    })) as Record<string, any>;
+    expect(result.next).toBe(`${NEXT.evidenceBroken} ${NEXT.superseded}`);
+    expect(result).toMatchObject({
+      id: tampered.id,
+      run_url: tampered.run_url,
+      retried_by: tampered.retried_by,
+      outcome: "succeeded",
+      result: { verdict: "evidence_unverifiable" },
+    });
+  });
+
+  it("never reports a broken run as verified from start or rerun either", async () => {
+    const tampered = apiRun({
+      status: "completed",
+      outcome: "succeeded",
+      result: { verdict: "verified" },
+      evidence_intact: false,
+    });
+    const response = { conversation_id: "c", workflow_run: tampered, warnings: [] };
+    const ctx = ctxWith({
+      startWorkflowRun: vi.fn().mockResolvedValue(response),
+      rerunWorkflowRun: vi.fn().mockResolvedValue(response),
+    });
+    const requestId = "0f0e0d0c-0b0a-4908-8706-050403020100";
+    const started = (await startWorkflow.run(ctx, {
+      workspace_id: "ws_1",
+      slug: "azure-inventory",
+      request_id: requestId,
+    })) as Record<string, any>;
+    const rerun = (await rerunWorkflow.run(ctx, {
+      workspace_id: "ws_1",
+      run_id: tampered.id,
+      request_id: requestId,
+    })) as Record<string, any>;
+    for (const result of [started, rerun]) {
+      expect(result.next).toBe(NEXT.evidenceBroken);
+      expect(result.run).toMatchObject({
+        id: tampered.id,
+        run_url: tampered.run_url,
+        evidence_intact: false,
+        outcome: "succeeded",
+        result: { verdict: "evidence_unverifiable" },
+      });
+    }
   });
 });
 
