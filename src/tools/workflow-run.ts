@@ -75,8 +75,8 @@ export const NEXT = {
 } as const;
 
 export function runNext(run: Run): string {
-  if (run.retried_by) return NEXT.superseded;
   if (run.evidence_intact === false) return NEXT.evidenceBroken;
+  if (run.retried_by) return NEXT.superseded;
   if (run.status === "completed" && run.outcome === "succeeded") return NEXT.finished;
   if (run.result?.verdict === "rejected" || run.outcome === "rejected") return NEXT.rejected;
   if (run.status === "failed" || run.result?.verdict === "failed") return NEXT.failed;
@@ -111,6 +111,7 @@ function attentionNext(run: Run): string {
 /** The run, trimmed to what an agent reports back. */
 export function runView(run: Run) {
   const steps: Run[] = Array.isArray(run.steps) ? run.steps : [];
+  const evidenceBroken = run.evidence_intact === false;
   return {
     id: run.id,
     workflow: run.slug,
@@ -119,8 +120,8 @@ export function runView(run: Run) {
     retry_of: run.retry_of ?? null,
     retried_by: run.retried_by ?? null,
     status: run.status,
-    outcome: run.outcome ?? null,
-    summary: run.summary ?? null,
+    outcome: evidenceBroken ? null : (run.outcome ?? null),
+    summary: evidenceBroken ? null : (run.summary ?? null),
     current_step: run.current_step
       ? { id: run.current_step.id, label: run.current_step.label, status: run.current_step.status }
       : null,
@@ -132,7 +133,7 @@ export function runView(run: Run) {
       label: step.label,
       kind: step.kind,
       status: step.status,
-      verdict: step.verdict ?? null,
+      verdict: evidenceBroken ? null : (step.verdict ?? null),
       // A notify step: who it reached, and who it couldn't.
       ...(step.delivery
         ? {
@@ -142,7 +143,7 @@ export function runView(run: Run) {
         : {}),
       ...(step.queued ? { queued: true } : {}),
     })),
-    result: run.result ?? null,
+    result: evidenceBroken ? null : (run.result ?? null),
     inputs: run.inputs,
     external_reference: run.external_reference ?? null,
     evidence_intact: run.evidence_intact ?? null,

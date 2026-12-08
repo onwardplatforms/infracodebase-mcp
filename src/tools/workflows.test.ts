@@ -164,7 +164,9 @@ describe("get_workflow_run", () => {
     const tampered = apiRun({
       status: "completed",
       outcome: "succeeded",
+      summary: "All checks passed.",
       result: { verdict: "verified" },
+      steps: [{ id: "check", status: "passed", verdict: "pass" }],
       evidence_intact: false,
     });
     const get = vi.fn().mockResolvedValue(tampered);
@@ -172,8 +174,29 @@ describe("get_workflow_run", () => {
       workspace_id: "ws_1",
       run_id: apiRun().id,
     })) as Record<string, any>;
-    expect(result).toMatchObject({ evidence_intact: false, next: NEXT.evidenceBroken });
-    expect(runNext({ ...tampered, evidence_intact: true })).toBe(NEXT.finished);
+    expect(result).toMatchObject({
+      id: tampered.id,
+      run_url: tampered.run_url,
+      evidence_intact: false,
+      outcome: null,
+      summary: null,
+      result: null,
+      steps: [{ id: "check", verdict: null }],
+      next: NEXT.evidenceBroken,
+    });
+
+    get.mockResolvedValue({ ...tampered, evidence_intact: true });
+    await expect(getWorkflowRun.run(ctxWith({ getWorkflowRun: get }), {
+      workspace_id: "ws_1",
+      run_id: tampered.id,
+    })).resolves.toMatchObject({
+      evidence_intact: true,
+      outcome: "succeeded",
+      result: { verdict: "verified" },
+      steps: [{ id: "check", verdict: "pass" }],
+      next: NEXT.finished,
+    });
+    expect(runNext({ ...tampered, retried_by: "retry-2" })).toBe(NEXT.evidenceBroken);
   });
 });
 
