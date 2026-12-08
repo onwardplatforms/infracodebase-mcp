@@ -124,6 +124,8 @@ const branchToLink = z
       "or the link fails."
   );
 
+const workflowRequestId = z.string().uuid().describe("Generate a UUID before the first call. Keep it and reuse it for every retry of the same request.");
+
 export const TOOL_SHAPES = {
   list_enterprises: {},
 
@@ -582,6 +584,53 @@ export const TOOL_SHAPES = {
     remove_workflow_ids: idList("Remove workflows."),
     ...enterpriseHint,
   },
+
+  list_workflows: {
+    workspace_id: z.string().min(1).describe("Workspace ID."),
+    ...enterpriseHint,
+  },
+
+  start_workflow: {
+    workspace_id: z.string().min(1).describe("Workspace ID."),
+    slug: z.string().min(1).max(200).describe("The workflow's slug, from list_workflows."),
+    inputs: z
+      .record(z.string(), z.unknown())
+      .describe(
+        "The workflow's inputs by key, typed as list_workflows describes them. Include every " +
+          "required one; the server checks each value before the run starts."
+      )
+      .optional(),
+    request_id: workflowRequestId,
+    external_reference: z
+      .record(z.string(), z.string())
+      .describe(
+        "Optional IDs from the system that asked for the run, such as a ticket number, kept " +
+          "with the run."
+      )
+      .optional(),
+    ...enterpriseHint,
+  },
+
+  get_workflow_run: {
+    workspace_id: z.string().min(1).describe("Workspace ID."),
+    run_id: z.string().uuid().describe("The run's ID, from start_workflow."),
+    ...enterpriseHint,
+  },
+
+  rerun_workflow: {
+    workspace_id: z.string().min(1).describe("Workspace ID."),
+    run_id: z
+      .string()
+      .uuid()
+      .describe("The finished run to start again. It must be the latest attempt (no retried_by)."),
+    request_id: workflowRequestId,
+    note: z
+      .string()
+      .max(2000)
+      .describe("What changed since the last attempt, in a sentence. Shown with the new run.")
+      .optional(),
+    ...enterpriseHint,
+  },
 } as const;
 
 export type ToolName = keyof typeof TOOL_SHAPES;
@@ -637,6 +686,14 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     "Create a workspace with optional rulesets, MCP servers, and workflows. For a repo that came back unlinked, prefer plan_workspace_setup + setup_workspace, which do the lookups below for you. Call list_enterprise_resources first. To also link a repo, pass connection_id + repo_path + branch (from list_vcs_connections / list_vcs_repos). A repo links to at most one workspace, so first confirm with list_workspaces that no workspace already owns this repo — if one does, attach rulesets to it with update_workspace_resources instead of creating a second workspace, since the link here would fail. This tool links an existing repo; it does not create one on the provider. For a repo that does not exist yet, use plan_workspace_setup: it says which connected accounts could hold it and whether setup_workspace can create it there as the user with their own connected account (GitHub today) or whether the user must create it with their own provider credentials first. IMPORTANT: check `repository_linked` in the result whenever you request a link — false means the workspace exists but the link failed (see repository_error). A `warning` means the repo linked but its delivery webhook couldn't be registered, so pushes will NOT trigger compliance until it's re-linked — surface both to the user, never report an unqualified success over them.",
   link_workspace_to_repo:
     "Link a workspace to a repo (any provider) for compliance evaluations on push. IMPORTANT: a `warning` in the result means the repo linked but its delivery webhook couldn't be registered, so pushes will NOT trigger compliance until it's re-linked — surface it to the user, never report an unqualified success over it.",
+  list_workflows:
+    "List the published workflows a workspace can start: procedures an agent in infracodebase Work carries out step by step, where a rule or policy checks each result and people approve where a person must sign off. When present, launch_details gives the published version’s Terraform operation, target, and state. Each workflow comes with its inputs (key, type, whether required, choices) and its steps in order: what each step does, how it's checked, which connections it uses, and for a decision, each path and when it's taken. `can_run` says whether the caller may start them. Use it before start_workflow to find the right workflow and its required inputs.",
+  start_workflow:
+    "Start a published workflow in a workspace with structured inputs. The run is carried out by infracodebase, not by you: it continues after this call returns, and the same run is visible in the app and through the API. Fill the inputs from what the user asked for and ask them for any required input you don't have. Returns the run with `run_url` to share, `request_id` (reuse it if you retry, so the run isn't started twice), any `warnings` found at start, and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
+  rerun_workflow:
+    "Start a finished workflow run again as its next attempt, after what it found was fixed: the same workflow and inputs, on the repository as it is now, with the version the workspace runs now (its pinned version, or else the latest published one). Every step runs again and records its own evidence. Only the latest attempt of a run can be re-run, once it has finished. Returns the new run with `attempt` and `retry_of`, `run_url` to share, `request_id` (reuse it if you retry), and a `next` field saying what to do. Needs permission to start workflows in the workspace.",
+  get_workflow_run:
+    "Read a workflow run: its status, the current step, what it's waiting for (an approval, an answer, an outside system, or a person to fix a problem), each step's status, and, once it finishes, its verified result. Call it once when the user asks or later on; never in a loop. The response's `next` says what to tell the user.",
   update_workspace_resources:
     "Add or remove rulesets, MCP servers, or workflows on a workspace. Required resources cannot be removed. Attaching a ruleset requires the caller's workspace.rulesets.manage permission — a caller without it gets a clean permission error, so it's safe to attempt. When you're the one suggesting a ruleset be attached (e.g. via list_workspace_rulesets), offer it to the user and let them confirm before calling this — don't attach it unprompted.",
 };
@@ -720,4 +777,10 @@ export const TOOL_ANNOTATIONS: Record<ToolName, ToolAnnotations> = {
     destructive: true,
     idempotent: true,
   }),
+  list_workflows: readOnly("List workflows"),
+  get_workflow_run: readOnly("Get workflow run"),
+  // Starts work that acts on the workspace's connections; a retry with the same request ID is a no-op.
+  start_workflow: writes("Start workflow", { destructive: false, idempotent: true }),
+  // Starts the next attempt; a retry with the same request ID is a no-op.
+  rerun_workflow: writes("Re-run workflow", { destructive: false, idempotent: true }),
 };

@@ -596,6 +596,17 @@ describe("ApiError — message formatting", () => {
     expect(text).not.toContain("https://");
   });
 
+  it("tells the agent not to retry a workflow start the workspace has no room for", () => {
+    const full = formatApiError(
+      429,
+      envelope({ code: "too_many_workflow_runs", message: "This workspace already has 25 workflow runs in progress." }),
+      "/workflow-runs",
+      "https://api.example.com"
+    );
+    expect(full).toContain("Don't retry in a loop");
+    expect(full).not.toContain("Rate limited");
+  });
+
   it("names the offending param when the API gives one", () => {
     const text = formatApiError(
       400,
