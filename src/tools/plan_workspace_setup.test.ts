@@ -294,6 +294,40 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
     expect(client.listVcsRepos).not.toHaveBeenCalled();
   });
 
+  it("names the pinned Azure DevOps project without asking the user to pick another", async () => {
+    const client = enterpriseClient([
+      { ...creatable("conn_ado", "acme/Platform Team"), provider: "azure-devops" },
+    ]);
+
+    const result = (await planWorkspaceSetup.run(mockContext({ client }), {
+      repo_name: "platform-network",
+    })) as any;
+
+    expect(result.proposed.project).toBe("Platform Team");
+    expect(result.decisions_needed.map((decision: any) => decision.decision)).not.toContain("project");
+    expect(result.target.create.instructions).toContain('Azure DevOps project "Platform Team"');
+    expect(result.next).toContain('Confirm the destination is the pinned Azure DevOps project "Platform Team"');
+  });
+
+  it("asks for an Azure DevOps project on an organization-wide connection", async () => {
+    const client = enterpriseClient([
+      { ...creatable("conn_ado", "acme"), provider: "azure-devops" },
+    ]);
+
+    const result = (await planWorkspaceSetup.run(mockContext({ client }), {
+      repo_name: "platform-network",
+    })) as any;
+
+    expect(result.proposed.project).toBeUndefined();
+    expect(result.decisions_needed).toContainEqual({
+      decision: "project",
+      question: "Which Azure DevOps project in acme should contain the repository?",
+      options: [],
+    });
+    expect(result.target.create.instructions).toContain("Ask which Azure DevOps project");
+    expect(result.next).toContain("Pass the confirmed Azure DevOps project name as project");
+  });
+
   it("asks for the repository name when none was given", async () => {
     const client = enterpriseClient([creatable("conn_1")]);
 

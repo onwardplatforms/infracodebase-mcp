@@ -510,6 +510,14 @@ export const TOOL_SHAPES = {
       .string()
       .describe("With create_repo: optional description for the new repository.")
       .optional(),
+    project: z
+      .string()
+      .min(1)
+      .describe(
+        "With create_repo on Azure DevOps: the project to create the repository in, by name. " +
+          "Ask for a project on an organization-wide connection. A project-pinned connection uses its pinned project."
+      )
+      .optional(),
     visibility: z
       .enum(["private", "internal", "public"])
       .describe(
