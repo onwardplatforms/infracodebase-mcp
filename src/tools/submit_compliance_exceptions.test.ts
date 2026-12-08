@@ -50,6 +50,46 @@ describe("submit_compliance_exceptions", () => {
     }
   });
 
+  it("pins the branch's current evaluation, so several checks at its head aren't ambiguous", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const latest = vi.fn().mockResolvedValue({ id: "eval_head", status: "completed" });
+    const ctx = ctxWith({ submitComplianceException: submit, getComplianceEvaluation: latest });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: "feature/demo" });
+
+    await submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers });
+
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(latest).toHaveBeenCalledWith("ent_1", "ws_1", undefined, "feature/demo");
+    for (const call of submit.mock.calls) {
+      expect(call).toEqual([
+        "ent_1",
+        "ws_1",
+        expect.objectContaining({ branch: "feature/demo", evaluation_id: "eval_head" }),
+      ]);
+    }
+  });
+
+  it("sends the branch alone when it has no completed evaluation, so the server says to check the head", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const latest = vi.fn().mockRejectedValue(apiError(404, "evaluation_not_found"));
+    const ctx = ctxWith({ submitComplianceException: submit, getComplianceEvaluation: latest });
+
+    await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      exceptions: leftovers.slice(0, 1),
+    });
+
+    expect(submit).toHaveBeenCalledWith("ent_1", "ws_1", expect.objectContaining({ branch: "feature/demo" }));
+    expect(submit.mock.calls[0][2]).not.toHaveProperty("evaluation_id", expect.anything());
+  });
+
+  it("tells the agent what to do about an ambiguous head or a running evaluation", () => {
+    expect(FAILED_NEXT).toContain("resubmit with the evaluation_id");
+    expect(FAILED_NEXT).toContain("wait_for_compliance_evaluation");
+  });
+
   it("forwards both the explicit branch and the reviewed evaluation without checking the checkout", async () => {
     const submit = vi.fn().mockResolvedValue(pending("lt_1"));
     const ctx = ctxWith({ submitComplianceException: submit });

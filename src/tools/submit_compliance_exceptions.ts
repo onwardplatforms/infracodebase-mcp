@@ -1,5 +1,5 @@
 import { ApiError } from "../client.js";
-import type { ToolDef } from "./helpers.js";
+import type { ToolContext, ToolDef } from "./helpers.js";
 
 export const REQUESTED_NEXT =
   "These are requests, not exceptions. Nothing changes until a compliance approver approves " +
@@ -16,9 +16,14 @@ export const FAILED_NEXT =
   "and can only be fixed, never excepted. rule_not_found means the rule_id isn't one this " +
   "workspace is evaluated against. exception_conflict means someone submitted on the same rule " +
   "at the same moment; retry that rule. exception_not_allowed means the finding's state rules " +
-  "it out or the server could not match it to the evidence supplied. Read the rule's error. " +
-  "If the branch moved, review a completed check on the new head. If several checks match, " +
-  "pass the evaluation_id from the finding you reviewed.";
+  "it out or the server could not match it to the evidence supplied; read the rule's error. " +
+  "If it says several evaluations checked the rule, resubmit with the evaluation_id from the " +
+  "findings you showed the user (get_compliance_evaluation with the branch gives the current " +
+  "one). If it says the evaluation is still running or has no completed result for the rule, " +
+  "wait for it to finish (wait_for_compliance_evaluation) or use a completed evaluation that " +
+  "checked the rule, then resubmit. If it says the rule has no finding at the branch head, the " +
+  "branch moved or the head was never checked: run a check on the head and review its findings " +
+  "with the user first.";
 
 /**
  * Errors about the caller or the request as a whole, not the rule: they
@@ -66,6 +71,32 @@ function stoppedNext(code: string | undefined) {
   );
 }
 
+/**
+ * The branch's current evaluation, or undefined when it has none yet; the
+ * server then refuses each rule with a message saying to check the head.
+ */
+async function currentEvaluationId(
+  ctx: ToolContext,
+  enterpriseId: string,
+  workspaceId: string,
+  branch: string
+) {
+  try {
+    const evaluation = (await ctx.client.getComplianceEvaluation(
+      enterpriseId,
+      workspaceId,
+      undefined,
+      branch
+    )) as { id?: unknown; status?: unknown } | null;
+    return evaluation?.status === "completed" && typeof evaluation.id === "string"
+      ? evaluation.id
+      : undefined;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return undefined;
+    throw err;
+  }
+}
+
 interface ExceptionInput {
   rule_id: string;
   type: "risk_acceptance" | "not_applicable";
@@ -96,6 +127,13 @@ export const submitComplianceExceptions: ToolDef = {
         }
       }
     }
+    // A named branch is strict on the server: when several completed checks
+    // at its head cover a rule (a scoped re-run copies every finding forward)
+    // it refuses without an evaluation ID. Pin the branch's current
+    // evaluation, the newest completed one at its head, which is what the
+    // findings tools show and what the in-app agent uses.
+    const evaluationId: string | undefined =
+      a.evaluation_id ?? (branch ? await currentEvaluationId(ctx, enterpriseId, a.workspace_id, branch) : undefined);
     const mode = a.grant ? "grant" : "request";
     const entries = a.exceptions as ExceptionInput[];
 
@@ -110,7 +148,7 @@ export const submitComplianceExceptions: ToolDef = {
           type: e.type,
           justification: e.justification,
           expires_in_days: e.expires_in_days,
-          evaluation_id: a.evaluation_id,
+          evaluation_id: evaluationId,
           ...(branch ? { branch } : {}),
           mode,
         });
