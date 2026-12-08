@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { TOOL_SHAPES } from "./validation.js";
 import { describe, it, expect, vi } from "vitest";
+import { ApiError } from "../client.js";
 import { mockClient, mockContext } from "../test-helpers.js";
 import { listWorkflows, LIST_NEXT, CANNOT_RUN_NEXT } from "./list_workflows.js";
 import { startWorkflow } from "./start_workflow.js";
 import { getWorkflowRun } from "./get_workflow_run.js";
 import { rerunWorkflow } from "./rerun_workflow.js";
-import { NEXT, runNext } from "./workflow-run.js";
+import { keepRequestId, NEXT, runNext } from "./workflow-run.js";
 
 const workflow = {
   slug: "azure-inventory",
@@ -203,17 +204,23 @@ describe("guidance for how a run ended", () => {
 
 describe("a start that fails before it answers", () => {
   it("keeps the request ID in the error so a retry can't start a second run", async () => {
-    const { keepRequestId } = await import("./workflow-run.js");
     await expect(
       keepRequestId("req-1", async () => {
         throw new Error("The request timed out.");
       })
     ).rejects.toThrow('pass request_id "req-1"');
-    // A refusal that started nothing is passed through as is.
-    await expect(
-      keepRequestId("req-2", async () => {
-        throw new Error("That workflow isn't available. [workflow_not_found, HTTP 404]");
-      })
-    ).rejects.toThrow(/^That workflow isn't available\. \[workflow_not_found, HTTP 404\]$/);
+  });
+
+  it("keeps the request ID after an HTTP timeout", async () => {
+    const timeout = new ApiError(408, '{"message":"The request timed out.","code":"request_timeout"}', "/work");
+    await expect(keepRequestId("req-1", () => Promise.reject(timeout))).rejects.toMatchObject({
+      message: expect.stringContaining('pass request_id "req-1"'),
+      cause: timeout,
+    });
+  });
+
+  it("passes through a definitive refusal", async () => {
+    const missing = new ApiError(404, '{"message":"That workflow is unavailable.","code":"workflow_not_found"}', "/work");
+    await expect(keepRequestId("req-2", () => Promise.reject(missing))).rejects.toBe(missing);
   });
 });

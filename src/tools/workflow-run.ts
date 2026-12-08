@@ -1,3 +1,5 @@
+import { ApiError } from "../client.js";
+
 /**
  * The workflow run as the MCP tools return it: what the run is doing, what it
  * waits on, and its verified result, without every step's raw record (that is
@@ -136,9 +138,16 @@ export async function keepRequestId<T>(requestId: string, call: () => Promise<T>
   try {
     return await call();
   } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status >= 400 &&
+      error.status < 500 &&
+      error.status !== 408 &&
+      error.status !== 429
+    ) {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : String(error);
-    const retryable = !/\[[a-z_]+, HTTP 4\d\d/.test(message) || /HTTP 429/.test(message);
-    if (!retryable) throw error;
     throw new Error(
       `${message}\nIf you retry, pass request_id "${requestId}" so it can't start a second run.`,
       { cause: error }
