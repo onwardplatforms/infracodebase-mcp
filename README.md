@@ -226,6 +226,27 @@ Where browser login can't work, such as cloud agents, CI, and other machines wit
 
 Signing in also chooses the enterprise you work in: automatically when you belong to one, with one question when you belong to several. It is saved per instance in `settings.json` next to the credentials. Read tools such as `list_workspaces` and `list_vcs_connections` use it when no `enterprise_id` is passed, and the agent drafts for it on an unlinked repo. Tools that create anything still need an explicit `enterprise_id`. Switch with `infracodebase enterprise use <slug>`, or set `INFRACODEBASE_ENTERPRISE_ID` (useful with a token).
 
+## Fleet analytics
+
+At startup, the package reads the analytics policy from its configured Infracodebase API. When the deployment enables collection, the MCP process sends batched call metadata to that same API for adoption and reliability reporting. The batch includes method and registered tool names, timing, failure categories, and a trace ID when available. It excludes tool arguments, results, and credentials from the event body. Set `INFRACODEBASE_MCP_ANALYTICS=0` in the MCP client environment to turn off fleet analytics.
+
+## OpenTelemetry
+
+Telemetry export is off by default. Add these values to the MCP client's `env` block to send metrics and traces to an OpenTelemetry collector.
+
+```json
+"INFRACODEBASE_OTEL_ENABLED": "1",
+"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"
+```
+
+The collector needs an OTLP HTTP/JSON receiver. You can also set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to full signal URLs. The standard `OTEL_EXPORTER_OTLP_HEADERS` setting can supply collector credentials.
+
+- Use the count and percentiles of `mcp.server.operation.duration` to track throughput and latency by MCP method and registered tool. Filter `mcp.method.name` to `tools/call` for tool usage. Use `infracodebase.failure.kind` to distinguish invalid arguments, unknown tools, upstream failures, cancellations, and connection loss.
+- Use `http.client.request.duration` for upstream latency, status, and failure categories by route template. HTTP spans appear under the MCP operation that triggered them. `infracodebase.mcp.preflight.duration` tracks startup API verification separately from the MCP handshake.
+- `infracodebase.mcp.transport.errors` counts stdio read or decode errors. The MCP host can see launch failures and client timeouts that never reach the server.
+
+The export contains operation names, registered tool names, route templates, timing, versions, and outcome categories. It excludes tool arguments and results, raw API errors and URLs, and the Infracodebase token. Telemetry uses the collector connection while stdout carries MCP messages.
+
 ## Troubleshooting
 
 - Missing or expired session. Run `npx -y @infracodebase/mcp@latest init` (or `login`). If a browser cannot open, add `--no-open` and open the printed URL yourself. In Devin or another cloud agent, use a token instead; see [manual setup](#manual).
@@ -257,8 +278,10 @@ For scripted setup, skip the picker with `--client`, for example `init --client 
 npm install
 npm run build
 npm run test:run   # unit tests (Vitest)
-npm run smoke      # offline test of the MCP protocol layer
+npm run smoke      # stdio, local REST fixture, and OTLP export
 ```
+
+For a live agent evaluation, run `npm run eval:mcp` with Claude Code and a valid `ANTHROPIC_API_KEY`, or run `npm run eval:mcp -- codex` with a signed-in Codex CLI. Both report tool calls, failures, elapsed time, and token usage for ruleset lookup and workspace setup. They use a local synthetic fixture for MCP operations. The Claude Code run caps its model budget at $0.50 per task.
 
 See [CONTRIBUTING.md](https://github.com/onwardplatforms/infracodebase-mcp/blob/main/CONTRIBUTING.md) for the full guide. MIT licensed.
 
