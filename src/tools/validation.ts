@@ -515,7 +515,7 @@ export const TOOL_SHAPES = {
       .min(1)
       .describe(
         "With create_repo on Azure DevOps: the project to create the repository in, by name. " +
-          "Required unless the connection is pinned to one project; ask the user which project."
+          "Ask for a project on an organization-wide connection. A project-pinned connection uses its pinned project."
       )
       .optional(),
     visibility: z

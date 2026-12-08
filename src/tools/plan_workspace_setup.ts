@@ -95,6 +95,7 @@ interface TargetBase {
   provider?: string;
   host?: string;
   account?: string;
+  project?: string;
   account_type?: string | null;
   allowed_visibilities: string[];
 }
@@ -119,6 +120,7 @@ interface Decision {
     | "branch"
     | "target"
     | "repository_name"
+    | "project"
     | "visibility";
   question: string;
   options: unknown[];
@@ -164,7 +166,8 @@ function creationGuidance(
   enterprise: Enterprise,
   connection: Connection,
   status: "available" | BlockedReason,
-  name: string
+  name: string,
+  project?: string
 ): Target["create"] {
   const label = providerLabel(connection.provider);
   const account = connection.account ?? "the connected account";
@@ -186,7 +189,9 @@ function creationGuidance(
           `Call setup_workspace with create_repo true, repo_name "${name}", enterprise_id ${enterprise.id}, ` +
           `connection_id ${connection.id}, and either workspace_name + ruleset_ids or existing_workspace_id.` +
           (connection.provider === "azure-devops"
-            ? " Azure DevOps repositories live inside a project: ask the user which project and pass it as project."
+            ? project
+              ? ` This connection creates repositories in the Azure DevOps project "${project}". Confirm this destination with the user.`
+              : " Ask which Azure DevOps project to use and pass its name as project."
             : ""),
       };
     case "connect_personal_account":
@@ -250,6 +255,7 @@ function toTarget(enterprise: Enterprise, connection: Connection, name: string):
       `[infracodebase-mcp] connection ${connection.id}: repository_creation ${reported === undefined ? "missing" : `"${reported}"`} (${status})`
     );
   }
+  const project = connection.provider === "azure-devops" ? connection.account?.split("/")[1] : undefined;
   const base: TargetBase = {
     enterprise_id: enterprise.id,
     enterprise: enterprise.name,
@@ -259,8 +265,9 @@ function toTarget(enterprise: Enterprise, connection: Connection, name: string):
     account: connection.account,
     account_type: connection.account_type,
     allowed_visibilities: connection.allowed_visibilities ?? ["private"],
+    ...(project ? { project } : {}),
   };
-  const create = creationGuidance(enterprise, connection, status, name);
+  const create = creationGuidance(enterprise, connection, status, name, project);
   return create.how === "setup_workspace"
     ? { ...base, repository_creation: "available", create }
     : { ...base, repository_creation: status as BlockedReason, create };
@@ -395,12 +402,20 @@ async function missingRepoPlan(
   const enterprise = scope.find((s) => s.enterprise.id === target.enterprise_id)!.enterprise;
   const parts = await enterprisePlanParts(client, enterprise.id);
   const visibility = target.allowed_visibilities[0] ?? "private";
-  const path = `${target.account ?? "<account>"}/${name}`;
+  const needsProject = target.provider === "azure-devops" && !target.project;
+  const path = `${target.account ?? "<account>"}${needsProject ? "/<project>" : ""}/${name}`;
   const decisions: Decision[] = [];
   if (!repoName) {
     decisions.push({
       decision: "repository_name",
       question: `What should the new repository under ${target.account} be called?`,
+      options: [],
+    });
+  }
+  if (needsProject) {
+    decisions.push({
+      decision: "project",
+      question: `Which Azure DevOps project in ${target.account} should contain the repository?`,
       options: [],
     });
   }
@@ -428,6 +443,7 @@ async function missingRepoPlan(
     proposed: {
       action: "create_repository_and_workspace",
       repo_name: repoName,
+      ...(target.project ? { project: target.project } : {}),
       visibility,
       workspace_name: repoName,
       ruleset_ids: parts.required.map((r) => r.id),
@@ -445,6 +461,11 @@ async function missingRepoPlan(
       `create_repo true, repo_name, visibility, enterprise_id ${enterprise.id}, connection_id ` +
       `${target.connection_id}, and either workspace_name + ruleset_ids or existing_workspace_id. It ` +
       "creates the repository, links it, and returns the clone URL to add as the git remote." +
+      (needsProject
+        ? " Pass the confirmed Azure DevOps project name as project."
+        : target.project
+          ? ` Confirm the destination is the pinned Azure DevOps project "${target.project}".`
+          : "") +
       (status === "repo_not_found"
         ? " The checkout already has a remote, so the user will point it at the new repository with `git remote set-url origin`."
         : ""),
