@@ -38,11 +38,47 @@ describe("submit_compliance_exceptions", () => {
   it("sends the matched checkout branch for each unpinned rule", async () => {
     const submit = vi.fn(async () => pending("lt_1"));
     const ctx = ctxWith({ submitComplianceException: submit });
-    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({owner:"acme",name:"infra"});
-    ctx.resolveBranch = vi.fn().mockResolvedValue({branch:"feature/demo"});
-    await submitComplianceExceptions.run(ctx, {workspace_id:"ws_1", exceptions:leftovers});
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: "feature/demo" });
+
+    await submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers });
+
+    expect(ctx.resolveBranch).toHaveBeenCalledWith(undefined, { repo: { owner: "acme", name: "infra" } });
     expect(submit).toHaveBeenCalledTimes(3);
-    for (const call of submit.mock.calls) expect(call).toEqual(["ent_1","ws_1",expect.objectContaining({branch:"feature/demo"})]);
+    for (const call of submit.mock.calls) {
+      expect(call).toEqual(["ent_1", "ws_1", expect.objectContaining({ branch: "feature/demo" })]);
+    }
+  });
+
+  it("forwards both the explicit branch and the reviewed evaluation without checking the checkout", async () => {
+    const submit = vi.fn().mockResolvedValue(pending("lt_1"));
+    const ctx = ctxWith({ submitComplianceException: submit });
+
+    await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      evaluation_id: "eval_1",
+      exceptions: leftovers.slice(0, 1),
+    });
+
+    expect(ctx.getWorkspaceRepo).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledWith(
+      "ent_1",
+      "ws_1",
+      expect.objectContaining({ branch: "feature/demo", evaluation_id: "eval_1" })
+    );
+  });
+
+  it("submits nothing when a linked workspace has no matching checkout", async () => {
+    const submit = vi.fn();
+    const ctx = ctxWith({ submitComplianceException: submit });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: null, reason: "other_repo" });
+
+    await expect(
+      submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers })
+    ).rejects.toThrow(/Pass the branch name or the evaluation ID/);
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it("requests review by default, one call per rule", async () => {

@@ -16,9 +16,9 @@ export const FAILED_NEXT =
   "and can only be fixed, never excepted. rule_not_found means the rule_id isn't one this " +
   "workspace is evaluated against. exception_conflict means someone submitted on the same rule " +
   "at the same moment; retry that rule. exception_not_allowed means the finding's state rules " +
-  "it out, or, when evaluation_id was passed, that evaluation has no completed finding for the " +
-  "rule (it is still running, or a scoped run that skipped the rule): resubmit with the " +
-  "evaluation_id of a completed evaluation that covers it.";
+  "it out or the server could not match it to the evidence supplied. Read the rule's error. " +
+  "If the branch moved, review a completed check on the new head. If several checks match, " +
+  "pass the evaluation_id from the finding you reviewed.";
 
 /**
  * Errors about the caller or the request as a whole, not the rule: they
@@ -88,7 +88,12 @@ export const submitComplianceExceptions: ToolDef = {
       const repo = await ctx.getWorkspaceRepo(a.workspace_id, enterpriseId);
       if (repo) {
         branch = (await ctx.resolveBranch(undefined, { repo })).branch;
-        if (!branch) throw new Error("Specify the branch to check or pass the evaluation ID from the findings you reviewed.");
+        if (!branch) {
+          throw new Error(
+            "No exceptions were submitted because the workspace branch could not be identified. " +
+              "Pass the branch name or the evaluation ID from the findings you reviewed."
+          );
+        }
       }
     }
     const mode = a.grant ? "grant" : "request";
