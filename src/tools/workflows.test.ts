@@ -142,6 +142,38 @@ describe("get_workflow_run", () => {
     expect(runNext(apiRun({ status: "needs_attention", waiting_for: { kind: "attention" } }))).toBe(NEXT.attention);
     expect(runNext(apiRun({ status: "cancelled", waiting_for: null }))).toBe(NEXT.cancelled);
     expect(runNext(apiRun({ status: "queued", waiting_for: { kind: "start" } }))).toBe(NEXT.inProgress);
+    // A waiting kind this release doesn't know is relayed, not called "in progress".
+    expect(runNext(apiRun({ status: "waiting", waiting_for: { kind: "schedule", summary: "Waits for 9am." } }))).toBe(
+      NEXT.waiting
+    );
+  });
+
+  it("tells the agent an interrupted step needs a person to check it and retry, not a re-run", () => {
+    const interrupted = apiRun({
+      status: "needs_attention",
+      waiting_for: { kind: "attention" },
+      attention: { reason: "agent_interrupted", step_id: "inventory", detail: "Cut off." },
+    });
+    expect(runNext(interrupted)).toBe(NEXT.interrupted);
+    expect(NEXT.interrupted).toContain("retries the step in the app");
+    expect(NEXT.interrupted).toContain("Don't start or re-run");
+    expect(runNext({ ...interrupted, attention: { reason: "agent_failed" } })).toBe(NEXT.attention);
+  });
+
+  it("never reports a run whose evidence chain is broken as verified", async () => {
+    const tampered = apiRun({
+      status: "completed",
+      outcome: "succeeded",
+      result: { verdict: "verified" },
+      evidence_intact: false,
+    });
+    const get = vi.fn().mockResolvedValue(tampered);
+    const result = (await getWorkflowRun.run(ctxWith({ getWorkflowRun: get }), {
+      workspace_id: "ws_1",
+      run_id: apiRun().id,
+    })) as Record<string, any>;
+    expect(result).toMatchObject({ evidence_intact: false, next: NEXT.evidenceBroken });
+    expect(runNext({ ...tampered, evidence_intact: true })).toBe(NEXT.finished);
   });
 });
 

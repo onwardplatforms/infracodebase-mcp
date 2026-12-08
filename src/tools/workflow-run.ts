@@ -32,6 +32,18 @@ export const NEXT = {
   event:
     "The run is waiting for an outside system to report back (waiting_for.summary). Tell the user " +
     "what it's waiting for. Nothing is stuck; check again later or when the user asks.",
+  waiting:
+    "The run is waiting (waiting_for.summary). Tell the user what it's waiting for and share " +
+    "run_url. Do not poll; check once later with get_workflow_run, or when the user asks.",
+  interrupted:
+    "An agent step was cut off before it reported a result (attention.detail), so it may already " +
+    "have made some of its changes. Tell the user and share run_url. Don't start or re-run the " +
+    "workflow: a person (whoever started the run, or an approver) checks what the step changed, " +
+    "then retries the step in the app.",
+  evidenceBroken:
+    "The run's recorded history failed its integrity check (evidence_intact is false), so its " +
+    "status and result can't be relied on. Tell the user, never report it as verified, and share " +
+    "run_url so someone can look into it.",
   attention:
     "The run paused instead of guessing. Tell the user why (attention.detail) and share run_url. " +
     "If attention.reason can be resumed, the person who started it or an approver retries the " +
@@ -64,12 +76,13 @@ export const NEXT = {
 
 export function runNext(run: Run): string {
   if (run.retried_by) return NEXT.superseded;
+  if (run.evidence_intact === false) return NEXT.evidenceBroken;
   if (run.status === "completed" && run.outcome === "succeeded") return NEXT.finished;
   if (run.result?.verdict === "rejected" || run.outcome === "rejected") return NEXT.rejected;
   if (run.status === "failed" || run.result?.verdict === "failed") return NEXT.failed;
   if (run.status === "completed") return NEXT.notVerified;
   if (run.status === "cancelled") return NEXT.cancelled;
-  if (run.status === "needs_attention") return NEXT.attention;
+  if (run.status === "needs_attention") return attentionNext(run);
   switch (run.waiting_for?.kind) {
     case "approval":
       return run.waiting_for.approvers_available === false ? NEXT.noApprovers : NEXT.approval;
@@ -80,10 +93,19 @@ export function runNext(run: Run): string {
     case "queued":
       return NEXT.queued;
     case "attention":
-      return NEXT.attention;
-    default:
+      return attentionNext(run);
+    case "start":
+    case "agent":
+    case undefined:
       return NEXT.inProgress;
+    default:
+      // A kind added after this release: relay its summary rather than guess.
+      return NEXT.waiting;
   }
+}
+
+function attentionNext(run: Run): string {
+  return run.attention?.reason === "agent_interrupted" ? NEXT.interrupted : NEXT.attention;
 }
 
 /** The run, trimmed to what an agent reports back. */
@@ -123,6 +145,7 @@ export function runView(run: Run) {
     result: run.result ?? null,
     inputs: run.inputs,
     external_reference: run.external_reference ?? null,
+    evidence_intact: run.evidence_intact ?? null,
     run_url: run.run_url ?? null,
     created_at: run.created_at,
     completed_at: run.completed_at ?? null,
