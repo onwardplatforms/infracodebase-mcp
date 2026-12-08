@@ -6,6 +6,7 @@ import {
   REQUESTED_NEXT,
   GRANTED_NEXT,
   FAILED_NEXT,
+  PIN_MISS_NEXT,
 } from "./submit_compliance_exceptions.js";
 
 const ctxWith = (methods: Parameters<typeof mockClient>[0]) =>
@@ -35,6 +36,154 @@ type Result = {
 };
 
 describe("submit_compliance_exceptions", () => {
+  it("sends the matched checkout branch for each unpinned rule", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const ctx = ctxWith({ submitComplianceException: submit });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: "feature/demo" });
+
+    await submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers });
+
+    expect(ctx.resolveBranch).toHaveBeenCalledWith(undefined, { repo: { owner: "acme", name: "infra" } });
+    expect(submit).toHaveBeenCalledTimes(3);
+    for (const call of submit.mock.calls) {
+      expect(call).toEqual(["ent_1", "ws_1", expect.objectContaining({ branch: "feature/demo" })]);
+    }
+  });
+
+  it("pins the branch's current evaluation, so several checks at its head aren't ambiguous", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const latest = vi.fn().mockResolvedValue({ id: "eval_head", status: "completed" });
+    const ctx = ctxWith({ submitComplianceException: submit, getComplianceEvaluation: latest });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: "feature/demo" });
+
+    await submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers });
+
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(latest).toHaveBeenCalledWith("ent_1", "ws_1", undefined, "feature/demo");
+    for (const call of submit.mock.calls) {
+      expect(call).toEqual([
+        "ent_1",
+        "ws_1",
+        expect.objectContaining({ branch: "feature/demo", evaluation_id: "eval_head" }),
+      ]);
+    }
+  });
+
+  it("sends the branch alone when it has no completed evaluation, so the server says to check the head", async () => {
+    const submit = vi.fn(async () => pending("lt_1"));
+    const latest = vi.fn().mockRejectedValue(apiError(404, "evaluation_not_found"));
+    const ctx = ctxWith({ submitComplianceException: submit, getComplianceEvaluation: latest });
+
+    await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      exceptions: leftovers.slice(0, 1),
+    });
+
+    expect(submit).toHaveBeenCalledWith("ent_1", "ws_1", expect.objectContaining({ branch: "feature/demo" }));
+    expect(submit.mock.calls[0][2]).not.toHaveProperty("evaluation_id", expect.anything());
+  });
+
+  it("doesn't accept a rule against a newer check at the head that didn't cover it, and says which ID to send", async () => {
+    // Two completed checks at the same head: the older covered lt_1 and im_7,
+    // the newer (the branch's current evaluation) only lt_1.
+    const coverage: Record<string, string[]> = { eval_old: ["lt_1", "im_7"], eval_new: ["lt_1"] };
+    const submit = vi.fn(async (_e: string, _w: string, body: { rule_id: string; evaluation_id?: string }) => {
+      if (!body.evaluation_id || !coverage[body.evaluation_id]?.includes(body.rule_id)) {
+        throw new ApiError(
+          422,
+          JSON.stringify({
+            code: "exception_not_allowed",
+            message:
+              "This rule has no matching finding in the selected evaluation at the branch head. Run a check that covers this rule on the head and review its finding.",
+          }),
+          "/x"
+        );
+      }
+      return pending(body.rule_id);
+    });
+    const latest = vi.fn().mockResolvedValue({ id: "eval_new", status: "completed" });
+    const ctx = ctxWith({ submitComplianceException: submit, getComplianceEvaluation: latest });
+    const both = leftovers.slice(0, 2);
+
+    const inferred = (await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      exceptions: both,
+    })) as Result & { failed: Array<{ rule_id: string; next?: string }> };
+
+    expect(inferred.requested).toEqual([pending("lt_1")]);
+    expect(inferred.failed).toEqual([
+      expect.objectContaining({ rule_id: "im_7", code: "exception_not_allowed", next: PIN_MISS_NEXT }),
+    ]);
+    expect(PIN_MISS_NEXT).toContain("resubmit this rule with the evaluation_id");
+
+    // Resubmitting with the older check's ID is honored as given.
+    latest.mockClear();
+    submit.mockClear();
+    const explicit = (await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      evaluation_id: "eval_old",
+      exceptions: both.slice(1),
+    })) as Result;
+    expect(latest).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledWith(
+      "ent_1",
+      "ws_1",
+      expect.objectContaining({ rule_id: "im_7", branch: "feature/demo", evaluation_id: "eval_old" })
+    );
+    expect(explicit.requested).toEqual([pending("im_7")]);
+
+    // A miss on an ID the agent chose itself gets the general guidance only.
+    const missed = (await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      evaluation_id: "eval_new",
+      exceptions: both.slice(1),
+    })) as Result & { failed: Array<{ next?: string }> };
+    expect(missed.failed[0]).not.toHaveProperty("next");
+    expect(missed.next).toBe(FAILED_NEXT);
+  });
+
+  it("tells the agent what to do about an ambiguous head or a running evaluation", () => {
+    expect(FAILED_NEXT).toContain("resubmit with the evaluation_id");
+    expect(FAILED_NEXT).toContain("wait_for_compliance_evaluation");
+  });
+
+  it("forwards both the explicit branch and the reviewed evaluation without checking the checkout", async () => {
+    const submit = vi.fn().mockResolvedValue(pending("lt_1"));
+    const ctx = ctxWith({ submitComplianceException: submit });
+
+    await submitComplianceExceptions.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "feature/demo",
+      evaluation_id: "eval_1",
+      exceptions: leftovers.slice(0, 1),
+    });
+
+    expect(ctx.getWorkspaceRepo).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledWith(
+      "ent_1",
+      "ws_1",
+      expect.objectContaining({ branch: "feature/demo", evaluation_id: "eval_1" })
+    );
+  });
+
+  it("submits nothing when a linked workspace has no matching checkout", async () => {
+    const submit = vi.fn();
+    const ctx = ctxWith({ submitComplianceException: submit });
+    ctx.getWorkspaceRepo = vi.fn().mockResolvedValue({ owner: "acme", name: "infra" });
+    ctx.resolveBranch = vi.fn().mockResolvedValue({ branch: null, reason: "other_repo" });
+
+    await expect(
+      submitComplianceExceptions.run(ctx, { workspace_id: "ws_1", exceptions: leftovers })
+    ).rejects.toThrow(/Pass the branch name or the evaluation ID/);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it("requests review by default, one call per rule", async () => {
     const submit = vi.fn(async (_e: string, _w: string, body: { rule_id: string }) =>
       pending(body.rule_id)

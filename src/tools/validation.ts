@@ -379,13 +379,22 @@ export const TOOL_SHAPES = {
           "it fails unless the user holds compliance approve permission."
       )
       .optional(),
+    branch: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe(
+        "The branch whose findings you reviewed, by name (not a tag or commit SHA). Each exception " +
+          "must match a completed finding on its current head. Defaults to the local checkout's branch."
+      ),
     evaluation_id: z
       .string()
       .min(1)
       .describe(
         "The evaluation_id from the list_compliance_findings response the rules came from, so each " +
-          "exception is judged against that finding. Omit only when the findings were the default " +
-          "branch's latest, which is what the server assumes without it."
+          "exception is judged against that finding. Without it, the branch's current evaluation (the " +
+          "newest completed check at its head) is used."
       )
       .optional(),
     ...enterpriseHint,
