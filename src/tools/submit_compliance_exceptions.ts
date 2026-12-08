@@ -21,9 +21,27 @@ export const FAILED_NEXT =
   "findings you showed the user (get_compliance_evaluation with the branch gives the current " +
   "one). If it says the evaluation is still running or has no completed result for the rule, " +
   "wait for it to finish (wait_for_compliance_evaluation) or use a completed evaluation that " +
-  "checked the rule, then resubmit. If it says the rule has no finding at the branch head, the " +
-  "branch moved or the head was never checked: run a check on the head and review its findings " +
-  "with the user first.";
+  "checked the rule, then resubmit. If it says the rule has no finding at the branch head and " +
+  "the rule carries no next of its own, the branch moved or the head was never checked: run a " +
+  "check on the head and review its findings with the user first.";
+
+/**
+ * The server's refusal when the pinned evaluation has no finding for the rule
+ * at the branch head (findHeadOverrideOrigin in the app).
+ */
+const NO_FINDING_IN_SELECTED = "no matching finding in the selected evaluation";
+
+/**
+ * For that refusal when the tool pinned the branch's newest check itself: an
+ * earlier check at the same head may still cover the rule, so the agent
+ * resubmits with that check's evaluation ID rather than running a new one.
+ */
+export const PIN_MISS_NEXT =
+  "The branch's newest completed check didn't cover this rule, so it wasn't accepted against " +
+  "that check. Re-read the compliance results for this rule (list_compliance_findings with the " +
+  "branch, or with the evaluation_id of the check that covered it) and resubmit this rule with " +
+  "the evaluation_id that response shows. If no completed check at the head covered it, run a " +
+  "check that covers it and review its finding with the user first.";
 
 /**
  * Errors about the caller or the request as a whole, not the rule: they
@@ -134,12 +152,13 @@ export const submitComplianceExceptions: ToolDef = {
     // findings tools show and what the in-app agent uses.
     const evaluationId: string | undefined =
       a.evaluation_id ?? (branch ? await currentEvaluationId(ctx, enterpriseId, a.workspace_id, branch) : undefined);
+    const pinInferred = !a.evaluation_id && evaluationId !== undefined;
     const mode = a.grant ? "grant" : "request";
     const entries = a.exceptions as ExceptionInput[];
 
     const requested: unknown[] = [];
     const granted: unknown[] = [];
-    const failed: Array<{ rule_id: string; code?: string; error: string }> = [];
+    const failed: Array<{ rule_id: string; code?: string; error: string; next?: string }> = [];
 
     for (const [i, e] of entries.entries()) {
       try {
@@ -175,7 +194,9 @@ export const submitComplianceExceptions: ToolDef = {
               .join(" "),
           };
         }
-        failed.push({ rule_id: e.rule_id, code, error });
+        const pinMiss =
+          pinInferred && code === "exception_not_allowed" && error.includes(NO_FINDING_IN_SELECTED);
+        failed.push({ rule_id: e.rule_id, code, error, ...(pinMiss ? { next: PIN_MISS_NEXT } : {}) });
       }
     }
 
