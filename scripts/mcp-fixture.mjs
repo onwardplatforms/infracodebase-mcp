@@ -18,6 +18,7 @@ async function jsonBody(request) {
 export async function startFixture() {
   const exports = [];
   const fleetBatches = [];
+  const probeReports = [];
   let fleetEnabled = false;
   let workspace;
   const server = createServer(async (request, response) => {
@@ -40,11 +41,16 @@ export async function startFixture() {
         fleetBatches.push(await jsonBody(request));
         return response.writeHead(204).end();
       }
+      if (path === "/api/v1/mcp/analytics/probe") {
+        probeReports.push(await jsonBody(request));
+        return response.writeHead(204).end();
+      }
       if (path === "/api/v1/me") return reply({ enterprises: [{ id: enterpriseId }] });
       if (path === "/api/v1/workspace-context") {
         const repo = url.searchParams.get("repo_url");
         const id = url.searchParams.get("workspace_id");
         if (id === "unauthorized") return reply({ message: "private API error" }, 401);
+        if (id === "probe") return reply({ status: "linked", workspace: { id } });
         if (id === "slow") return reply({ message: "private gateway timeout" }, 504);
         if (repo === existingRepo || (workspace && (repo === newRepo || id === workspaceId))) {
           return reply({ status: "linked", rulesets: [ruleset], workspace: { id: workspaceId } });
@@ -78,6 +84,7 @@ export async function startFixture() {
     endpoint,
     exports,
     fleetBatches,
+    probeReports,
     set fleetEnabled(value) { fleetEnabled = value; },
     get workspace() { return workspace; },
     close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
