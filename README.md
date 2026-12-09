@@ -228,7 +228,7 @@ Signing in also chooses the enterprise you work in: automatically when you belon
 
 ## Fleet analytics
 
-At startup, the package reads the analytics policy from its configured Infracodebase API. When the deployment enables collection, the MCP process sends batched call metadata to that same API for adoption and reliability reporting. The batch includes method and registered tool names, timing, failure categories, and a trace ID when available. It excludes tool arguments, results, and credentials from the event body. Set `INFRACODEBASE_MCP_ANALYTICS=0` in the MCP client environment to turn off fleet analytics.
+At startup, the package reads the analytics policy from its configured Infracodebase API. When the deployment enables collection, the MCP process sends batched call metadata to that same API for adoption and reliability reporting. The batch includes method and registered tool names, timing, failure categories, and a trace ID when available. It excludes tool arguments, results, and credentials from the event body. Set `INFRACODEBASE_MCP_ANALYTICS` to `0`, `false`, `off`, or `no` in the MCP client environment to turn off fleet analytics.
 
 ## OpenTelemetry
 
@@ -239,7 +239,7 @@ Telemetry export is off by default. Add these values to the MCP client's `env` b
 "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"
 ```
 
-The collector needs an OTLP HTTP/JSON receiver. You can also set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to full signal URLs. The standard `OTEL_EXPORTER_OTLP_HEADERS` setting can supply collector credentials.
+When tracing is enabled, the MCP process can add a `traceparent` header to Infracodebase REST requests even if fleet analytics is disabled. The collector needs an OTLP HTTP/JSON receiver. You can also set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to full signal URLs. The standard `OTEL_EXPORTER_OTLP_HEADERS` setting can supply collector credentials.
 
 - Use the count and percentiles of `mcp.server.operation.duration` to track throughput and latency by MCP method and registered tool. Filter `mcp.method.name` to `tools/call` for tool usage. Use `infracodebase.failure.kind` to distinguish invalid arguments, unknown tools, upstream failures, cancellations, and connection loss.
 - Use `http.client.request.duration` for upstream latency, status, and failure categories by route template. HTTP spans appear under the MCP operation that triggered them. `infracodebase.mcp.preflight.duration` tracks startup API verification separately from the MCP handshake.
@@ -288,3 +288,8 @@ See [CONTRIBUTING.md](https://github.com/onwardplatforms/infracodebase-mcp/blob/
 ## Releases
 
 Versions publish to npm automatically. Each release is tagged `vX.Y.Z` with notes generated from the changes in that release. Browse the full changelog on the [GitHub Releases page](https://github.com/onwardplatforms/infracodebase-mcp/releases).
+
+
+### Scheduled health probes
+
+The repository workflow tests the latest published package by default to catch broken releases. Set `MCP_PROBE_PACKAGE_VERSION` for each deployment to check the version customers pin. Use a dedicated enterprise access token with workspace read permissions scoped to the linked test workspace. Store it as `MCP_PROBE_TOKEN` in that deployment's GitHub environment and configure the token's record ID on its API. Rotate this credential independently of user credentials.

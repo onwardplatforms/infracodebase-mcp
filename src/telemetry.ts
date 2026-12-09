@@ -9,7 +9,7 @@ import {
   isJSONRPCErrorResponse, isJSONRPCNotification, isJSONRPCRequest, isJSONRPCResultResponse,
   SUPPORTED_PROTOCOL_VERSIONS, type JSONRPCMessage, type RequestId,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { FleetAnalytics } from "./fleet-analytics.js";
+import type { FleetAnalytics, FleetFailure } from "./fleet-analytics.js";
 import { VERSION } from "./version.js";
 
 const name = "@infracodebase/mcp";
@@ -44,11 +44,11 @@ interface Operation {
   attributes: Attributes;
   toolStarted?: boolean;
   unknownTool?: boolean;
-  failure?: string;
+  failure?: FleetFailure;
   enterprises?: Set<string>;
 }
 
-function finish(operation: Operation, duration: Histogram | undefined, failure?: string, isError = true) {
+function finish(operation: Operation, duration: Histogram | undefined, failure?: FleetFailure, isError = true) {
   if (failure) {
     // Keep the reliability classification even when the MCP convention excludes
     // a caller mistake from server errors.
@@ -157,7 +157,7 @@ export class ObservedStdioTransport extends StdioServerTransport {
     for (const id of this.pending.keys()) this.complete(id, "connection_closed");
   }
 
-  private complete(id: RequestId, failure?: string, isError = true) {
+  private complete(id: RequestId, failure?: FleetFailure, isError = true) {
     const operation = this.pending.get(id);
     if (!operation) return;
     this.pending.delete(id);
@@ -188,9 +188,9 @@ export function markToolFailure(error: unknown): void {
   if (operation) operation.failure = (error instanceof Error && apiFailures.get(error)) || "tool_error";
 }
 
-const apiFailures = new WeakMap<Error, string>();
+const apiFailures = new WeakMap<Error, FleetFailure>();
 
-const networkErrors = new Map([
+const networkErrors = new Map<string, FleetFailure>([
   ["ENOTFOUND", "dns"], ["EAI_AGAIN", "dns"], ["ECONNREFUSED", "connection_refused"],
   ["ECONNRESET", "connection_reset"], ["UND_ERR_SOCKET", "connection_reset"],
   ["ETIMEDOUT", "timeout"], ["UND_ERR_CONNECT_TIMEOUT", "timeout"],
@@ -200,7 +200,7 @@ const networkErrors = new Map([
   ["ERR_TLS_CERT_ALTNAME_INVALID", "tls"],
 ]);
 
-function classifyApiError(error: unknown): string | undefined {
+export function classifyApiError(error: unknown): FleetFailure | undefined {
   const e = error as { status?: number; name?: string; cause?: { code?: string } } | null;
   if (e?.status === 401) return "authentication";
   if (e?.status === 403) return "permission";
@@ -229,6 +229,11 @@ const routes = [
   ),
 ].map((template) => ({ template, pattern: new RegExp(`^${template.replace(/\{\w+\}/g, "[^/]+")}$`) }));
 
+export function apiRouteTemplate(path: string): string {
+  const pathname = path.split("?", 1)[0];
+  return routes.find(({ pattern }) => pattern.test(pathname))?.template ?? "_OTHER";
+}
+
 export async function observeApi<T>(
   method: string,
   path: string,
@@ -239,7 +244,7 @@ export async function observeApi<T>(
   if (!instruments && !toolCall) return request(() => {});
   const duration = instruments?.api;
   const pathname = path.split("?", 1)[0];
-  const route = routes.find(({ pattern }) => pattern.test(pathname))?.template ?? "_OTHER";
+  const route = apiRouteTemplate(pathname);
   const attributes: Attributes = { "http.request.method": method, "url.template": route };
   const operation = { attributes, start: performance.now(), span: tracer.startSpan(`${method} ${route}`, {
     kind: SpanKind.CLIENT, attributes,

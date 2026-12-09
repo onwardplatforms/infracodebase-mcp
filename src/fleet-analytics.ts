@@ -2,11 +2,36 @@ import { randomUUID } from "node:crypto";
 import type { Config } from "./config.js";
 import { VERSION } from "./version.js";
 
+export const fleetFailures = [
+  "authentication",
+  "permission",
+  "rate_limited",
+  "timeout",
+  "upstream_5xx",
+  "upstream_4xx",
+  "cancelled",
+  "connection_closed",
+  "stdio_write_error",
+  "protocol_error",
+  "unknown_tool",
+  "invalid_arguments",
+  "tool_error",
+  "duplicate_request_id",
+  "dns",
+  "connection_refused",
+  "connection_reset",
+  "tls",
+  "invalid_api_response",
+  "network",
+  "api_error",
+] as const;
+export type FleetFailure = (typeof fleetFailures)[number];
+
 export interface FleetEvent {
   id: string;
   method: string;
   tool?: string;
-  failure?: string;
+  failure?: FleetFailure;
   duration_ms: number;
   elapsed_ms: number;
   enterprise_id?: string;
@@ -15,6 +40,12 @@ export interface FleetEvent {
 
 const batchSize = 100;
 const intervalMs = 15_000;
+const maxDurationMs = 86_400_000;
+const disabledValues = new Set(["0", "false", "off", "no"]);
+
+export function fleetAnalyticsDisabled(value: string | undefined): boolean {
+  return disabledValues.has(value?.trim().toLowerCase() ?? "");
+}
 
 export class FleetAnalytics {
   private readonly startedAt = performance.now();
@@ -25,14 +56,16 @@ export class FleetAnalytics {
   private enabled: boolean | undefined;
   private pending?: Promise<void>;
   private timer?: NodeJS.Timeout;
+  private dropped = 0;
   private readonly policy: Promise<void>;
 
-  constructor(config: Config) {
+  constructor(config: Config, private readonly report: (message: string) => void = console.error) {
     this.url = `${config.apiUrl.replace(/\/$/, "")}/mcp/analytics`;
     this.getAccessToken = config.getAccessToken;
     this.policy = this.checkPolicy();
   }
 
+  // Buffer during the policy lookup; discard the buffer if collection is disabled.
   get collecting(): boolean {
     return this.enabled !== false;
   }
@@ -40,7 +73,13 @@ export class FleetAnalytics {
   record(event: Omit<FleetEvent, "elapsed_ms">): void {
     if (this.enabled === false) return;
     if (this.queue.length < batchSize) {
-      this.queue.push({ ...event, elapsed_ms: Math.round(performance.now() - this.startedAt) });
+      this.queue.push({
+        ...event,
+        duration_ms: Math.min(maxDurationMs, event.duration_ms),
+        elapsed_ms: Math.round(performance.now() - this.startedAt),
+      });
+    } else {
+      this.dropped++;
     }
     if (this.queue.length === batchSize) void this.flush();
   }
@@ -50,6 +89,7 @@ export class FleetAnalytics {
     clearInterval(this.timer);
     await this.pending;
     await this.flush();
+    if (this.dropped) this.report(`MCP analytics dropped ${this.dropped} events`);
   }
 
   private async checkPolicy(): Promise<void> {
@@ -75,7 +115,7 @@ export class FleetAnalytics {
       ...(body === undefined ? {} : { method: "POST", body }),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(1_000),
+      signal: AbortSignal.timeout(body === undefined ? 2_500 : 1_000),
     });
   }
 
@@ -97,10 +137,12 @@ export class FleetAnalytics {
       try {
         const response = await this.request(payload);
         await response.body?.cancel();
-        if (response.ok || response.status < 500) return;
+        if (response.ok) return;
+        if (response.status < 500) break;
       } catch {
         // Retry once with the same event IDs. Analytics must never delay MCP calls.
       }
     }
+    this.dropped += events.length;
   }
 }

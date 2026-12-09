@@ -8,7 +8,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Config } from "./config.js";
-import { FleetAnalytics } from "./fleet-analytics.js";
+import { FleetAnalytics, fleetAnalyticsDisabled } from "./fleet-analytics.js";
 import { InfracodebaseClient } from "./client.js";
 import { AuthSessionError } from "./oauth.js";
 import { chosenEnterpriseResolver } from "./enterprise-choice.js";
@@ -124,14 +124,27 @@ export async function startServer(config: Config): Promise<void> {
       log("OpenTelemetry failed to initialize");
     }
   }
-  const fleet = process.env.INFRACODEBASE_MCP_ANALYTICS === "0" ? undefined : new FleetAnalytics(config);
+  const fleet = fleetAnalyticsDisabled(process.env.INFRACODEBASE_MCP_ANALYTICS)
+    ? undefined : new FleetAnalytics(config, log);
   const { server, transport, context } = await createServer(config, Boolean(shutdownTelemetry), fleet);
   if (shutdownTelemetry || fleet) {
-    process.once("beforeExit", () => {
+    let exiting = false;
+    const flush = (exitCode: number) => {
+      if (exiting) return;
+      exiting = true;
+      const deadline = setTimeout(() => process.exit(exitCode), 1_500);
       if (transport instanceof ObservedStdioTransport) transport.finishPending();
-      void shutdownTelemetry?.().catch(() => log("OpenTelemetry failed to flush"));
-      void fleet?.close();
-    });
+      void Promise.allSettled([shutdownTelemetry?.(), fleet?.close()]).then(([otel]) => {
+        if (otel.status === "rejected") log("OpenTelemetry failed to flush");
+        clearTimeout(deadline);
+        process.exit(exitCode);
+      });
+    };
+    process.once("beforeExit", flush);
+    process.on("SIGTERM", () => flush(143));
+    process.on("SIGINT", () => flush(130));
+    // Close can happen while an exporter or an API request still holds the event loop open.
+    process.stdin.once("end", () => flush(Number(process.exitCode ?? 0)));
   }
 
   // Log to stderr (stdout is used for MCP protocol)

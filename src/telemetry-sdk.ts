@@ -1,34 +1,47 @@
-import { diag } from "@opentelemetry/api";
+import { context, diag, metrics, propagation, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { diagLogLevelFromString, W3CTraceContextPropagator } from "@opentelemetry/core";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { core, metrics, NodeSDK, resources, tracing } from "@opentelemetry/sdk-node";
+import { resourceFromAttributes } from "@opentelemetry/resources";
+import { MeterProvider, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
+import { BasicTracerProvider, BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { VERSION } from "./version.js";
 
-export function startTelemetry(): NodeSDK {
+export function startTelemetry() {
   const level = process.env.OTEL_LOG_LEVEL;
   if (level) {
-    // The SDK's default diagnostic logger can use stdout. Route all levels
-    // to stderr and suppress the SDK's logger setup during construction.
-    const verbose = (...args: unknown[]) => console.error(...args);
-    diag.setLogger({ error: verbose, warn: verbose, info: verbose, debug: verbose, verbose },
-      core.diagLogLevelFromString(level));
+    // stdout is reserved for MCP protocol frames.
+    const write = (...args: unknown[]) => console.error(...args);
+    diag.setLogger({ error: write, warn: write, info: write, debug: write, verbose: write },
+      diagLogLevelFromString(level));
   }
-  delete process.env.OTEL_LOG_LEVEL;
-  try {
-    const sdk = new NodeSDK({
-      resource: resources.resourceFromAttributes({
-        "service.name": "infracodebase-mcp",
-        "service.version": VERSION,
-      }),
-      autoDetectResources: false,
-      textMapPropagator: new core.W3CTraceContextPropagator(),
-      spanProcessors: [new tracing.BatchSpanProcessor(new OTLPTraceExporter())],
-      metricReaders: [new metrics.PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
-      logRecordProcessors: [],
-    });
-    sdk.start();
-    return sdk;
-  } finally {
-    if (level !== undefined) process.env.OTEL_LOG_LEVEL = level;
-  }
+
+  const resource = resourceFromAttributes({
+    "service.name": "infracodebase-mcp",
+    "service.version": VERSION,
+  });
+  const traces = new BasicTracerProvider({
+    resource,
+    spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())],
+  });
+  const meters = new MeterProvider({
+    resource,
+    readers: [new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
+  });
+  const manager = new AsyncLocalStorageContextManager().enable();
+  context.setGlobalContextManager(manager);
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  trace.setGlobalTracerProvider(traces);
+  metrics.setGlobalMeterProvider(meters);
+
+  return {
+    async shutdown() {
+      try {
+        await Promise.all([traces.shutdown(), meters.shutdown()]);
+      } finally {
+        manager.disable();
+      }
+    },
+  };
 }
