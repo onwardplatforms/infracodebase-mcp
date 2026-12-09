@@ -84,19 +84,17 @@ npm run test:run   # run once (used in CI)
 npm test           # watch mode while developing
 ```
 
-### 2. Offline smoke test (no token, no network)
-
-`initialize` and `tools/list` don't touch the API, so you can verify the MCP
-protocol layer anywhere - handy in CI or on a plane:
+### 2. Local smoke test
 
 ```bash
 npm run smoke
 ```
 
-This builds, performs the `initialize` handshake, and asserts `tools/list`
-returns every tool in the `TOOLS` registry (`src/tools/index.ts`), so it stays
-correct as tools are added or removed. It exits non-zero on failure and runs
-in CI on every PR. (See `scripts/smoke.mjs`.)
+The smoke test builds and launches the server over stdio, checks `initialize`
+and the tool list, and exercises tool success and failure paths with a local
+REST fixture and OTLP collector. It verifies ruleset lookup, workspace setup,
+and telemetry redaction. It requires loopback access and uses no real token
+or external service. CI runs it on every PR.
 
 ### 3. Drive the tools interactively - MCP Inspector
 

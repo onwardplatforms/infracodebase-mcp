@@ -8,11 +8,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Config } from "./config.js";
+import { FleetAnalytics, fleetAnalyticsDisabled } from "./fleet-analytics.js";
 import { InfracodebaseClient } from "./client.js";
 import { AuthSessionError } from "./oauth.js";
 import { chosenEnterpriseResolver } from "./enterprise-choice.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
-import { registerAllTools } from "./tools/index.js";
+import { enableTelemetry, observePreflight, ObservedStdioTransport } from "./telemetry.js";
+import { registerAllTools, TOOLS } from "./tools/index.js";
 import { VERSION } from "./version.js";
 
 export interface ServerContext {
@@ -32,7 +34,7 @@ export interface ServerContext {
 /**
  * Create and configure the MCP server
  */
-export async function createServer(config: Config): Promise<{
+export async function createServer(config: Config, observe = false, fleet?: FleetAnalytics): Promise<{
   server: McpServer;
   transport: StdioServerTransport;
   context: ServerContext;
@@ -67,7 +69,9 @@ export async function createServer(config: Config): Promise<{
   await registerAllTools(server, context);
 
   // Create stdio transport
-  const transport = new StdioServerTransport();
+  const transport = observe || fleet
+    ? new ObservedStdioTransport(new Set(TOOLS.map((tool) => tool.name)), fleet)
+    : new StdioServerTransport();
 
   return { server, transport, context };
 }
@@ -84,7 +88,7 @@ const log = (msg: string) => console.error(`[infracodebase-mcp] ${msg}`);
  */
 async function preflight(client: InfracodebaseClient, apiUrl: string): Promise<void> {
   try {
-    const me = await client.verifyToken();
+    const me = await observePreflight(() => client.verifyToken());
     const who = me.email ? ` as ${me.email}` : "";
     const count = me.enterprises?.length;
     const enterprises =
@@ -109,7 +113,39 @@ async function preflight(client: InfracodebaseClient, apiUrl: string): Promise<v
  * Start the MCP server
  */
 export async function startServer(config: Config): Promise<void> {
-  const { server, transport, context } = await createServer(config);
+  let shutdownTelemetry: (() => Promise<void>) | undefined;
+  if (process.env.INFRACODEBASE_OTEL_ENABLED === "1") {
+    try {
+      const { startTelemetry } = await import("./telemetry-sdk.js");
+      const sdk = startTelemetry();
+      shutdownTelemetry = () => sdk.shutdown();
+      enableTelemetry();
+    } catch {
+      log("OpenTelemetry failed to initialize");
+    }
+  }
+  const fleet = fleetAnalyticsDisabled(process.env.INFRACODEBASE_MCP_ANALYTICS)
+    ? undefined : new FleetAnalytics(config, log);
+  const { server, transport, context } = await createServer(config, Boolean(shutdownTelemetry), fleet);
+  if (shutdownTelemetry || fleet) {
+    let exiting = false;
+    const flush = (exitCode: number) => {
+      if (exiting) return;
+      exiting = true;
+      const deadline = setTimeout(() => process.exit(exitCode), 1_500);
+      if (transport instanceof ObservedStdioTransport) transport.finishPending();
+      void Promise.allSettled([shutdownTelemetry?.(), fleet?.close()]).then(([otel]) => {
+        if (otel.status === "rejected") log("OpenTelemetry failed to flush");
+        clearTimeout(deadline);
+        process.exit(exitCode);
+      });
+    };
+    process.once("beforeExit", flush);
+    process.on("SIGTERM", () => flush(143));
+    process.on("SIGINT", () => flush(130));
+    // Close can happen while an exporter or an API request still holds the event loop open.
+    process.stdin.once("end", () => flush(Number(process.exitCode ?? 0)));
+  }
 
   // Log to stderr (stdout is used for MCP protocol)
   log("Server starting...");

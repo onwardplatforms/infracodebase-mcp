@@ -5,6 +5,7 @@
  */
 
 import type { AccessTokenProvider } from "./oauth.js";
+import { observeApi } from "./telemetry.js";
 import { VERSION } from "./version.js";
 
 export interface ClientConfig {
@@ -88,44 +89,49 @@ export class InfracodebaseClient {
       timeoutMs?: number;
     }
   ): Promise<T> {
-    const url = `${this.baseUrl}${path}`;
-    const timeoutMs = options?.timeoutMs ?? this.requestTimeoutMs;
-    // Each attempt gets its own deadline, so the 401 retry below is not
-    // charged for the time the first attempt spent.
-    const send = async (token: string) => {
-      try {
-        return await fetch(url, {
-          method,
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            "User-Agent": `@infracodebase/mcp/${VERSION}`,
-          },
-          body: options?.body ? JSON.stringify(options.body) : undefined,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (err) {
-        if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
-        throw err;
+    const traceHeaders: Record<string, string> = {};
+    return observeApi(method, path, traceHeaders, async (recordStatus) => {
+      const url = `${this.baseUrl}${path}`;
+      const timeoutMs = options?.timeoutMs ?? this.requestTimeoutMs;
+      // Each attempt gets its own deadline, so the 401 retry below is not
+      // charged for the time the first attempt spent.
+      const send = async (token: string) => {
+        try {
+          return await fetch(url, {
+            method,
+            headers: {
+              ...traceHeaders,
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+              "User-Agent": `@infracodebase/mcp/${VERSION}`,
+            },
+            body: options?.body ? JSON.stringify(options.body) : undefined,
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+        } catch (err) {
+          if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
+          throw err;
+        }
+      };
+
+      const token = await this.getAccessToken();
+      let response = await send(token);
+      // A login token can be refused before its saved expiry, for example when
+      // this computer's clock runs behind. Refresh once before surfacing an
+      // authentication failure; a personal access token is never retried.
+      if (response.status === 401 && this.authKind === "oauth") {
+        response = await send(await this.getAccessToken({ rejected: token }));
       }
-    };
 
-    const token = await this.getAccessToken();
-    let response = await send(token);
-    // A login token can be refused before its saved expiry, for example when
-    // this computer's clock runs behind. Refresh once before surfacing an
-    // authentication failure; a personal access token is never retried.
-    if (response.status === 401 && this.authKind === "oauth") {
-      response = await send(await this.getAccessToken({ rejected: token }));
-    }
+      recordStatus(response.status);
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new ApiError(response.status, errorText, path, this.baseUrl, this.authKind);
+      }
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new ApiError(response.status, errorText, path, this.baseUrl, this.authKind);
-    }
-
-    if (options?.noContent) return undefined as T;
-    return (await response.json()) as T;
+      if (options?.noContent) return undefined as T;
+      return (await response.json()) as T;
+    });
   }
 
   // ---------------------------------------------------------------------------

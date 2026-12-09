@@ -1,109 +1,166 @@
 #!/usr/bin/env node
-/**
- * Offline MCP smoke test.
- *
- * Spawns the built server, performs the initialize handshake, and asserts that
- * tools/list returns the full tool set. tools/list is static, so this needs no
- * real credentials: we pass a dummy token and point the API at an unreachable
- * URL, keeping the test offline and safe to run anywhere (including CI). The
- * startup preflight is non-blocking and its failure is ignored. Exits non-zero
- * on any assertion failure.
- */
+import { probeMcp, reportProbe } from "./probe.mjs";
+/** Exercises the built MCP server over stdio using a loopback REST API and OTLP collector. */
 
-import { spawn } from "node:child_process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { dirname, join } from "node:path";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { TOOLS } from "../dist/tools/index.js";
+import {
+  attributes, connectionId, enterpriseId, existingRepo, exportedSpans, fixtureConfig,
+  fixtureToken, newRepo, ruleset, startFixture, workspaceId,
+} from "./mcp-fixture.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const entry = join(root, "dist", "index.js");
+const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+const options = { timeout: 5000 };
+const fixture = await startFixture();
+let diagnostics = "";
 
-// The registered TOOLS array is the actual source of truth for what the
-// server exposes. Reading the expected names from the same built output
-// tools/list responds from means this check updates itself whenever a tool
-// is added or removed, instead of a hand-maintained count going stale (as
-// happened here: two tools were added and this count was never bumped).
-const { TOOLS } = await import(pathToFileURL(join(root, "dist", "tools", "index.js")));
-const expectedNames = new Set(TOOLS.map((t) => t.name));
-
-const requests = [
-  {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "initialize",
-    params: {
-      protocolVersion: "2024-11-05",
-      capabilities: {},
-      clientInfo: { name: "smoke", version: "1" },
+async function withClient(enabled, run, fleetEnabled = true) {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [entry],
+    env: {
+      ...fixtureConfig(fixture), INFRACODEBASE_OTEL_ENABLED: enabled ? "1" : "0", OTEL_LOG_LEVEL: "DEBUG",
+      INFRACODEBASE_MCP_ANALYTICS: fleetEnabled ? "1" : "0",
     },
-  },
-  { jsonrpc: "2.0", method: "notifications/initialized" },
-  { jsonrpc: "2.0", id: 2, method: "tools/list" },
-];
+    stderr: "pipe",
+  });
+  transport.stderr.on("data", (chunk) => { diagnostics += chunk; });
+  const client = new Client({ name: "smoke", version: "1" });
+  const protocolErrors = [];
+  client.onerror = (error) => { protocolErrors.push(error.message); };
+  try {
+    await client.connect(transport, options);
+    assert.equal(client.getServerVersion().name, "infracodebase");
+    const { tools } = await client.listTools({}, options);
+    assert.deepEqual(new Set(tools.map((tool) => tool.name)), new Set(TOOLS.map((tool) => tool.name)));
+    await run(client);
+  } finally {
+    await client.close();
+  }
+  assert.deepEqual(protocolErrors, [], "Stdout must contain only MCP protocol messages");
+}
 
-const child = spawn("node", [entry], {
-  stdio: ["pipe", "pipe", "inherit"],
-  env: {
-    ...process.env,
-    INFRACODEBASE_TOKEN: "icb_pat_smoke_dummy",
-    // Unreachable on purpose: the non-blocking preflight fails fast without
-    // touching the real API, and tools/list doesn't need it anyway.
-    INFRACODEBASE_API_URL: "http://127.0.0.1:1",
-  },
-});
+function payload(result) {
+  assert.equal(result.isError, undefined, JSON.stringify(result));
+  return JSON.parse(result.content[0].text);
+}
 
-let out = "";
-child.stdout.on("data", (chunk) => {
-  out += chunk;
-});
+function call(client, name, args, _meta) {
+  return client.callTool({ name, arguments: args, _meta }, undefined, options);
+}
 
-child.on("error", (err) => {
-  console.error(`✗ failed to spawn ${entry}: ${err.message}`);
-  console.error("  Did you run `pnpm build` first?");
-  process.exit(1);
-});
+try {
+  await withClient(false, async (client) => {
+    const context = payload(await call(client, "get_workspace_context", { repo_url: existingRepo }));
+    assert.deepEqual(context.rulesets, [ruleset]);
+  });
+  assert.equal(fixture.exports.length, 0, "OTLP export must be off by default");
+  assert.equal(fixture.fleetBatches.length, 0, "A deployment can disable analytics");
+  fixture.fleetEnabled = true;
+  await withClient(false, async (client) => {
+    payload(await call(client, "get_workspace_context", { repo_url: existingRepo }));
+  }, false);
+  assert.equal(fixture.fleetBatches.length, 0, "The local opt-out overrides an enabled deployment");
+  await withClient(false, async (client) => {
+    assert.equal((await call(client, "get_workspace_context", { workspace_id: "unauthorized" })).isError, true);
+  });
+  const [batch] = fixture.fleetBatches;
+  assert.deepEqual(batch.events.map(({ method }) => method), ["initialize", "tools/list", "tools/call"]);
+  assert.equal(batch.events[2].failure, "authentication", "Fleet failure categories work without an OTLP exporter");
+  fixture.fleetBatches.length = 0;
 
-child.on("close", () => {
-  const messages = out
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
+  await withClient(true, async (client) => {
+    const context = payload(await call(client, "get_workspace_context", { repo_url: existingRepo }, {
+      traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    }));
+    assert.equal(context.status, "linked");
+    assert.deepEqual(context.rulesets, [ruleset]);
+    const failures = await Promise.all([
+      call(client, "get_workspace_context", { workspace_id: 123 }),
+      call(client, "unknown-private-fixture", {}),
+      call(client, "get_workspace_context", { workspace_id: "unauthorized" }),
+      call(client, "get_workspace_context", { workspace_id: "slow" }),
+    ]);
+    for (const failure of failures) assert.equal(failure.isError, true);
 
-  const init = messages.find((m) => m.id === 1);
-  const list = messages.find((m) => m.id === 2);
-  const failures = [];
+    const plan = payload(await call(client, "plan_workspace_setup", { repo_url: newRepo }));
+    assert.equal(plan.status, "ready");
+    assert.equal(fixture.workspace, undefined, "Planning must leave the fixture untouched");
+    const setup = payload(await call(client, "setup_workspace", {
+      enterprise_id: plan.enterprise.id,
+      connection_id: plan.connection.id,
+      repo_path: plan.repo.path,
+      branch: plan.proposed.branch,
+      workspace_name: plan.proposed.workspace_name,
+      ruleset_ids: plan.proposed.ruleset_ids,
+    }));
+    assert.equal(setup.status, "linked");
+    assert.equal(setup.workspace_id, workspaceId);
+    assert.deepEqual(setup.context.rulesets, [ruleset]);
+    assert.deepEqual(fixture.workspace, {
+      name: "new-repo",
+      ruleset_ids: [ruleset.id],
+      repository: { connection_id: connectionId, path: "fixture/new-repo", branch: "main" },
+    });
+  });
 
-  if (!init?.result?.serverInfo) {
-    failures.push("initialize did not return serverInfo");
-  } else {
-    console.log(`✓ initialize → ${init.result.serverInfo.name} ${init.result.serverInfo.version}`);
+  assert.equal(fixture.fleetBatches.flatMap(({ events }) => events).length, 9);
+  const setupEvent = fixture.fleetBatches.flatMap(({ events }) => events).find(({ tool }) => tool === "setup_workspace");
+  assert.equal(setupEvent.enterprise_id, enterpriseId, "The API can verify the operation's organization hint");
+  const fleetContent = JSON.stringify(fixture.fleetBatches);
+  for (const value of [fixtureToken, existingRepo, newRepo, connectionId, workspaceId, ruleset.name, "private API error"]) {
+    assert.ok(!fleetContent.includes(value), `Fleet event contains fixture content: ${value}`);
+  }
+  const exported = JSON.stringify(fixture.exports);
+  for (const privateValue of [fixtureToken, existingRepo, newRepo, enterpriseId, connectionId,
+    workspaceId, ruleset.id, ruleset.name, "private API error", "private gateway timeout", "unknown-private-fixture"]) {
+    assert.ok(!exported.includes(privateValue), `Export contains fixture data: ${privateValue}`);
   }
 
-  const tools = list?.result?.tools;
-  if (!Array.isArray(tools)) {
-    failures.push("tools/list did not return a tools array");
-  } else {
-    console.log(`✓ tools/list → ${tools.length} tools`);
-    const actualNames = new Set(tools.map((t) => t.name));
-    const missing = [...expectedNames].filter((n) => !actualNames.has(n));
-    const extra = [...actualNames].filter((n) => !expectedNames.has(n));
-    if (missing.length) failures.push(`missing from tools/list: ${missing.join(", ")}`);
-    if (extra.length) failures.push(`tools/list returned unexpected tools: ${extra.join(", ")}`);
-  }
+  const spans = exportedSpans(fixture);
+  const calls = spans.filter((span) => attributes(span.attributes)["mcp.method.name"] === "tools/call");
+  assert.equal(calls.length, 7, "One span per attempted tool call");
+  assert.ok(calls.every((span) => attributes(span.attributes)["mcp.protocol.version"]));
+  const metricResource = fixture.exports.find(({ resourceMetrics }) => resourceMetrics)?.resourceMetrics[0];
+  assert.equal(attributes(metricResource.resource.attributes)["service.name"], "infracodebase-mcp");
+  assert.ok(attributes(metricResource.resource.attributes)["service.version"]);
+  assert.deepEqual(calls.map((span) => attributes(span.attributes)["infracodebase.failure.kind"]).filter(Boolean).sort(),
+    ["authentication", "invalid_arguments", "timeout", "unknown_tool"]);
+  const lookup = calls.find((span) => span.traceId === "4bf92f3577b34da6a3ce929d0e0e4736");
+  assert.equal(lookup.parentSpanId, "00f067aa0ba902b7");
+  assert.ok(spans.some((span) => span.parentSpanId === lookup.spanId && span.name === "GET /workspace-context"));
+  const setupSpan = calls.find((span) => span.name === "tools/call setup_workspace");
+  assert.deepEqual(spans.filter((span) => span.parentSpanId === setupSpan.spanId).map(({ name }) => name).sort(),
+    ["GET /workspace-context", "POST /enterprises/{enterpriseId}/workspaces"]);
 
-  if (failures.length) {
-    console.error("\n✗ smoke test failed:");
-    for (const f of failures) console.error(`  - ${f}`);
-    process.exit(1);
-  }
-  console.log("\n✓ smoke test passed");
-});
-
-child.stdin.write(requests.map((r) => JSON.stringify(r)).join("\n") + "\n");
-child.stdin.end();
+  const metrics = fixture.exports.flatMap(({ resourceMetrics = [] }) => resourceMetrics.flatMap(
+    ({ scopeMetrics }) => scopeMetrics.flatMap(({ metrics }) => metrics)
+  ));
+  const operations = metrics.find((metric) => metric.name === "mcp.server.operation.duration");
+  const toolPoints = operations.histogram.dataPoints.filter((point) => attributes(point.attributes)["mcp.method.name"] === "tools/call");
+  assert.equal(toolPoints.reduce((count, point) => count + Number(point.count), 0), calls.length);
+  assert.ok(metrics.some((metric) => metric.name === "http.client.request.duration"));
+  assert.ok(metrics.some((metric) => metric.name === "infracodebase.mcp.preflight.duration"));
+  const probeConfig = {
+    apiUrl: `${fixture.endpoint}/api/v1`, token: fixtureToken, workspaceId: "probe",
+    command: process.execPath, args: [entry],
+  };
+  const passed = await probeMcp(probeConfig);
+  assert.equal(passed.outcome, "passed");
+  assert.equal(passed.stage, "tools/call");
+  const failed = await probeMcp({ ...probeConfig, workspaceId: "unauthorized" });
+  assert.equal(failed.outcome, "failed");
+  assert.equal(failed.reason, "tool_error");
+  assert.equal(await reportProbe({ ...probeConfig, result: passed }), 204);
+  assert.deepEqual(fixture.probeReports, [passed]);
+  assert.equal(fixture.fleetBatches.flatMap(({ events }) => events).length, 9, "Probe calls cannot inflate fleet counts");
+  console.log("✓ stdio discovery, five tool outcomes, two workspace workflows, sanitized fleet and OTLP exports, and an inference-free probe");
+} catch (error) {
+  if (diagnostics) console.error(diagnostics);
+  throw error;
+} finally {
+  await fixture.close();
+}

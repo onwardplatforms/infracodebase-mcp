@@ -14,6 +14,7 @@
  *     and argument validation stay in one place.
  */
 
+import { markToolFailure, markToolStarted } from "../telemetry.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {
   CallToolResult,
@@ -394,6 +395,7 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext)
       annotations,
     },
     async (args: Args, extra: ToolExtra) => {
+      markToolStarted();
       try {
         if (usesChosenEnterprise(TOOL_SHAPES[tool.name]) && !args.enterprise_id) {
           const chosen = await ctx.chosenEnterpriseId();
@@ -402,6 +404,7 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext)
         }
         return asText(await tool.run(ctx, args, extra));
       } catch (err) {
+        markToolFailure(err);
         return asError(err);
       }
     }
