@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createToolContext, registerTool, WrongEnterpriseError, type ToolDef } from "./helpers.js";
 import { TOOL_ANNOTATIONS } from "./validation.js";
 import { mockClient } from "../test-helpers.js";
-import { ApiError, WORKSPACE_PAGE_LIMIT } from "../client.js";
+import { ApiError, InfracodebaseClient, WORKSPACE_PAGE_LIMIT } from "../client.js";
 import type { ServerContext } from "../server.js";
 
 function serverContext(clientMethods = {}): ServerContext {
@@ -444,6 +444,28 @@ describe("registerTool", () => {
     const result = await calls[0].handler({});
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("boom");
+  });
+
+  it("reports the tool, sanitized API route and network code when fetch fails", async () => {
+    const { server, calls } = fakeServer();
+    const client = new InfracodebaseClient({ baseUrl: "https://private.example", token: "secret" });
+    const cause = Object.assign(new Error("private connection details"), { code: "ECONNRESET" });
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed", { cause }));
+    try {
+      registerTool(server, {
+        name: "get_compliance_evaluation",
+        run: () => client.getComplianceEvaluation("private-ent", "private-workspace", undefined, "private-branch"),
+      }, {} as any);
+      const result = await calls[0].handler({ enterprise_id: "private-ent" });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toBe(
+        "Error: get_compliance_evaluation could not complete the API request GET " +
+        "/enterprises/{enterpriseId}/workspaces/{workspaceId}/compliance/evaluations/{ref} (ECONNRESET)."
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 
   describe("chosen enterprise", () => {

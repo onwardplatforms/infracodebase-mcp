@@ -4,9 +4,12 @@
  * Calls the public /api/v1 endpoints with authentication.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { AccessTokenProvider } from "./oauth.js";
-import { observeApi } from "./telemetry.js";
+import { apiRouteTemplate, observeApi } from "./telemetry.js";
 import { VERSION } from "./version.js";
+
+export const activeToolName = new AsyncLocalStorage<string>();
 
 export interface ClientConfig {
   baseUrl: string;
@@ -110,6 +113,16 @@ export class InfracodebaseClient {
           });
         } catch (err) {
           if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
+          if (err instanceof TypeError && err.message === "fetch failed") {
+            const tool = activeToolName.getStore() ?? "MCP client";
+            const cause = err.cause;
+            const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+            const detail = typeof code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? ` (${code})` : "";
+            throw new TypeError(
+              `${tool} could not complete the API request ${method} ${apiRouteTemplate(path)}${detail}.`,
+              { cause }
+            );
+          }
           throw err;
         }
       };
