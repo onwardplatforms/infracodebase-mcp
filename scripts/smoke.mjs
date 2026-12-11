@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { probeMcp, reportProbe } from "./probe.mjs";
 /** Exercises the built MCP server over stdio using a loopback REST API and OTLP collector. */
 
 import assert from "node:assert/strict";
@@ -144,20 +143,7 @@ try {
   assert.equal(toolPoints.reduce((count, point) => count + Number(point.count), 0), calls.length);
   assert.ok(metrics.some((metric) => metric.name === "http.client.request.duration"));
   assert.ok(metrics.some((metric) => metric.name === "infracodebase.mcp.preflight.duration"));
-  const probeConfig = {
-    apiUrl: `${fixture.endpoint}/api/v1`, token: fixtureToken, workspaceId: "probe",
-    command: process.execPath, args: [entry],
-  };
-  const passed = await probeMcp(probeConfig);
-  assert.equal(passed.outcome, "passed");
-  assert.equal(passed.stage, "tools/call");
-  const failed = await probeMcp({ ...probeConfig, workspaceId: "unauthorized" });
-  assert.equal(failed.outcome, "failed");
-  assert.equal(failed.reason, "tool_error");
-  assert.equal(await reportProbe({ ...probeConfig, result: passed }), 204);
-  assert.deepEqual(fixture.probeReports, [passed]);
-  assert.equal(fixture.fleetBatches.flatMap(({ events }) => events).length, 9, "Probe calls cannot inflate fleet counts");
-  console.log("✓ stdio discovery, five tool outcomes, two workspace workflows, sanitized fleet and OTLP exports, and an inference-free probe");
+  console.log("✓ stdio discovery, five tool outcomes, two workspace workflows, and sanitized fleet and OTLP exports");
 } catch (error) {
   if (diagnostics) console.error(diagnostics);
   throw error;

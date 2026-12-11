@@ -288,8 +288,3 @@ See [CONTRIBUTING.md](https://github.com/onwardplatforms/infracodebase-mcp/blob/
 ## Releases
 
 Versions publish to npm automatically. Each release is tagged `vX.Y.Z` with notes generated from the changes in that release. Browse the full changelog on the [GitHub Releases page](https://github.com/onwardplatforms/infracodebase-mcp/releases).
-
-
-### Scheduled health probes
-
-The repository workflow tests the latest published package by default to catch broken releases. Set `MCP_PROBE_PACKAGE_VERSION` for each deployment to check the version customers pin. Use a dedicated enterprise access token with workspace read permissions scoped to the linked test workspace. Store it as `MCP_PROBE_TOKEN` in that deployment's GitHub environment and configure the token's record ID on its API. Rotate this credential independently of user credentials.
