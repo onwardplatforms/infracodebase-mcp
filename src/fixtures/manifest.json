@@ -745,6 +745,275 @@
       }
     },
     {
+      "operation_id": "compliance.evaluations.start",
+      "name": "start_compliance_evaluation",
+      "description": "Start a compliance evaluation at the requested ref or workspace commit. Use a request ID chosen before the first attempt to retry safely.",
+      "permission": "workspace.compliance.manage",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "expected_commit_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coverage_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverage": {},
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pass_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "fail_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "inconclusive_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "not_applicable_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "not_code_verifiable_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skip_bypass": {
+            "type": "boolean"
+          },
+          "skip_reasoning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reused_evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_run": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "deduped": {
+            "type": "boolean"
+          },
+          "requested_scope": {
+            "type": "string",
+            "enum": [
+              "full",
+              "ruleset",
+              "rule",
+              "rules"
+            ]
+          },
+          "effective_scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "commit_sha",
+          "branch",
+          "trigger",
+          "status",
+          "result",
+          "error_message",
+          "score",
+          "pass_count",
+          "fail_count",
+          "inconclusive_count",
+          "not_applicable_count",
+          "not_code_verifiable_count",
+          "total_count",
+          "duration_ms",
+          "skip_bypass",
+          "skip_reasoning",
+          "reused_evaluation_id",
+          "work_run",
+          "created_at",
+          "completed_at",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/ref": "ref",
+          "/expected_commit_sha": "expected_commit_sha",
+          "/ruleset_id": "ruleset_id",
+          "/rule_id": "rule_id",
+          "/rule_ids": "rule_ids"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "ComplianceEvaluation"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "permissions.check",
       "name": "check_permissions",
       "description": "Check the operations you plan to call using their arguments and targets. Returns denials and required human approvals without making the changes.",
@@ -4056,6 +4325,192 @@
     }
   ],
   "schemas": {
+    "ComplianceEvaluation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coverage_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coverage": {},
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pass_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fail_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "inconclusive_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "not_applicable_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "not_code_verifiable_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "total_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "duration_ms": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skip_bypass": {
+          "type": "boolean"
+        },
+        "skip_reasoning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reused_evaluation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "work_run": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "deduped": {
+          "type": "boolean"
+        },
+        "requested_scope": {
+          "type": "string",
+          "enum": [
+            "full",
+            "ruleset",
+            "rule",
+            "rules"
+          ]
+        },
+        "effective_scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "commit_sha",
+        "branch",
+        "trigger",
+        "status",
+        "result",
+        "error_message",
+        "score",
+        "pass_count",
+        "fail_count",
+        "inconclusive_count",
+        "not_applicable_count",
+        "not_code_verifiable_count",
+        "total_count",
+        "duration_ms",
+        "skip_bypass",
+        "skip_reasoning",
+        "reused_evaluation_id",
+        "work_run",
+        "created_at",
+        "completed_at",
+        "url"
+      ],
+      "additionalProperties": false
+    },
     "TokenRotation": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -6394,5 +6849,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "a589002273355a9951e80c82906a12dbf641674dbff89df633e638a51d9c846a"
+  "content_hash": "7d0ab0d88de919c4cd2f5bfc94586192716088c8cb07316669ab83c13fe79f0b"
 }
