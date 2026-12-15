@@ -288,9 +288,10 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/enterprises/${enterpriseId}/workspaces/${workspaceId}`);
   }
 
-  async createWorkspace(enterpriseId: string, body: unknown) {
+  async createWorkspace(enterpriseId: string, body: unknown, requestId?:string) {
     return this.request<unknown>("POST", `/enterprises/${enterpriseId}/workspaces`, {
       body,
+      ...(requestId && {headers:{"Idempotency-Key":requestId}}),
     });
   }
 

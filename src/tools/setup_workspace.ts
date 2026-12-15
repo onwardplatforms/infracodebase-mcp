@@ -78,8 +78,7 @@ function finish(connectionId: string, outcome: Outcome) {
   } else if (outcome.warning) {
     status = "linked_with_warning";
     next =
-      "Tell the user: the repo is linked, but its delivery webhook did not register, so pushes will NOT " +
-      `trigger compliance until the repo is re-linked (${outcome.warning}). Then write IaC against ` +
+      `Tell the user about the repository delivery warning: ${outcome.warning} Then write IaC against ` +
       "context.rulesets and context.coding_guidelines.";
   } else {
     status = "linked";
@@ -170,12 +169,13 @@ export const setupWorkspace: ToolDef = {
         });
       }
 
-      const created = (await client.createWorkspace(a.enterprise_id, {
+      const body = {
         name: a.workspace_name,
         description: a.description,
         ruleset_ids: a.ruleset_ids,
         repository: link,
-      })) as CreateResult;
+      };
+      const created = (a.request_id ? await client.createWorkspace(a.enterprise_id,body,a.request_id) : await client.createWorkspace(a.enterprise_id,body)) as CreateResult;
       const workspaceId = created.workspace?.id;
       const context = workspaceId
         ? await client.resolveWorkspaceContext({ workspaceId, iacTool: a.iac_tool })

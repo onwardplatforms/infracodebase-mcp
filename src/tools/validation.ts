@@ -494,6 +494,7 @@ export const TOOL_SHAPES = {
   },
 
   setup_workspace: {
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before creating a workspace. Reuse it for the same workspace creation. It only covers the workspace, including linking an existing repository."),
     enterprise_id: z.string().min(1).describe("Enterprise ID from the plan."),
     connection_id: z.string().min(1).describe("Version-control connection ID from the plan."),
     repo_path: repoPath(" from the plan (repo.path). Omit with create_repo").optional(),
@@ -562,6 +563,7 @@ export const TOOL_SHAPES = {
   },
 
   create_workspace: {
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before creating a workspace. Reuse it for the same workspace creation. It only covers the workspace, including linking an existing repository."),
     enterprise_id: z.string().min(1).describe("Enterprise ID."),
     name: z.string().min(1).describe("Workspace name."),
     description: z.string().describe("Optional description.").optional(),

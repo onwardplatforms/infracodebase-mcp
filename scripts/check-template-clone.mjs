@@ -28,6 +28,15 @@ try {
     assert(!r.isError, r.content[0]?.text);
     return r.structuredContent;
   };
+  const direct = {enterprise_id:args.enterprise_id,name:"Packaged direct workspace",request_id:randomUUID()};
+  const definition=(await client.listTools()).tools.find(tool=>tool.name==="create_workspace");
+  assert(definition.inputSchema.required.includes("request_id"));
+  const created=await call("create_workspace",direct);
+  assert.equal(created.workspace.name,direct.name);
+  assert.deepEqual(await call("create_workspace",direct),created);
+  const mismatch=await client.callTool({name:"create_workspace",arguments:{...direct,name:"A different workspace"}});
+  assert(mismatch.isError);
+  assert.equal(mismatch.structuredContent.code,"idempotency_key_reused");
   const saved = await call("create_workspace_from_template", args);
   assert.equal(saved.workspace.name, args.name);
   assert.deepEqual(await call("create_workspace_from_template", args), saved);

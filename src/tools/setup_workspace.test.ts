@@ -83,7 +83,7 @@ describe("setup_workspace — create a new workspace", () => {
 
     expect(result.status).toBe("linked_with_warning");
     expect(result.next).toContain("webhook registration failed: 403 from GitHub");
-    expect(result.next).toContain("will NOT trigger compliance");
+    expect(result.next).toContain("repository delivery warning");
   });
 
   it("refuses to run without a workspace_name or an existing_workspace_id", async () => {

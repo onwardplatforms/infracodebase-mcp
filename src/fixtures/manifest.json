@@ -6482,6 +6482,237 @@
       }
     },
     {
+      "operation_id": "workspaces.create",
+      "name": "create_workspace",
+      "description": "Create a workspace, optionally connecting an existing repository and attaching rulesets, workflows and MCP servers.",
+      "permission": "enterprise.workspaces.create",
+      "toolset": "core",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "ruleset_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mcp_server_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workflow_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repository": {
+            "type": "object",
+            "properties": {
+              "connection_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "branch": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "connection_id",
+              "path",
+              "branch"
+            ]
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "name",
+          "enterprise_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enterprise": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "slug"
+                ],
+                "additionalProperties": false,
+                "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+              },
+              "linked_repository": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "owner": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "host": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "display_path": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "owner",
+                      "name",
+                      "host",
+                      "display_path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "name",
+              "description",
+              "enterprise",
+              "linked_repository",
+              "created_at"
+            ],
+            "additionalProperties": false
+          },
+          "repository_linked": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_error": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "repository_linked"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/repository": "repository",
+          "/ruleset_ids": "ruleset_ids",
+          "/workflow_ids": "workflow_ids",
+          "/mcp_server_ids": "mcp_server_ids"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "WorkspaceCreateResult"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.evaluations.latest",
       "name": "get_compliance_evaluation",
       "description": "Get the latest compliance evaluation for a workspace or look up a specific commit or evaluation ID.",
@@ -53075,5 +53306,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "4fb7128f1dfc62ade6ffcf14b66b45df94f4e1369a48bd39391093cd70b3a3b5"
+  "content_hash": "f4a01aa12690d349d48f8b058a532f3083af4de8def33a3474a155b4c125b85d"
 }
