@@ -1634,6 +1634,125 @@
       }
     },
     {
+      "operation_id": "compliance.break_glass.get",
+      "name": "get_break_glass_review",
+      "description": "Read the disposition of a break-glass review, its granter and its reviewer.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "review_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "review_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "break_glass_review"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "granted_by": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "justified",
+              "rule_needs_fix",
+              "should_not_have_happened"
+            ]
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "granted_by",
+          "status",
+          "reviewed_by",
+          "reviewed_at",
+          "review_note",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/break-glass-reviews/{review_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "review_id": "review_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "BreakGlassReview"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.commit_graph.get",
       "name": "get_compliance_commit_graph",
       "description": "Read visible commit history and parent edges for this workspace. Private conversation branches require a conversation grant.",
@@ -1968,6 +2087,171 @@
           "200": {
             "body": "json",
             "schema": "ComplianceScoreHistory"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.break_glass.list",
+      "name": "list_break_glass_reviews",
+      "description": "List break-glass reviews visible in this workspace and optionally filter by disposition.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "justified",
+              "rule_needs_fix",
+              "should_not_have_happened"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "break_glass_review"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "evaluation_id": {
+                  "type": "string"
+                },
+                "rule_id": {
+                  "type": "string"
+                },
+                "granted_by": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "justified",
+                    "rule_needs_fix",
+                    "should_not_have_happened"
+                  ]
+                },
+                "reviewed_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviewed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "review_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "evaluation_id",
+                "rule_id",
+                "granted_by",
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "review_note",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/break-glass-reviews",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "status": "status",
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "BreakGlassReviewPage"
           }
         }
       }
@@ -3369,6 +3653,143 @@
           "202": {
             "body": "json",
             "schema": "ComplianceEvaluation"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.break_glass.review",
+      "name": "review_break_glass",
+      "description": "Record an independent review of a break-glass decision and the reason for its disposition. The granter cannot close the review.",
+      "permission": "workspace.compliance.break_glass.review",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "review_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "justified",
+              "rule_needs_fix",
+              "should_not_have_happened"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "review_id",
+          "disposition",
+          "note"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "break_glass_review"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "granted_by": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "justified",
+              "rule_needs_fix",
+              "should_not_have_happened"
+            ]
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "granted_by",
+          "status",
+          "reviewed_by",
+          "reviewed_at",
+          "review_note",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/break-glass-reviews/{review_id}/review",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "review_id": "review_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/disposition": "disposition",
+          "/note": "note"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "BreakGlassReview"
           }
         }
       }
@@ -12661,6 +13082,164 @@
     }
   ],
   "schemas": {
+    "BreakGlassReview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "break_glass_review"
+        },
+        "id": {
+          "type": "string"
+        },
+        "evaluation_id": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "granted_by": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "justified",
+            "rule_needs_fix",
+            "should_not_have_happened"
+          ]
+        },
+        "reviewed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "evaluation_id",
+        "rule_id",
+        "granted_by",
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+        "review_note",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "BreakGlassReviewPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "break_glass_review"
+              },
+              "id": {
+                "type": "string"
+              },
+              "evaluation_id": {
+                "type": "string"
+              },
+              "rule_id": {
+                "type": "string"
+              },
+              "granted_by": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "justified",
+                  "rule_needs_fix",
+                  "should_not_have_happened"
+                ]
+              },
+              "reviewed_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reviewed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "review_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "evaluation_id",
+              "rule_id",
+              "granted_by",
+              "status",
+              "reviewed_by",
+              "reviewed_at",
+              "review_note",
+              "created_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "ComplianceExceptionPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -17678,5 +18257,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "74c8e9d0d6edde15c81ad51437c7dbde0749a0a647e060df2b9d7610a5c97b00"
+  "content_hash": "aec4064dea29258a03838937f7e7e77000e1645aba8a27f0f704caaff1ca9502"
 }
