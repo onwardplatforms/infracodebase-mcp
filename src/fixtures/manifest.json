@@ -22645,6 +22645,219 @@
       }
     },
     {
+      "operation_id": "workspace_rulesets.create",
+      "name": "create_workspace_ruleset",
+      "description": "Create a workspace-owned ruleset. Reuse the request ID on retry.",
+      "permission": "workspace.rulesets.approve",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "title",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace",
+              "user"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "visibility": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "content",
+                "required",
+                "enabled",
+                "order"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "scope",
+          "enabled",
+          "required",
+          "tags",
+          "version",
+          "rules",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/rulesets",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/title": "title",
+          "/description": "description",
+          "/tags": "tags",
+          "/slug": "slug"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "Ruleset"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.reviews.decide",
       "name": "decide_enterprise_ruleset_review",
       "description": "Approve and publish or reject the reviewed changes. Agent approvals may require a person in the product.",
@@ -23838,6 +24051,66 @@
       }
     },
     {
+      "operation_id": "workspace_rulesets.delete",
+      "name": "delete_workspace_ruleset",
+      "description": "Remove the reviewed workspace-owned ruleset and close its pending changes. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.rulesets.approve",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "ruleset_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/workspaces/{wid}/rulesets/{rid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rid": "ruleset_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.rules.get",
       "name": "get_enterprise_rule",
       "description": "Read a enterprise rule and its version for editing.",
@@ -24860,6 +25133,182 @@
           "200": {
             "body": "json",
             "schema": "RulePolicyExamples"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_rulesets.get",
+      "name": "get_workspace_ruleset",
+      "description": "Read a ruleset owned by this workspace and its edit version.",
+      "permission": "workspace.rulesets.view",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "ruleset_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace",
+              "user"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "visibility": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "content",
+                "required",
+                "enabled",
+                "order"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "scope",
+          "enabled",
+          "required",
+          "tags",
+          "version",
+          "rules",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/rulesets/{rid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rid": "ruleset_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Ruleset"
           }
         }
       }
@@ -28722,6 +29171,220 @@
           "202": {
             "body": "json",
             "schema": "AuthoringRuleChange"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_rulesets.update",
+      "name": "update_workspace_ruleset",
+      "description": "Edit the title, tags, description or enabled state of a workspace-owned ruleset.",
+      "permission": "workspace.rulesets.approve",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "ruleset_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace",
+              "user"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "visibility": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "content",
+                "required",
+                "enabled",
+                "order"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "scope",
+          "enabled",
+          "required",
+          "tags",
+          "version",
+          "rules",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/workspaces/{wid}/rulesets/{rid}/metadata",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rid": "ruleset_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/title": "title",
+          "/description": "description",
+          "/tags": "tags",
+          "/enabled": "enabled"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Ruleset"
           }
         }
       }
@@ -47528,116 +48191,6 @@
     }
   ],
   "schemas": {
-    "RulesetPage": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "object": {
-          "type": "string",
-          "const": "list"
-        },
-        "data": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "slug": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "description": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "scope": {
-                "type": "string",
-                "enum": [
-                  "enterprise",
-                  "workspace",
-                  "user"
-                ]
-              },
-              "enabled": {
-                "type": "boolean"
-              },
-              "required": {
-                "type": "boolean"
-              },
-              "rule_summary": {
-                "type": "object",
-                "properties": {
-                  "total": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "ci_blocking": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "advisory": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "total",
-                  "ci_blocking",
-                  "advisory"
-                ],
-                "additionalProperties": false
-              },
-              "tags": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "version": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              }
-            },
-            "required": [
-              "id",
-              "slug",
-              "title",
-              "description",
-              "scope",
-              "enabled",
-              "required",
-              "rule_summary",
-              "tags",
-              "version"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "next_cursor": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "object",
-        "data",
-        "next_cursor"
-      ],
-      "additionalProperties": false
-    },
     "Ruleset": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -47753,6 +48306,116 @@
         "tags",
         "version",
         "rules"
+      ],
+      "additionalProperties": false
+    },
+    "RulesetPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "enterprise",
+                  "workspace",
+                  "user"
+                ]
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "rule_summary": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "ci_blocking": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "advisory": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "total",
+                  "ci_blocking",
+                  "advisory"
+                ],
+                "additionalProperties": false
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "title",
+              "description",
+              "scope",
+              "enabled",
+              "required",
+              "rule_summary",
+              "tags",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
       ],
       "additionalProperties": false
     },
@@ -62708,5 +63371,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "10cd2acdf1d3fa8fca2e28e4e4e5cd446ba3ab6dd05b06697ea7962766acc04a"
+  "content_hash": "c122640792371422ff9e8bfdbde576ad6294068ae17a7ebecb7b84ebf1c55c84"
 }
