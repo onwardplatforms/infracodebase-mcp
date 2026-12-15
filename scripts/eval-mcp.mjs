@@ -2,17 +2,15 @@
 /** Optional agent workflow evaluation. Uses synthetic data and a loopback API. */
 
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import {runClaude,runCodex} from "./eval-hosts.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import {
   attributes, connectionId, existingRepo, exportedSpans, fixtureConfig, newRepo, ruleset, startFixture,
 } from "./mcp-fixture.mjs";
 
-const run = promisify(execFile);
 const host = process.argv[2] ?? "claude";
 assert.ok(["claude", "codex"].includes(host), "Pass claude or codex as the agent host");
 const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
@@ -40,35 +38,6 @@ const tasks = [
   },
 ];
 
-async function runClaude(prompt, cwd, env) {
-  const config = JSON.stringify({ mcpServers: { infracodebase: { command: process.execPath, args: [entry], env } } });
-  const args = [
-    "-p", "--bare", "--strict-mcp-config", "--mcp-config", config, "--tools", "",
-    "--allowedTools", "mcp__infracodebase__*", "--permission-mode", "dontAsk",
-    "--no-session-persistence", "--output-format", "json", "--model", "sonnet",
-    "--max-turns", "8", "--max-budget-usd", "0.5", "--", prompt,
-  ];
-  const { stdout } = await run("claude", args, { cwd, timeout: 120_000 });
-  return JSON.parse(stdout);
-}
-
-async function runCodex(prompt, cwd, env) {
-  const config = [
-    ["command", process.execPath], ["args", [entry]], ["required", true],
-    ...Object.entries(env).map(([key, value]) => [`env.${key}`, value]),
-  ].flatMap(([key, value]) => ["-c", `mcp_servers.infracodebase.${key}=${JSON.stringify(value)}`]);
-  const execution = run("codex", [
-    "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--sandbox", "read-only",
-    "--disable", "shell_tool", "-c", 'web_search="disabled"', "--json", ...config, "--", prompt,
-  ], { cwd, timeout: 120_000 });
-  execution.child.stdin.end();
-  const { stdout } = await execution;
-  const events = stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
-  const completed = events.findLast((event) => event.type === "turn.completed");
-  const answer = events.findLast((event) => event.type === "item.completed" && event.item.type === "agent_message");
-  return { is_error: !completed, result: answer?.item.text ?? "Codex did not complete the turn", usage: completed?.usage };
-}
-
 async function evaluate(task) {
   const cwd = await mkdtemp(join(tmpdir(), "infracodebase-mcp-eval-"));
   let fixture;
@@ -77,8 +46,8 @@ async function evaluate(task) {
     const env = { ...fixtureConfig(fixture), OTEL_BSP_SCHEDULE_DELAY: "100" };
     const start = performance.now();
     const report = host === "claude"
-      ? await runClaude(task.prompt, cwd, env)
-      : await runCodex(task.prompt, cwd, env);
+      ? await runClaude(task.prompt, cwd, env, entry)
+      : await runCodex(task.prompt, cwd, env, entry);
     const calls = exportedSpans(fixture).filter((span) => attributes(span.attributes)["mcp.method.name"] === "tools/call")
       .sort((a, b) => BigInt(a.startTimeUnixNano) < BigInt(b.startTimeUnixNano) ? -1 : 1);
     const tools = calls.map((call) => attributes(call.attributes)["gen_ai.tool.name"] ?? "unknown");

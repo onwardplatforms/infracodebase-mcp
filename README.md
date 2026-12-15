@@ -293,3 +293,19 @@ Versions publish to npm automatically. Each release is tagged `vX.Y.Z` with note
 ### Scheduled health probes
 
 The repository workflow tests the latest published package by default to catch broken releases. Set `MCP_PROBE_PACKAGE_VERSION` for each deployment to check the version customers pin. Use a dedicated enterprise access token with workspace read permissions scoped to the linked test workspace. Store it as `MCP_PROBE_TOKEN` in that deployment's GitHub environment and configure the token's record ID on its API. Rotate this credential independently of user credentials.
+
+### Evaluate governance workflows
+
+The model comparison uses the paired app revision in `scripts/governance-app-revision`, a migrated local PostgreSQL database and the built MCP entry points from this checkout and main. Each trial creates a separate enterprise. The model sees only the normal MCP tools and its assigned identity. The verifier checks the HTTP calls and reads back the result of state-changing tasks. Held-out tasks are reported separately.
+
+With Claude Code and Codex CLI signed in, run these commands from this repository. Set `DATABASE_URL` to the disposable database and configure the app's local encryption key in its usual development environment.
+
+```sh
+npm run build
+APP_CHECKOUT=../infracodebase \
+  BASELINE_MCP_ENTRY=../mcp-main/dist/index.js \
+  EVAL_REPORT=/tmp/governance-trials.jsonl \
+  node scripts/eval-governance.mjs
+```
+
+For a short check, set `EVAL_TASKS=payments-east_release_evidence`, `EVAL_REPETITIONS=1` and `EVAL_HOSTS=claude` or `codex`. The full comparison runs both hosts three times per task on each revision. The CI job uses the protected `governance-eval` environment for model credentials and read access to the private app checkout. Trial reports contain counters, timings and outcomes. They omit prompts, answers and credentials.

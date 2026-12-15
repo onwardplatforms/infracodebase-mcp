@@ -14825,11 +14825,22 @@
                 "message": {
                   "type": "string"
                 },
+                "details": {},
+                "estimated_credits": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "remedy": {
                   "type": "object",
                   "properties": {
                     "kind": {
                       "type": "string"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
                     "action_url": {
                       "type": "string"
@@ -86454,11 +86465,22 @@
               "message": {
                 "type": "string"
               },
+              "details": {},
+              "estimated_credits": {
+                "type": "number",
+                "minimum": 0
+              },
               "remedy": {
                 "type": "object",
                 "properties": {
                   "kind": {
                     "type": "string"
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "action_url": {
                     "type": "string"
@@ -86485,5 +86507,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "0134c73fd27731ac16898f5bb105067fc9b72a4a470dd485ed84594a037c4d00"
+  "content_hash": "287f8da92d40e1f05a4bf5930f20e5a534630993348504ec2d707d36c799c76c"
 }
