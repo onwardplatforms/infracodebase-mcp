@@ -848,6 +848,172 @@
       }
     },
     {
+      "operation_id": "notifications.get",
+      "name": "get_notification",
+      "description": "Read a notification addressed to you.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "notification_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "notification"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "type",
+          "title",
+          "message",
+          "read",
+          "created_at",
+          "web_url",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/notifications/{nid}",
+        "path_args": {
+          "nid": "notification_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Notification"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "notifications.preferences.get",
+      "name": "get_notification_preferences",
+      "description": "Read your personal notification preferences and the ETag for changing them.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enterprise_invites": {
+            "type": "boolean"
+          },
+          "workspace_invites": {
+            "type": "boolean"
+          },
+          "team_notifications": {
+            "type": "boolean"
+          },
+          "mentions_and_comments": {
+            "type": "boolean"
+          },
+          "system_announcements": {
+            "type": "boolean"
+          },
+          "agent_completed": {
+            "type": "boolean"
+          },
+          "object": {
+            "type": "string",
+            "const": "notification_preferences"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_invites",
+          "workspace_invites",
+          "team_notifications",
+          "mentions_and_comments",
+          "system_announcements",
+          "agent_completed",
+          "object",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/notification-preferences",
+        "path_args": {},
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "NotificationPreferences"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "roles.get",
       "name": "get_role_definition",
       "description": "Read role permissions and the ETag for a reviewed change.",
@@ -2347,6 +2513,134 @@
       }
     },
     {
+      "operation_id": "notifications.list",
+      "name": "list_notifications",
+      "description": "Read your recent notifications in newest-first order. Use unread=true for unread notices.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "unread": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "notification"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "read": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "type",
+                "title",
+                "message",
+                "read",
+                "created_at",
+                "web_url",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/notifications",
+        "path_args": {},
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "unread": "unread"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "NotificationPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "me.grants.list",
       "name": "list_oauth_grants",
       "description": "List your OAuth grants, the clients you authorized and their scopes.",
@@ -3480,6 +3774,217 @@
           "200": {
             "body": "json",
             "schema": "TokenRotation"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "notifications.preferences.update",
+      "name": "set_notification_preferences",
+      "description": "Change the notification categories you receive. Send the ETag from the preferences you reviewed.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_invites": {
+            "type": "boolean"
+          },
+          "workspace_invites": {
+            "type": "boolean"
+          },
+          "team_notifications": {
+            "type": "boolean"
+          },
+          "mentions_and_comments": {
+            "type": "boolean"
+          },
+          "system_announcements": {
+            "type": "boolean"
+          },
+          "agent_completed": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enterprise_invites": {
+            "type": "boolean"
+          },
+          "workspace_invites": {
+            "type": "boolean"
+          },
+          "team_notifications": {
+            "type": "boolean"
+          },
+          "mentions_and_comments": {
+            "type": "boolean"
+          },
+          "system_announcements": {
+            "type": "boolean"
+          },
+          "agent_completed": {
+            "type": "boolean"
+          },
+          "object": {
+            "type": "string",
+            "const": "notification_preferences"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_invites",
+          "workspace_invites",
+          "team_notifications",
+          "mentions_and_comments",
+          "system_announcements",
+          "agent_completed",
+          "object",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/me/notification-preferences",
+        "path_args": {},
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/enterprise_invites": "enterprise_invites",
+          "/workspace_invites": "workspace_invites",
+          "/team_notifications": "team_notifications",
+          "/mentions_and_comments": "mentions_and_comments",
+          "/system_announcements": "system_announcements",
+          "/agent_completed": "agent_completed"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "NotificationPreferences"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "notifications.read_state.set",
+      "name": "set_notification_read_state",
+      "description": "Mark a notification as read or unread using its observed ETag.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notification_id",
+          "read",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "notification"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "type",
+          "title",
+          "message",
+          "read",
+          "created_at",
+          "web_url",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/me/notifications/{nid}/read-state",
+        "path_args": {
+          "nid": "notification_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/read": "read"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Notification"
           }
         }
       }
@@ -59171,6 +59676,170 @@
       ],
       "additionalProperties": false
     },
+    "NotificationPreferences": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enterprise_invites": {
+          "type": "boolean"
+        },
+        "workspace_invites": {
+          "type": "boolean"
+        },
+        "team_notifications": {
+          "type": "boolean"
+        },
+        "mentions_and_comments": {
+          "type": "boolean"
+        },
+        "system_announcements": {
+          "type": "boolean"
+        },
+        "agent_completed": {
+          "type": "boolean"
+        },
+        "object": {
+          "type": "string",
+          "const": "notification_preferences"
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enterprise_invites",
+        "workspace_invites",
+        "team_notifications",
+        "mentions_and_comments",
+        "system_announcements",
+        "agent_completed",
+        "object",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "Notification": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "notification"
+        },
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "web_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "type",
+        "title",
+        "message",
+        "read",
+        "created_at",
+        "web_url",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "NotificationPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "notification"
+              },
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "web_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "etag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "type",
+              "title",
+              "message",
+              "read",
+              "created_at",
+              "web_url",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "CoveragePlanRun": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -60925,5 +61594,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "d5ffd9038d350557f2dd15102988074fc0b5a1791e5485f3809c51ad345274b2"
+  "content_hash": "65fde85178d1864ccc3693f3a4c14cab31d9fbc6304efdcefb902cfdf8c0ef5e"
 }
