@@ -1,0 +1,45 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+const client = new Client({ name: "template-clone-acceptance", version: "1" });
+try {
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["dist/index.js"],
+      env: {
+        ...process.env,
+        INFRACODEBASE_TOOLSETS: "workspace_admin",
+        INFRACODEBASE_MCP_ANALYTICS: "0",
+        INFRACODEBASE_OTEL_ENABLED: "0",
+      },
+      stderr: "ignore",
+    }),
+  );
+  const args = {
+    enterprise_id: process.env.TEST_EID,
+    template_workspace_id: process.env.TEST_TEMPLATE,
+    name: "Packaged clone",
+    request_id: randomUUID(),
+  };
+  const call = async (name, args) => {
+    const r = await client.callTool({ name, arguments: args });
+    assert(!r.isError, r.content[0]?.text);
+    return r.structuredContent;
+  };
+  const saved = await call("create_workspace_from_template", args);
+  assert.equal(saved.workspace.name, args.name);
+  assert.deepEqual(await call("create_workspace_from_template", args), saved);
+  assert.equal(
+    (
+      await call("get_workspace", {
+        enterprise_id: args.enterprise_id,
+        workspace_id: saved.workspace.id,
+      })
+    ).name,
+    args.name,
+  );
+} finally {
+  await client.close();
+}

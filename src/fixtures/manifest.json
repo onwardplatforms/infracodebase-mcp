@@ -34446,6 +34446,199 @@
       }
     },
     {
+      "operation_id": "workspaces.create_from_template",
+      "name": "create_workspace_from_template",
+      "description": "Create a workspace from a visible template, including its Context files, rules and initial code.",
+      "permission": "enterprise.workspaces.create",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "template_workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "template_workspace_id",
+          "name",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enterprise": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "slug"
+                ],
+                "additionalProperties": false,
+                "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+              },
+              "linked_repository": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "owner": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "host": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "display_path": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "owner",
+                      "name",
+                      "host",
+                      "display_path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "name",
+              "description",
+              "enterprise",
+              "linked_repository",
+              "created_at"
+            ],
+            "additionalProperties": false
+          },
+          "repository_linked": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_error": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "repository_linked"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/templates/{template_workspace_id}/workspaces",
+        "path_args": {
+          "eid": "enterprise_id",
+          "template_workspace_id": "template_workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "WorkspaceCreateResult"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace_groups.create",
       "name": "create_workspace_group",
       "description": "Create a workspace group for organizing workspaces. Choose a request ID before the first call and reuse it when retrying.",
@@ -52586,6 +52779,129 @@
       ],
       "additionalProperties": false
     },
+    "WorkspaceCreateResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "enterprise": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "slug"
+              ],
+              "additionalProperties": false,
+              "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+            },
+            "linked_repository": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "owner": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "host": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "display_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "owner",
+                    "name",
+                    "host",
+                    "display_path"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "id",
+            "slug",
+            "name",
+            "description",
+            "enterprise",
+            "linked_repository",
+            "created_at"
+          ],
+          "additionalProperties": false
+        },
+        "repository_linked": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "const": true
+            },
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository_error": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace",
+        "repository_linked"
+      ],
+      "additionalProperties": false
+    },
     "Ruleset": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -52759,5 +53075,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "c14567a3fc6d1fd96793ee553ab85f4019ef65639b179b2f2b12a6261108105c"
+  "content_hash": "4fb7128f1dfc62ade6ffcf14b66b45df94f4e1369a48bd39391093cd70b3a3b5"
 }
