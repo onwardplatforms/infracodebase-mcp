@@ -14,6 +14,7 @@ export const listWorkspaces: ToolDef = {
       limit,
       slug: a.slug,
       cursor: a.cursor,
+      ...(a.archived && {archived:true}),
     });
     if (result.next_cursor !== undefined) {
       return {

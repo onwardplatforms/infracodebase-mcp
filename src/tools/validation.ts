@@ -130,6 +130,7 @@ export const TOOL_SHAPES = {
   list_enterprises: {},
 
   list_workspaces: {
+    archived:z.boolean().optional().describe("List archived workspaces instead of active ones."),
     cursor: z.string().min(1).optional().describe("The next_cursor from a previous workspace page."),
     enterprise_id: chosenEnterpriseId("Enterprise ID from list_enterprises."),
     slug: z

@@ -37,6 +37,14 @@ try {
   const mismatch=await client.callTool({name:"create_workspace",arguments:{...direct,name:"A different workspace"}});
   assert(mismatch.isError);
   assert.equal(mismatch.structuredContent.code,"idempotency_key_reused");
+  const target={enterprise_id:args.enterprise_id,workspace_id:created.workspace.id};
+  const meta=await call("get_workspace",target);
+  const archived=await call("archive_workspace",{...target,etag:meta.etag});
+  assert.equal(typeof archived.archived_at,"string");
+  const listArchived=await call("list_workspaces",{enterprise_id:args.enterprise_id,archived:true});
+  assert(listArchived.data.some(row=>row.id===target.workspace_id));
+  const restored=await call("restore_workspace",{...target,etag:archived.etag});
+  assert.equal(restored.archived_at,null);
   const saved = await call("create_workspace_from_template", args);
   assert.equal(saved.workspace.name, args.name);
   assert.deepEqual(await call("create_workspace_from_template", args), saved);

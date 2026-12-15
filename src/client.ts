@@ -271,16 +271,19 @@ export class InfracodebaseClient {
   async listWorkspaces(
     enterpriseId: string,
     kinds?: string[],
-    options?: { limit?: number; slug?: string; cursor?: string }
+    options?: { limit?: number; slug?: string; cursor?: string; archived?:boolean }
   ) {
     const query = new URLSearchParams({ limit: String(options?.limit ?? WORKSPACE_PAGE_LIMIT) });
     if (kinds?.length) query.set("kinds", kinds.join(","));
     if (options?.slug) query.set("slug", options.slug);
     if (options?.cursor) query.set("cursor", options.cursor);
-    return this.request<{ data: Array<unknown>; next_cursor?: string | null }>(
+    if(options?.archived)query.set("archived","true");
+    const result=await this.request<{ data: Array<unknown>; next_cursor?: string | null; archived?:boolean }>(
       "GET",
       `/enterprises/${enterpriseId}/workspaces?${query}`
     );
+    if(options?.archived && result.archived!==true)throw new Error("This instance does not support listing archived workspaces.");
+    return result;
   }
 
   /** One workspace: identity and linked repo. 404 when it is not in this enterprise; getWorkspaceRepo falls back to a scan on that. */
