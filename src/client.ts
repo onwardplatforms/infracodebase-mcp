@@ -489,8 +489,11 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/enterprises/${enterpriseId}/resources`);
   }
 
-  async listModules(enterpriseId: string) {
-    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/modules`);
+  async listModules(enterpriseId: string, options: { limit?:number; cursor?:string; module_id?:string } = {}) {
+    const query=new URLSearchParams();
+    for(const [key,value] of Object.entries(options)) if(value!==undefined) query.set(key,String(value));
+    const suffix=query.size?"?"+query:"";
+    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/modules`+suffix);
   }
 
   async listWorkspaceModules(

@@ -442,6 +442,9 @@ export const TOOL_SHAPES = {
   },
 
   list_modules: {
+    limit:z.number().int().min(1).max(100).optional(),
+    cursor:z.string().optional().describe("Continuation from this catalog. Follow it to see additional modules."),
+    module_id:z.string().uuid().optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID from list_enterprises."),
   },
 
