@@ -135,6 +135,108 @@
       }
     },
     {
+      "operation_id": "members.invitations.get",
+      "name": "get_enterprise_invitation",
+      "description": "Read an invitation and the status of its delivery.",
+      "permission": "enterprise.members.view",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invitation_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "invitation_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "invitation"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "superseded",
+              "untracked"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "email",
+          "role",
+          "created_at",
+          "expires_at",
+          "etag",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/invitations/{iid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "iid": "invitation_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Invitation"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "members.get",
       "name": "get_enterprise_member",
       "description": "Read an enterprise member, their role and the ETag for a reviewed change.",
@@ -248,6 +350,125 @@
           "200": {
             "body": "json",
             "schema": "Member"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "members.invitations.create",
+      "name": "invite_enterprise_member",
+      "description": "Queue an enterprise invitation with the selected grantable role.",
+      "permission": "enterprise.members.invite",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "email",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "invitation"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "superseded",
+              "untracked"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "email",
+          "role",
+          "created_at",
+          "expires_at",
+          "etag",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/invitations",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/email": "email",
+          "/role_id": "role_id"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "Invitation"
           }
         }
       }
@@ -480,7 +701,7 @@
       "operation_id": "members.invitations.list",
       "name": "list_enterprise_invitations",
       "description": "List pending invitations, including their assigned role and expiry.",
-      "permission": "enterprise.members.invite",
+      "permission": "enterprise.members.view",
       "toolset": "access",
       "annotations": {
         "readOnlyHint": true,
@@ -505,6 +726,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "include_expired": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
           }
         },
         "required": [
@@ -530,7 +758,8 @@
                   "const": "invitation"
                 },
                 "id": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1
                 },
                 "email": {
                   "type": "string"
@@ -546,6 +775,20 @@
                 },
                 "expires_at": {
                   "type": "string"
+                },
+                "etag": {
+                  "type": "string"
+                },
+                "delivery": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "sending",
+                    "sent",
+                    "failed",
+                    "superseded",
+                    "untracked"
+                  ]
                 }
               },
               "required": [
@@ -554,7 +797,9 @@
                 "email",
                 "role",
                 "created_at",
-                "expires_at"
+                "expires_at",
+                "etag",
+                "delivery"
               ],
               "additionalProperties": false
             }
@@ -581,7 +826,8 @@
         },
         "query_args": {
           "cursor": "cursor",
-          "limit": "limit"
+          "limit": "limit",
+          "include_expired": "include_expired"
         },
         "header_args": {},
         "body_args": {},
@@ -1196,6 +1442,176 @@
         "path_args": {
           "eid": "enterprise_id",
           "uid": "user_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "members.invitations.resend",
+      "name": "resend_enterprise_invitation",
+      "description": "Send a replacement link for a reviewed invitation and invalidate its previous link.",
+      "permission": "enterprise.members.invite",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invitation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "invitation_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "invitation"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sending",
+              "sent",
+              "failed",
+              "superseded",
+              "untracked"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "email",
+          "role",
+          "created_at",
+          "expires_at",
+          "etag",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/invitations/{iid}/resend",
+        "path_args": {
+          "eid": "enterprise_id",
+          "iid": "invitation_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "Invitation"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "members.invitations.revoke",
+      "name": "revoke_enterprise_invitation",
+      "description": "Revoke an invitation and cancel any pending delivery. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.members.invite",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "invitation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "invitation_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/invitations/{iid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "iid": "invitation_id"
         },
         "query_args": {},
         "header_args": {
@@ -54678,7 +55094,8 @@
                 "const": "invitation"
               },
               "id": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "email": {
                 "type": "string"
@@ -54694,6 +55111,20 @@
               },
               "expires_at": {
                 "type": "string"
+              },
+              "etag": {
+                "type": "string"
+              },
+              "delivery": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "sending",
+                  "sent",
+                  "failed",
+                  "superseded",
+                  "untracked"
+                ]
               }
             },
             "required": [
@@ -54702,7 +55133,9 @@
               "email",
               "role",
               "created_at",
-              "expires_at"
+              "expires_at",
+              "etag",
+              "delivery"
             ],
             "additionalProperties": false
           }
@@ -54718,6 +55151,60 @@
         "object",
         "data",
         "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "Invitation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "invitation"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "etag": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "sending",
+            "sent",
+            "failed",
+            "superseded",
+            "untracked"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "email",
+        "role",
+        "created_at",
+        "expires_at",
+        "etag",
+        "delivery"
       ],
       "additionalProperties": false
     },
@@ -55137,5 +55624,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "d31cf96af933a08504021d20457ab9a3142a5fdc7f7fb4ee9ff2cdc38ab7dc58"
+  "content_hash": "acac5d7ad804f9b704ee95c18adb4e6d42969fc1952172262153d107fecb39a6"
 }
