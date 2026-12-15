@@ -181,7 +181,11 @@ export class InfracodebaseClient {
         status = response.status;
         pageReduced = response.headers.get("X-Infracodebase-Page-Reduced") === "true";
         if (method === "GET" && response.headers.get("Content-Type")?.split(";")[0] === "application/vnd.infracodebase.mcp-result+json")
-          readLink = this.baseUrl + path;
+          {
+          const source = new URL(this.baseUrl + path);
+          if (source.searchParams.get("detail") === "concise") source.searchParams.set("detail","full");
+          readLink = source.href;
+        }
       }
     });
     return { data, etag, status, readLink, pageReduced };

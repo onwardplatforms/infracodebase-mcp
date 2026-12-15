@@ -26,6 +26,8 @@ const manifestTool = z.object({
   permission: z.string(),
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
   description: z.string(),
+  next: z.string().optional(),
+  examples: z.array(z.record(z.string(), z.unknown())).max(3).optional(),
   toolset: z.string().min(1),
   view_id: z.string().optional(),
   inputSchema: z.record(z.string(), z.unknown()),
@@ -114,7 +116,8 @@ function bind(tool: Tool, args: Args) {
 }
 
 function prepare(tool: Tool, client: InfracodebaseClient) {
-  const input = z.fromJSONSchema(tool.inputSchema);
+  const decoded = z.fromJSONSchema(tool.inputSchema);
+  const input = tool.examples ? decoded.meta({ examples: tool.examples }) : decoded;
   const output = tool.outputSchema && z.fromJSONSchema(tool.outputSchema);
   if (!(input instanceof z.ZodObject)) throw new Error("Expected an object input for " + tool.name);
   const wireOutput = output
@@ -219,6 +222,14 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
         };
       }
       const rendered = renderResult(tool.operation_id, data, tool.outputSchema);
+      if (tool.next && !data.next) rendered.text += "\nNext: " + tool.next + ".";
+      if (Array.isArray(data.warnings)) {
+        const warnings = data.warnings.filter((w): w is string => typeof w === "string");
+        if (warnings.length) {
+          rendered.warnings.push(...warnings);
+          rendered.text += "\n" + warnings.join(" ");
+        }
+      }
       if (result.pageReduced) {
         const warning =
           "The API reduced the page to fit the response budget. Follow next_cursor to continue.";
@@ -242,7 +253,20 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       };
     }
   }
-  return { tool, input, wireOutput, execute };
+  // Zod removes examples from the input view of transforming schemas. Publish
+  // the instance's actual wire schema. execute() validates and decodes each call.
+  const advertisedInput = tool.examples
+    ? z
+        .looseObject({})
+        .superRefine((args, ctx) => {
+          const parsed = input.safeParse(args);
+          if (!parsed.success)
+            for (const issue of parsed.error.issues)
+              ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+        })
+        .meta({ ...tool.inputSchema, examples: tool.examples })
+    : input;
+  return { tool, input: advertisedInput, wireOutput, execute };
 }
 
 function decodeManifest(payload: unknown) {
@@ -398,6 +422,7 @@ export async function registerManifestTools(
     for (const { tool, input, wireOutput, execute } of operations) {
       if (
         registered.has(tool.name) ||
+        (tool.toolset === "preview" && !enabled.has("preview")) ||
         (!enabled.has("all") &&
           (!enabled.has(tool.toolset) ||
             (tool.toolset === "core" && !defaultThinTools.has(tool.name))))
@@ -429,7 +454,7 @@ export async function registerManifestTools(
     "search_operations",
     {
       description:
-        "List toolsets and available tool names, or search for operations by name, ID, or keywords. A search returns input schemas, required permissions and whether each tool is loaded. Follow next_cursor with the same query to see more results.",
+        "List the toolsets and operations available to this credential, or search by name, operation ID and keywords. Use this before calling an unfamiliar operation. A matching row gives its input schema, examples when available, permission and loading status. Follow next_cursor with the same query. Use call_operation with the selected ID. Discovery makes no changes.",
       inputSchema: {
         query: z.string().max(250).optional(),
         cursor: z.string().optional(),
@@ -478,14 +503,20 @@ export async function registerManifestTools(
         };
       const page = matches
         .slice(start, start + limit)
-        .map(({ tool: { name, operation_id, inputSchema, toolset, permission } }) => ({
-          name,
-          operation_id,
-          inputSchema,
-          toolset,
-          permission,
-          loaded: registered.has(name),
-        }));
+        .map(
+          ({
+            tool: { name, operation_id, inputSchema, toolset, permission, description, examples },
+          }) => ({
+            name,
+            operation_id,
+            inputSchema,
+            toolset,
+            permission,
+            description,
+            ...(examples && { examples }),
+            loaded: registered.has(name),
+          }),
+        );
       const next = start + page.length < matches.length ? page.at(-1)?.operation_id : null;
       const content = [{ type: "text" as const, text: JSON.stringify(page) }];
       if (next)
@@ -499,8 +530,18 @@ export async function registerManifestTools(
   server.registerTool(
     "call_operation",
     {
-      description: "Call an operation by its ID and arguments from search_operations.",
-      inputSchema: { operation_id: z.string(), arguments: z.record(z.string(), z.unknown()) },
+      description:
+        "Call an operation from this instance without loading another toolset. Use search_operations first to select the exact operation ID, inspect the input schema and read its permission and effect. Pass its named arguments unchanged and retain the original request ID on a retry. The underlying operation checks the current credential and target. Follow the returned next instruction.",
+      inputSchema: z
+        .object({ operation_id: z.string(), arguments: z.record(z.string(), z.unknown()) })
+        .meta({
+          examples: [
+            {
+              operation_id: "workspaces.get",
+              arguments: { workspace_id: "selected-workspace-id" },
+            },
+          ],
+        }),
     },
     async ({ operation_id, arguments: args }, extra) => {
       const operation = operations.find(({ tool }) => tool.operation_id === operation_id);
@@ -520,11 +561,16 @@ export async function registerManifestTools(
   server.registerTool(
     "enable_toolsets",
     {
-      description: "Load additional toolsets for this MCP session.",
+      description:
+        "Load additional groups of tools for the current MCP session. Use search_operations first to see the available toolset names and choose the ones relevant to the task. Loading a group changes which tools the client can list. Each call still checks the current credential and target. If the client caches its tool list, use call_operation with the discovered ID.",
       inputSchema: { toolsets: z.array(z.string()).min(1) },
     },
     async ({ toolsets }) => {
-      const known = new Set([...curated.known, ...operations.map(({ tool }) => tool.toolset)]);
+      const known = new Set([
+        "all",
+        ...curated.known,
+        ...operations.map(({ tool }) => tool.toolset),
+      ]);
       const unknown = toolsets.filter((t) => !known.has(t));
       if (unknown.length)
         return {

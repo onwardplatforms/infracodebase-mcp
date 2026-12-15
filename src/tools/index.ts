@@ -115,7 +115,7 @@ export function curatedToolLoader(
       if(live?.known.has(tool.name) && !live.available.has(tool.name)) continue;
       const toolset = optionalToolsets[tool.name] ?? "core";
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(toolset))) continue;
-      registerTool(server, tool, ctx, live?.requiredKeys.has(tool.name), live?.schemas.get(tool.name));
+      registerTool(server, tool, ctx, live?.requiredKeys.has(tool.name), live?.schemas.get(tool.name), !!live);
       registered.add(tool.name);
     }
   }

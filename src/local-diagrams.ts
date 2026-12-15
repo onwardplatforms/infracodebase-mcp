@@ -30,11 +30,11 @@ const names = ["show_local_diagram", "create_local_diagram", "update_local_diagr
 type Mode = (typeof names)[number];
 const descriptions = {
   show_local_diagram:
-    "Show the diagram in the local repository and read its version before editing.",
+    "Read a diagram from the current Git repository and display it using the authorized workspace's renderer. Select a file inside a root shared by the client. The result includes its digest and branch link. Use the digest with update_local_diagram after the user reviews a change. Reading the diagram leaves the repository and remote branch unchanged.",
   create_local_diagram:
-    "Create a diagram from the local infrastructure you inspected. Provide its nodes and connections. Layout, validation and rendering run before the file is written.",
+    "Create a diagram in the local repository from the infrastructure you inspected. Supply the intended nodes and connections and choose an unused path inside a Git root shared by the client. Requires workspace diagram access and permission to write that local file. Layout, validation and rendering finish before the file is created. Call show_local_diagram to inspect it.",
   update_local_diagram:
-    "Apply a reviewed change to a local diagram. Pass the original file version and the updated document.",
+    "Update an existing diagram in the local Git repository after reviewing the change with the user. Call show_local_diagram first and pass its original digest with the complete revised diagram. The workspace must allow diagram rendering and the file must be writable. A stale digest refuses the edit. Read the file again with show_local_diagram to verify the result.",
 };
 type Result = {
   isError?: boolean;
@@ -236,18 +236,39 @@ export function registerLocalDiagrams(
   const tools: ReturnType<McpServer["registerTool"]>[] = [];
   if (registered.has(names[0])) return tools;
 
+  const readInput = z.object(shape);
+  const createInput = readInput.extend({ diagram: z.record(z.string(), z.unknown()) });
+  const inputs = {
+    show_local_diagram: readInput,
+    create_local_diagram: createInput,
+    update_local_diagram: createInput.extend({
+      expected_digest: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
+  };
   for (const name of names) {
     const tool = server.registerTool(
       name,
       {
         description: descriptions[name],
-        inputSchema: {
-          ...shape,
-          ...(name !== "show_local_diagram" && { diagram: z.record(z.string(), z.unknown()) }),
-          ...(name === "update_local_diagram" && {
-            expected_digest: z.string().regex(/^[a-f0-9]{64}$/),
-          }),
-        },
+        inputSchema: inputs[name].meta({
+          examples: [
+            {
+              enterprise_id: "selected-enterprise-id",
+              workspace_id: "selected-workspace-id",
+              path: ".infracodebase/storage.json",
+              ...(name !== "show_local_diagram" && {
+                diagram: {
+                  name: "Storage access",
+                  nodes: [{ id: "storage", label: "Storage" }],
+                  edges: [],
+                },
+              }),
+              ...(name === "update_local_diagram" && {
+                expected_digest: "0123456789abcdef".repeat(4),
+              }),
+            },
+          ],
+        }),
         annotations: { readOnlyHint: name === "show_local_diagram", openWorldHint: false },
       },
       async (args, extra) => {

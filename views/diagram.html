@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Architecture diagram</title>
 <style>
-:root{color-scheme:light dark;font:14px system-ui,sans-serif;color:var(--color-text-primary,CanvasText);background:var(--color-background-primary,Canvas)}
-body{margin:0;padding:16px;box-sizing:border-box}h1{font-size:18px;margin:0 0 12px}svg{width:100%;height:280px;border:1px solid GrayText;border-radius:8px}line{stroke:GrayText;stroke-width:3}
+:root{color-scheme:light dark;font:14px system-ui,sans-serif;color:CanvasText;background:Canvas}
+body{background:Canvas;color:CanvasText;margin:0;padding:16px;box-sizing:border-box}h1{font-size:18px;margin:0 0 12px}svg{width:100%;height:280px;border:1px solid GrayText;border-radius:8px}line{stroke:GrayText;stroke-width:3}
 g{cursor:pointer}rect{fill:Canvas;stroke:GrayText;stroke-width:3}g[aria-pressed=true] rect,g:focus rect{stroke:#486edf;stroke-width:7}text{fill:CanvasText;pointer-events:none}
 [hidden]{display:none!important}form{display:flex;gap:8px;align-items:end;margin-top:12px}label{flex:1}input{box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:8px}button{padding:8px 12px}
 </style></head>
@@ -27,13 +27,21 @@ function draw(result){
  const select=()=>{svg.querySelectorAll("g").forEach(other=>other.setAttribute("aria-pressed","false"));g.setAttribute("aria-pressed","true");selected=n.id;status.textContent="Selected "+n.label;form.hidden=!delivery;};
  g.onclick=select;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select();}};svg.append(g);}
 }
+function setTheme(context){if(context?.theme==="light"||context?.theme==="dark")document.documentElement.style.colorScheme=context.theme;}
 window.addEventListener("message",e=>{if(e.source!==parent||!e.data||e.data.jsonrpc!=="2.0"||(hostOrigin!=="*"&&e.origin!==hostOrigin))return;
- const m=e.data;if(m.id===1&&m.result){if(e.origin!=="null")hostOrigin=e.origin;ready=true;const caps=m.result.hostCapabilities||{};delivery=caps.message?"message":caps.updateModelContext?.text?"context":undefined;
- document.querySelector("button").textContent=delivery==="context"?"Add to next message":"Ask for change";send({method:"ui/notifications/initialized"});}
+ const m=e.data;if(m.id===1&&m.result){if(e.origin!=="null")hostOrigin=e.origin;ready=true;const caps=m.result.hostCapabilities||{};delivery=caps.message?"message":caps.updateModelContext?.text?"context":caps.updateModelContext?.structuredContent?"structured":undefined;
+ setTheme(m.result.hostContext);
+ document.querySelector("button").textContent=delivery!=="message"?"Add to next message":"Ask for change";send({method:"ui/notifications/initialized"});}
+ if(m.method==="ui/notifications/host-context-changed")setTheme(m.params);
  if(m.method==="ui/notifications/tool-result")draw(m.params);
- if(m.id>1){status.textContent=m.error?"Your host could not send the request.":(delivery==="context"?"Change added to your next message.":"Change requested.");}
+ if(m.id>1){status.textContent=m.error?"Your host could not send the request.":(delivery!=="message"?"Change added to your next message.":"Change requested.");}
 });
-form.onsubmit=e=>{e.preventDefault();if(!selected||!input.value.trim()||!delivery)return;send({id:++messageId,method:delivery==="message"?"ui/message":"ui/update-model-context",params:{...(delivery==="message"?{role:"user"}:{}),content:[{type:"text",text:(file?"Update diagram "+JSON.stringify(file):"Update this diagram")+", node "+JSON.stringify(selected)+". "+input.value.trim()}]}});};
+form.onsubmit=e=>{
+ e.preventDefault();const change=input.value.trim();if(!selected||!change||!delivery)return;
+ const text=(file?"Update diagram "+JSON.stringify(file):"Update this diagram")+", node "+JSON.stringify(selected)+". "+change;
+ const params=delivery==="structured"?{structuredContent:{...(file?{diagram_path:file}:{}),node_id:selected,requested_change:change}}:{...(delivery==="message"?{role:"user"}:{}),content:[{type:"text",text}]};
+ send({id:++messageId,method:delivery==="message"?"ui/message":"ui/update-model-context",params});
+};
 new ResizeObserver(()=>{if(ready)send({method:"ui/notifications/size-changed",params:{height:Math.ceil(document.body.getBoundingClientRect().height)}});}).observe(document.body);
 send({id:1,method:"ui/initialize",params:{appInfo:{name:"infracodebase-diagram",version:"1.0.0"},appCapabilities:{availableDisplayModes:["inline"]},protocolVersion:"2026-01-26"}});
 </script></body></html>

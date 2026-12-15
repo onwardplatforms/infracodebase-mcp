@@ -13,6 +13,8 @@ const linked = z.object({
 });
 
 export interface CuratedManifestTool {
+  description?: string;
+  examples?: Record<string, unknown>[];
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
   binding: { path: string };
