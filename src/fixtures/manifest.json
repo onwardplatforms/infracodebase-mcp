@@ -11095,6 +11095,479 @@
       }
     },
     {
+      "operation_id": "rulesets.visibility.preview",
+      "name": "preview_ruleset_visibility",
+      "description": "Preview which workspaces gain or lose an enterprise ruleset and obtain the token for saving the same condition.",
+      "permission": "enterprise.rulesets.view",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "match": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ]
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "property": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "is",
+                                "is_not",
+                                "is_any_of",
+                                "is_none_of",
+                                "includes",
+                                "does_not_include",
+                                "includes_any_of",
+                                "includes_none_of",
+                                "is_true",
+                                "is_false",
+                                "is_set",
+                                "is_not_set"
+                              ]
+                            },
+                            "values": {
+                              "default": [],
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "property",
+                            "operator"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "match": {
+                              "type": "string",
+                              "enum": [
+                                "all",
+                                "any"
+                              ]
+                            },
+                            "conditions": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "property": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "is",
+                                      "is_not",
+                                      "is_any_of",
+                                      "is_none_of",
+                                      "includes",
+                                      "does_not_include",
+                                      "includes_any_of",
+                                      "includes_none_of",
+                                      "is_true",
+                                      "is_false",
+                                      "is_set",
+                                      "is_not_set"
+                                    ]
+                                  },
+                                  "values": {
+                                    "default": [],
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "property",
+                                  "operator"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "match",
+                            "conditions"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "match",
+                  "conditions"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "ruleset_id",
+          "condition"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "condition": {},
+          "condition_by_name": {},
+          "summary": {
+            "type": "string"
+          },
+          "ruleset": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "required"
+            ],
+            "additionalProperties": false
+          },
+          "visible_count": {
+            "type": "number"
+          },
+          "total_workspaces": {
+            "type": "number"
+          },
+          "gained": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "lost": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preview_token": {
+            "type": "string"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition",
+          "condition_by_name",
+          "summary",
+          "ruleset",
+          "visible_count",
+          "total_workspaces",
+          "gained",
+          "lost",
+          "preview_token",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/rulesets/{rid}/visibility/preview",
+        "path_args": {
+          "eid": "enterprise_id",
+          "rid": "ruleset_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/condition": "condition"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetVisibilityPreview"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "rulesets.visibility.set",
+      "name": "set_ruleset_visibility",
+      "description": "Apply the condition from a reviewed visibility preview. If the preview is stale, obtain a new one and review the affected workspaces.",
+      "permission": "enterprise.rulesets.approve",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "match": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ]
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "property": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "is",
+                                "is_not",
+                                "is_any_of",
+                                "is_none_of",
+                                "includes",
+                                "does_not_include",
+                                "includes_any_of",
+                                "includes_none_of",
+                                "is_true",
+                                "is_false",
+                                "is_set",
+                                "is_not_set"
+                              ]
+                            },
+                            "values": {
+                              "default": [],
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "property",
+                            "operator"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "match": {
+                              "type": "string",
+                              "enum": [
+                                "all",
+                                "any"
+                              ]
+                            },
+                            "conditions": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "property": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "is",
+                                      "is_not",
+                                      "is_any_of",
+                                      "is_none_of",
+                                      "includes",
+                                      "does_not_include",
+                                      "includes_any_of",
+                                      "includes_none_of",
+                                      "is_true",
+                                      "is_false",
+                                      "is_set",
+                                      "is_not_set"
+                                    ]
+                                  },
+                                  "values": {
+                                    "default": [],
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "property",
+                                  "operator"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "match",
+                            "conditions"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "match",
+                  "conditions"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview_token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "ruleset_id",
+          "condition",
+          "preview_token"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "condition": {},
+          "condition_by_name": {},
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition",
+          "condition_by_name",
+          "summary"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/rulesets/{rid}/visibility",
+        "path_args": {
+          "eid": "enterprise_id",
+          "rid": "ruleset_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/condition": "condition",
+          "/preview_token": "preview_token"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetVisibility"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise_rulesets.update",
       "name": "update_enterprise_ruleset",
       "description": "Edit a live enterprise ruleset using the ETag from the read that informed this edit.",
@@ -18937,6 +19410,117 @@
     }
   ],
   "schemas": {
+    "RulesetVisibilityPreview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "condition": {},
+        "condition_by_name": {},
+        "summary": {
+          "type": "string"
+        },
+        "ruleset": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "required": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "required"
+          ],
+          "additionalProperties": false
+        },
+        "visible_count": {
+          "type": "number"
+        },
+        "total_workspaces": {
+          "type": "number"
+        },
+        "gained": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lost": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "preview_token": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition",
+        "condition_by_name",
+        "summary",
+        "ruleset",
+        "visible_count",
+        "total_workspaces",
+        "gained",
+        "lost",
+        "preview_token",
+        "next"
+      ],
+      "additionalProperties": false
+    },
+    "RulesetVisibility": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "condition": {},
+        "condition_by_name": {},
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition",
+        "condition_by_name",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
     "WorkflowDefinitionPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -26429,5 +27013,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "dbb40048424bfcc90e28e67729f994ec67e084d8165cc2a54475a0ed529e03de"
+  "content_hash": "a41e607ea16c83421f22504e4ca5a868efe1e3d13f42403f67de3f37d915188f"
 }
