@@ -14,7 +14,7 @@ import { AuthSessionError } from "./oauth.js";
 import { chosenEnterpriseResolver } from "./enterprise-choice.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
 import { enableTelemetry, observePreflight, ObservedStdioTransport } from "./telemetry.js";
-import { registerAllTools, TOOLS } from "./tools/index.js";
+import { curatedToolLoader } from "./tools/index.js";
 import {registerManifestTools} from "./manifest.js";
 import { VERSION } from "./version.js";
 
@@ -66,15 +66,9 @@ export async function createServer(config: Config, observe = false, fleet?: Flee
     }),
   };
 
-  // Register all tools with consolidated handlers
-  await registerAllTools(server, context);
-
-  const registered = new Set<string>(TOOLS.map(tool => tool.name));
-  try {
-    await registerManifestTools(server, client, registered);
-  } catch (error) {
-    log(`Could not load generated tools: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const registered=new Set<string>();
+  const curated=curatedToolLoader(server,context,registered);
+  await registerManifestTools(server,client,registered,curated);
 
   // Create stdio transport
   const transport = observe || fleet

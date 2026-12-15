@@ -1,0 +1,95 @@
+import { describe, it, expect, vi } from "vitest";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ApiError, type InfracodebaseClient } from "./client.js";
+import { registerManifestTools } from "./manifest.js";
+import snapshot from "./fixtures/manifest.json" with { type: "json" };
+
+function setup(payload: unknown) {
+  const handlers = new Map<string, (input: Record<string, unknown>) => Promise<any>>();
+  const registered = new Set<string>();
+  const load = vi.fn();
+  const server = {
+    registerTool: (
+      name: string,
+      _metadata: unknown,
+      fn: (input: Record<string, unknown>) => Promise<any>,
+    ) => handlers.set(name, fn),
+  };
+  const client = { getManifest: vi.fn(async () => payload), callManifestResource: vi.fn() };
+  const start = () =>
+    registerManifestTools(
+      server as unknown as McpServer,
+      client as unknown as InfracodebaseClient,
+      registered,
+      { known: new Set(["core"]), load },
+    );
+  return { start, client, handlers, registered, load };
+}
+describe("manifest negotiation", () => {
+  it("uses only the legacy adapter set for a supported instance without a manifest", async () => {
+    const s = setup(null);
+    s.client.getManifest.mockRejectedValue(new ApiError(404, "", "/mcp/manifest"));
+    await s.start();
+    expect(s.load).toHaveBeenCalledWith(new Set(["all"]));
+    expect(s.handlers.size).toBe(0);
+  });
+  it.each([
+    { ...snapshot, schema_version: 2 },
+    { ...snapshot, min_package_version: "999.0.0" },
+    { ...snapshot, tools: [{ name: "broken" }] },
+  ])("refuses incompatible metadata before registration", async (bad) => {
+    const s = setup(bad);
+    await expect(s.start()).rejects.toThrow();
+    expect(s.handlers.size).toBe(0);
+  });
+  it("rechecks the instance before a snapshot binding can execute", async () => {
+    const s = setup(snapshot);
+    s.client.getManifest.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await s.start();
+    s.client.getManifest.mockResolvedValue({ ...snapshot, tools: [] });
+    const result = await s.handlers.get("call_operation")!({
+      operation_id: "enterprise_rulesets.update",
+      arguments: { enterprise_id: "ent", ruleset_id: "rs", etag: '"old"', title: "Old edit" },
+    });
+    expect(result.isError).toBe(true);
+    expect(s.client.callManifestResource).not.toHaveBeenCalled();
+  });
+  it("forwards a proposal, a conditional patch and a declared empty result", async () => {
+    const edit = snapshot.tools.find((t) => t.name === "update_enterprise_ruleset")!;
+    const empty = {
+      ...edit,
+      name: "approve_fixture",
+      operation_id: "fixture.approve",
+      outputSchema: undefined,
+      binding: { ...edit.binding, success: { "204": { body: "empty" } } },
+    };
+    const s = setup({ ...snapshot, tools: [empty] });
+    await s.start();
+    const call = () =>
+      s.handlers.get("call_operation")!({
+        operation_id: "fixture.approve",
+        arguments: { enterprise_id: "my/ent", ruleset_id: "rs", etag: '"seen"', title: "Reviewed" },
+      });
+    s.client.callManifestResource.mockRejectedValueOnce(
+      new ApiError(
+        403,
+        JSON.stringify({
+          code: "approval_requires_person",
+          message: "Review the proposal.",
+          remedy: { kind: "approve_in_product", action_url: "https://example.test/run" },
+        }),
+        "/fixture",
+      ),
+    );
+    const denial = await call();
+    expect(denial.structuredContent.remedy.kind).toBe("approve_in_product");
+    s.client.callManifestResource.mockResolvedValue({ status: 204, data: undefined, etag: null });
+    expect(await call()).toMatchObject({ content: [{ type: "text", text: "Completed." }] });
+    expect(s.client.callManifestResource).toHaveBeenCalledWith(
+      "PATCH",
+      "/enterprises/my%2Fent/rulesets/rs",
+      { "If-Match": '"seen"' },
+      { title: "Reviewed" },
+    );
+  });
+});

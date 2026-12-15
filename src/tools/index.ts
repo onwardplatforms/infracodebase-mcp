@@ -89,6 +89,37 @@ export const TOOLS: ToolDef[] = [
   rerunWorkflow,
 ];
 
+const optionalToolsets: Record<string, string> = {
+  approve_compliance_exception: "compliance_admin",
+  reject_compliance_exception: "compliance_admin",
+  revoke_compliance_exception: "compliance_admin",
+  get_compliance_eval_spec: "compliance_admin",
+  update_workspace_resources: "workspace_admin",
+  list_enterprise_resources: "workspace_admin",
+  list_workspace_modules: "workspace_admin",
+  list_module_consumers: "workspace_admin",
+  list_vcs_connections: "integrations",
+  list_vcs_repos: "integrations",
+  rerun_workflow: "workflows",
+};
+export function curatedToolLoader(
+  server: McpServer,
+  context: ServerContext,
+  registered: Set<string>,
+) {
+  const ctx = createToolContext(context);
+  const known = new Set(["core", ...Object.values(optionalToolsets)]);
+  function load(enabled: Set<string>) {
+    for (const tool of TOOLS) {
+      const toolset = optionalToolsets[tool.name] ?? "core";
+      if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(toolset))) continue;
+      registerTool(server, tool, ctx);
+      registered.add(tool.name);
+    }
+  }
+  return { known, load };
+}
+
 /** Register every tool in {@link TOOLS} on the server. */
 export async function registerAllTools(server: McpServer, context: ServerContext): Promise<void> {
   const ctx = createToolContext(context);

@@ -1,12 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, type InfracodebaseClient } from "./client.js";
+import snapshot from "./fixtures/manifest.json" with { type: "json" };
 import { VERSION } from "./version.js";
 
 const manifestHeader = z.object({
   schema_version: z.literal(1),
   min_package_version: z.string(),
   tools: z.array(z.unknown()),
+  content_hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 const fieldMap = z.record(z.string(), z.string());
@@ -105,18 +107,16 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
   const output = tool.outputSchema && z.fromJSONSchema(tool.outputSchema);
   if (!(input instanceof z.ZodObject)) throw new Error("Expected an object input for " + tool.name);
   const wireOutput = output
-    ? z
-        .looseObject({})
-        .meta({
-          anyOf: [
-            tool.outputSchema,
-            {
-              type: "object",
-              properties: { code: { type: "string" }, message: { type: "string" } },
-              required: ["code", "message"],
-            },
-          ],
-        })
+    ? z.looseObject({}).meta({
+        anyOf: [
+          tool.outputSchema,
+          {
+            type: "object",
+            properties: { code: { type: "string" }, message: { type: "string" } },
+            required: ["code", "message"],
+          },
+        ],
+      })
     : undefined;
   async function execute(raw: Args) {
     try {
@@ -153,28 +153,79 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
   return { tool, input, wireOutput, execute };
 }
 
+function decodeManifest(payload: unknown) {
+  const manifest = manifestHeader.parse(payload);
+  if (!supportsVersion(manifest.min_package_version))
+    throw new Error("Upgrade the MCP package to use this instance's tool manifest.");
+  const tools = manifest.tools.map((entry) => manifestTool.parse(entry));
+  if (
+    new Set(tools.map((t) => t.name)).size !== tools.length ||
+    new Set(tools.map((t) => t.operation_id)).size !== tools.length
+  )
+    throw new Error("The instance returned duplicate tool names or operation IDs.");
+  return tools;
+}
+
 export async function registerManifestTools(
   server: McpServer,
   client: InfracodebaseClient,
   registered: Set<string>,
+  curated: { known: Set<string>; load: (enabled: Set<string>) => void },
 ) {
   let payload: unknown;
+  let usingSnapshot = false;
   try {
     payload = await client.getManifest();
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return;
-    throw error;
+    if (error instanceof ApiError && error.status === 404) {
+      curated.load(new Set(["all"]));
+      return;
+    }
+    if (
+      error instanceof ApiError &&
+      error.status < 500 &&
+      error.status !== 401 &&
+      error.status !== 429
+    )
+      throw error;
+    usingSnapshot = true;
+    payload = snapshot;
+    console.error(
+      "[infracodebase-mcp] Showing bundled tools. Live access will be checked when you call one.",
+    );
   }
-  const manifest = manifestHeader.parse(payload);
-  if (!supportsVersion(manifest.min_package_version))
-    throw new Error("Upgrade the MCP package to use this instance's tool manifest.");
-
-  const operations = manifest.tools.map((entry) => prepare(manifestTool.parse(entry), client));
+  const operations = decodeManifest(payload).map((entry) => {
+    const op = prepare(entry, client);
+    if (!usingSnapshot) return op;
+    return {
+      ...op,
+      async execute(args: Args) {
+        try {
+          const live = decodeManifest(await client.getManifest()).find(
+            (tool) => tool.operation_id === entry.operation_id,
+          );
+          if (!live) throw new Error("This operation is unavailable on the connected instance.");
+          return prepare(live, client).execute(args);
+        } catch (error) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text" as const,
+                text: error instanceof Error ? error.message : String(error),
+              },
+            ],
+          };
+        }
+      },
+    };
+  });
   const enabled = new Set([
     "core",
     ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
   ]);
   function loadTools() {
+    curated.load(enabled);
     for (const { tool, input, wireOutput, execute } of operations) {
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(tool.toolset)))
         continue;
@@ -247,7 +298,7 @@ export async function registerManifestTools(
       inputSchema: { toolsets: z.array(z.string()).min(1) },
     },
     async ({ toolsets }) => {
-      const known = new Set(operations.map(({ tool }) => tool.toolset));
+      const known = new Set([...curated.known, ...operations.map(({ tool }) => tool.toolset)]);
       const unknown = toolsets.filter((t) => !known.has(t));
       if (unknown.length)
         return {
