@@ -531,8 +531,12 @@ export class InfracodebaseClient {
 
   /** Every connected source (GitHub orgs, GitLab connections, …), each
    *  addressable by connection id. Optional provider key filters the list. */
-  async listVcsConnections(enterpriseId: string, provider?: string) {
-    const query = provider ? `?provider=${encodeURIComponent(provider)}` : "";
+  async listVcsConnections(enterpriseId: string, provider?: string, page?:{cursor?:string;limit?:number}) {
+    const params=new URLSearchParams();
+    if(provider)params.set("provider",provider);
+    if(page?.cursor)params.set("cursor",page.cursor);
+    if(page?.limit)params.set("limit",String(page.limit));
+    const query=params.size?"?"+params.toString():"";
     return this.request<unknown>(
       "GET",
       `/enterprises/${enterpriseId}/integrations/vcs/connections${query}`
@@ -541,8 +545,12 @@ export class InfracodebaseClient {
 
   /** Repositories a connection can reach — identical shape for every provider.
    *  Each repo carries its full provider `path` (GitLab subgroups included). */
-  async listVcsRepos(enterpriseId: string, connectionId: string, search?: string) {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  async listVcsRepos(enterpriseId: string, connectionId: string, search?: string, page?:{cursor?:string;limit?:number}) {
+    const params=new URLSearchParams();
+    if(search)params.set("search",search);
+    if(page?.cursor)params.set("cursor",page.cursor);
+    if(page?.limit)params.set("limit",String(page.limit));
+    const query=params.size?"?"+params.toString():"";
     const path =
       `/enterprises/${enterpriseId}/integrations/vcs/connections/${connectionId}/repos` + query;
 

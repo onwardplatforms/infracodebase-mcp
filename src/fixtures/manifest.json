@@ -21131,6 +21131,83 @@
       }
     },
     {
+      "operation_id": "vcs.providers.connect",
+      "name": "connect_vcs_provider",
+      "description": "Open the signed-in provider setup page for this enterprise. A person reviews credentials and provider consent in the browser.",
+      "permission": "enterprise.integrations.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab",
+              "bitbucket",
+              "azure-devops"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "provider"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "browser_action"
+          },
+          "code": {
+            "type": "string",
+            "const": "user_action_required"
+          },
+          "action_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "object",
+          "code",
+          "action_url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/integrations/vcs/connect/{provider}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "provider": "provider"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "VcsProviderHandoff"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.secrets.create",
       "name": "create_enterprise_secret",
       "description": "Create a write-only enterprise secret. Its value is never returned.",
@@ -21394,6 +21471,118 @@
           "201": {
             "body": "json",
             "schema": "SandboxNetworkRule"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "vcs.repositories.create",
+      "name": "create_vcs_repository",
+      "description": "Create a repository as your connected personal account under the enterprise naming and visibility policies.",
+      "permission": "enterprise.integrations.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 350
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "internal",
+              "public"
+            ]
+          },
+          "project": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "default_branch": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": "string"
+          },
+          "clone_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "path",
+          "name",
+          "default_branch",
+          "visibility",
+          "web_url",
+          "clone_url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/integrations/vcs/connections/{connection_id}/repos",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/visibility": "visibility",
+          "/project": "project"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "VcsCreatedRepo"
           }
         }
       }
@@ -22329,6 +22518,289 @@
           "200": {
             "body": "json",
             "schema": "SandboxNetworkRulePage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "vcs.connections.list",
+      "name": "list_vcs_connections",
+      "description": "Page through enterprise version control connections and check personal repository creation availability.",
+      "permission": "authenticated",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "account_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allowed_visibilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "internal",
+                      "public"
+                    ]
+                  }
+                },
+                "repository_creation": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "connect_personal_account",
+                    "personal_account_mismatch",
+                    "insufficient_scope",
+                    "not_permitted",
+                    "unsupported_provider",
+                    "user_context_required"
+                  ]
+                },
+                "personal_connection": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "connected",
+                        "not_connected",
+                        "unsupported"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "connect_url": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "provider",
+                "host",
+                "account",
+                "account_type",
+                "allowed_visibilities",
+                "repository_creation",
+                "personal_connection",
+                "connect_url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/integrations/vcs/connections",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "provider": "provider"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "VcsConnectionPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "vcs.repositories.list",
+      "name": "list_vcs_repos",
+      "description": "Page through repositories visible on this connection, optionally filtered by name. Follow next_cursor even when a filtered page is empty.",
+      "permission": "authenticated",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "search": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "default_branch": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "path",
+                "name",
+                "default_branch",
+                "visibility",
+                "web_url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/integrations/vcs/connections/{connection_id}/repos",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "search": "search"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "VcsRepoPage"
           }
         }
       }
@@ -50465,6 +50937,224 @@
     }
   ],
   "schemas": {
+    "VcsConnectionPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "account": {
+                "type": "string"
+              },
+              "account_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "allowed_visibilities": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "private",
+                    "internal",
+                    "public"
+                  ]
+                }
+              },
+              "repository_creation": {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "connect_personal_account",
+                  "personal_account_mismatch",
+                  "insufficient_scope",
+                  "not_permitted",
+                  "unsupported_provider",
+                  "user_context_required"
+                ]
+              },
+              "personal_connection": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "connected",
+                      "not_connected",
+                      "unsupported"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "connect_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "provider",
+              "host",
+              "account",
+              "account_type",
+              "allowed_visibilities",
+              "repository_creation",
+              "personal_connection",
+              "connect_url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "VcsRepoPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "default_branch": {
+                "type": "string"
+              },
+              "visibility": {
+                "type": "string"
+              },
+              "web_url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "path",
+              "name",
+              "default_branch",
+              "visibility",
+              "web_url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "VcsCreatedRepo": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "default_branch": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string"
+        },
+        "web_url": {
+          "type": "string"
+        },
+        "clone_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "path",
+        "name",
+        "default_branch",
+        "visibility",
+        "web_url",
+        "clone_url"
+      ],
+      "additionalProperties": false
+    },
+    "VcsProviderHandoff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "browser_action"
+        },
+        "code": {
+          "type": "string",
+          "const": "user_action_required"
+        },
+        "action_url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "object",
+        "code",
+        "action_url"
+      ],
+      "additionalProperties": false
+    },
     "AdoptionSummary": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -66860,5 +67550,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "8cdd0d6af0207a70bc538d99857aa20e88110d9b53b6c78505784671af2f0c86"
+  "content_hash": "e3e0a3664959cf0e9f5eaaf7c7b9065f6cc6c1cbf31b580ce969dc6b60a051ce"
 }

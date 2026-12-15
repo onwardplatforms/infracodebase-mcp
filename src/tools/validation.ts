@@ -449,6 +449,8 @@ export const TOOL_SHAPES = {
   list_module_consumers: {...moduleInventoryPage, module_id: z.string().min(1).describe("Module workspace ID returned by list_modules.")},
 
   list_vcs_connections: {
+    cursor:z.string().optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID."),
     provider: z
       .string()
@@ -458,6 +460,8 @@ export const TOOL_SHAPES = {
   },
 
   list_vcs_repos: {
+    cursor:z.string().optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID."),
     connection_id: z.string().min(1).describe("Connection ID from list_vcs_connections."),
     search: z.string().describe("Optional search query to filter repos by name.").optional(),
