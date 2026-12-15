@@ -25,6 +25,19 @@ try {
  const edited=await call("update_enterprise_team",{...target,etag:removed.etag,name:"Platform engineering"});
  assert.equal(edited.name,"Platform engineering");
  assert.equal((await tool("delete_enterprise_team",{...target,etag:team.etag})).structuredContent.code,"resource_changed");
- await call("delete_enterprise_team",{...target,etag:edited.etag});
+ const workspace={...target,workspace_id:process.env.TEST_WID};
+ const absent=await call("get_team_workspace_access",workspace);
+ assert.equal(absent.role,null);
+ const granted=await call("set_team_workspace_access",{...workspace,role:"VIEWER",etag:absent.etag});
+ assert.equal(granted.role.name,"VIEWER");
+ assert.equal((await call("list_team_workspace_access",target)).data[0].workspace_id,workspace.workspace_id);
+ const review=await call("get_enterprise_team",target);
+ const bulk=await call("update_all_team_workspace_roles",{...target,role:"EDITOR",etag:review.etag});
+ assert.equal(bulk.updated,1);
+ assert.equal((await tool("set_team_workspace_access",{...workspace,role:null,etag:granted.etag})).structuredContent.code,"resource_changed");
+ const latest=await call("get_team_workspace_access",workspace);
+ assert.equal(latest.role.name,"EDITOR");
+ assert.equal((await call("set_team_workspace_access",{...workspace,role:null,etag:latest.etag})).role,null);
+ await call("delete_enterprise_team",{...target,etag:(await call("get_enterprise_team",target)).etag});
  assert.equal((await tool("get_enterprise_team",target)).structuredContent.code,"team_not_found");
 } finally{await client.close();}

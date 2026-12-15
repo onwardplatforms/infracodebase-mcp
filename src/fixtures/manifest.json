@@ -641,6 +641,115 @@
       }
     },
     {
+      "operation_id": "teams.workspaces.get",
+      "name": "get_team_workspace_access",
+      "description": "Read this team's current workspace grant, including an unassigned role, before changing it.",
+      "permission": "workspace.members.view",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "team_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "team_workspace_access"
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "team_id",
+          "workspace_id",
+          "role",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/teams/{tid}/workspaces/{wid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "team_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TeamWorkspaceAccess"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "members.invitations.create",
       "name": "invite_enterprise_member",
       "description": "Queue an enterprise invitation with the selected grantable role.",
@@ -2057,6 +2166,146 @@
       }
     },
     {
+      "operation_id": "teams.workspaces.list",
+      "name": "list_team_workspace_access",
+      "description": "List this team's grants in visible workspaces.",
+      "permission": "enterprise.teams.view",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "team_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "team_workspace_access"
+                },
+                "team_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "workspace_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "etag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "object",
+                "team_id",
+                "workspace_id",
+                "role",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/teams/{tid}/workspaces",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "team_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TeamWorkspaceAccessPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "members.remove",
       "name": "remove_enterprise_member",
       "description": "Remove a member and their enterprise workspace and team access. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -2481,6 +2730,234 @@
           "200": {
             "body": "json",
             "schema": "TokenRotation"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "teams.workspaces.set",
+      "name": "set_team_workspace_access",
+      "description": "Assign a reviewed workspace role or pass null to remove the team's workspace access.",
+      "permission": "workspace.members.manage",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "team_id",
+          "workspace_id",
+          "role",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "team_workspace_access"
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "team_id",
+          "workspace_id",
+          "role",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/teams/{tid}/workspaces/{wid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "team_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/role": "role"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TeamWorkspaceAccess"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "teams.workspaces.set_all",
+      "name": "update_all_team_workspace_roles",
+      "description": "Apply one role across all of a team's existing workspace grants in a single transaction using the team ETag.",
+      "permission": "enterprise.teams.manage",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "team_id",
+          "role",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "team_workspace_update"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "updated",
+          "role",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/teams/{tid}/workspaces",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "team_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/role": "role"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TeamWorkspaceUpdate"
           }
         }
       }
@@ -55923,6 +56400,175 @@
       ],
       "additionalProperties": false
     },
+    "TeamWorkspaceUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "team_workspace_update"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "updated": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "updated",
+        "role",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "TeamWorkspaceAccess": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "team_workspace_access"
+        },
+        "team_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "team_id",
+        "workspace_id",
+        "role",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "TeamWorkspaceAccessPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "team_workspace_access"
+              },
+              "team_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "workspace_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "object",
+              "team_id",
+              "workspace_id",
+              "role",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "TeamPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -56863,5 +57509,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "16b8f9c1330ffd28b0cb0964003840e682efbbaefee45c33e89a2beff068b49c"
+  "content_hash": "e0a971f89d107d46a8f1d9c98fe5c9ca555f29cb1404860b73ce94a3c851c38a"
 }
