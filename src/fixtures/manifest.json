@@ -3,6 +3,135 @@
   "min_package_version": "1.0.0",
   "tools": [
     {
+      "operation_id": "permissions.check",
+      "name": "check_permissions",
+      "description": "Check the operations you plan to call using their arguments and targets. Returns denials and required human approvals without making the changes.",
+      "permission": "authenticated",
+      "toolset": "core",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "operation_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "target": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "arguments": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "operation_id"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "type": "string"
+                },
+                "allowed": {
+                  "type": "boolean"
+                },
+                "requires_person": {
+                  "type": "boolean"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "remedy": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "action_url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "operation_id",
+                "allowed",
+                "requires_person"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/me/permissions/check",
+        "path_args": {},
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/operations": "operations"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PermissionChecks"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "search.resources.list",
       "name": "search",
       "description": "Find accessible workspaces, rulesets, rules, workflows, modules and members by name. Use the returned ID in the next operation.",
@@ -133,6 +262,231 @@
           "200": {
             "body": "json",
             "schema": "SearchPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise_rulesets.create",
+      "name": "create_enterprise_ruleset",
+      "description": "Create an enterprise ruleset and its initial rules. Supply the same request ID when retrying a submission.",
+      "permission": "enterprise.rulesets.approve",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 10000
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "title",
+                "content"
+              ]
+            }
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "title",
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace",
+              "user"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "visibility": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "title",
+                "content",
+                "required",
+                "enabled",
+                "order"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "description",
+          "scope",
+          "enabled",
+          "required",
+          "tags",
+          "version",
+          "rules"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/rulesets",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/title": "title",
+          "/description": "description",
+          "/tags": "tags",
+          "/enabled": "enabled",
+          "/required": "required",
+          "/rules": "rules"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "Ruleset"
           }
         }
       }
@@ -3553,7 +3907,61 @@
         "completed_at"
       ],
       "additionalProperties": false
+    },
+    "PermissionChecks": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "operation_id": {
+                "type": "string"
+              },
+              "allowed": {
+                "type": "boolean"
+              },
+              "requires_person": {
+                "type": "boolean"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "remedy": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "action_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation_id",
+              "allowed",
+              "requires_person"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
     }
   },
-  "content_hash": "f8741bd8d40afb7d234c771eea2c74ff35a77ea735ab1e3a4fe6073a8a2c12af"
+  "content_hash": "113aa628d33067f5d2858a2bdc8f6ac44a0d21e69b377e2448dc2fe1859c6581"
 }

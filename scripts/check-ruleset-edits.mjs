@@ -37,11 +37,10 @@ try {
   const originalTag = original.structuredContent.etag;
   assert.ok(originalTag);
   const concurrent = await fetch(
-    new URL("/api/enterprises/" + enterprise_id + "/rulesets/" + ruleset_id,base),
+    new URL("/api/enterprises/" + enterprise_id + "/rulesets/" + ruleset_id, base),
     {
       method: "PATCH",
       headers: {
-
         "Content-Type": "application/json",
         "If-Match": originalTag,
       },
@@ -54,6 +53,15 @@ try {
     arguments: { toolsets: ["ruleset_authoring"] },
   });
   assert(!enable.isError);
+  const create=(extra={})=>client.callTool({name:"create_enterprise_ruleset",arguments:{enterprise_id,title:"Paired replay",...extra}});
+  const created=await create();
+  assert(!created.isError);
+  const requestId=created._meta.request_id;
+  assert.ok(requestId);
+  const replay=await create({request_id:requestId});
+  assert.equal(replay.structuredContent.id,created.structuredContent.id);
+  const mismatch=await create({request_id:requestId,title:"A different request"});
+  assert.equal(mismatch.structuredContent.code,"idempotency_key_reused");
   const edit = (title, etag) =>
     client.callTool({ name: "update_enterprise_ruleset", arguments: { ...target, title, etag } });
   const stale = await edit("Stale edit", originalTag);

@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, type InfracodebaseClient } from "./client.js";
@@ -119,8 +120,10 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       })
     : undefined;
   async function execute(raw: Args) {
+    const keyField=tool.binding.header_args["Idempotency-Key"];
+    const requestId=keyField?(raw[keyField]??randomUUID()):undefined;
     try {
-      const args = input.parse(raw) as Args;
+      const args = input.parse(keyField?{...raw,[keyField]:requestId}:raw) as Args;
       const { path, headers, body } = bind(tool, args);
       const result = await client.callManifestResource(tool.binding.method, path, headers, body);
       const success = tool.binding.success[String(result.status)];
@@ -146,7 +149,7 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
         ],
         ...(error instanceof ApiError &&
           error.errorResponse?.code && { structuredContent: error.errorResponse }),
-        ...(typeof raw.request_id === "string" && { _meta: { request_id: raw.request_id } }),
+        ...(typeof requestId === "string" && { _meta: { request_id: requestId } }),
       };
     }
   }
