@@ -23693,6 +23693,193 @@
       }
     },
     {
+      "operation_id": "agent.tool_settings.get",
+      "name": "get_agent_tool_settings",
+      "description": "Read the built-in tools and allow, deny and ask rules configured for this enterprise's hosted agents.",
+      "permission": "enterprise.agent.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "agent_tool_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowed_built_in_tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "allow_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "deny_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ask_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "allowed_built_in_tools",
+          "allow_rules",
+          "deny_rules",
+          "ask_rules",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/agent/tools",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AgentToolSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.agent_publication.get",
+      "name": "get_enterprise_publication_policy",
+      "description": "Read the enterprise policy for creating draft change requests for Work tasks, including the effective setting.",
+      "permission": "enterprise.agent.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_publication_policy"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "automatic": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "effective_automatic": {
+            "type": "boolean"
+          },
+          "allow_workspace_override": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "scope",
+          "automatic",
+          "effective_automatic",
+          "allow_workspace_override",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/agent/publication",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkPublicationPolicy"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.secrets.get",
       "name": "get_enterprise_secret",
       "description": "Read enterprise secret metadata and its current ETag.",
@@ -24007,6 +24194,101 @@
           "200": {
             "body": "json",
             "schema": "WebhookEndpoint"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.agent_publication.get",
+      "name": "get_workspace_publication_policy",
+      "description": "Read the workspace policy for creating draft change requests for Work tasks, including the effective setting.",
+      "permission": "workspace.settings.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_publication_policy"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "automatic": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "effective_automatic": {
+            "type": "boolean"
+          },
+          "allow_workspace_override": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "scope",
+          "automatic",
+          "effective_automatic",
+          "allow_workspace_override",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/settings/agent/publication",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkPublicationPolicy"
           }
         }
       }
@@ -25882,6 +26164,377 @@
           "200": {
             "body": "json",
             "schema": "WebhookSigningSecret"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.agent_publication.update",
+      "name": "set_enterprise_publication_policy",
+      "description": "Set when Work creates draft change requests and whether workspaces can override the enterprise policy.",
+      "permission": "enterprise.agent.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "allow_workspace_override": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "automatic",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_publication_policy"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "automatic": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "effective_automatic": {
+            "type": "boolean"
+          },
+          "allow_workspace_override": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "scope",
+          "automatic",
+          "effective_automatic",
+          "allow_workspace_override",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/agent/publication",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/automatic": "automatic",
+          "/allow_workspace_override": "allow_workspace_override"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkPublicationPolicy"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.agent_publication.update",
+      "name": "set_workspace_publication_policy",
+      "description": "Change when this workspace opens draft change requests, or send null to inherit the enterprise policy.",
+      "permission": "workspace.settings.update",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "automatic": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "automatic",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_publication_policy"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "automatic": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "effective_automatic": {
+            "type": "boolean"
+          },
+          "allow_workspace_override": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "scope",
+          "automatic",
+          "effective_automatic",
+          "allow_workspace_override",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/workspaces/{wid}/settings/agent/publication",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/automatic": "automatic"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkPublicationPolicy"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "agent.tool_settings.update",
+      "name": "update_agent_tool_settings",
+      "description": "Replace the specified tool or permission-rule lists using the reviewed ETag. Omitted lists keep their current values.",
+      "permission": "enterprise.agent.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowed_built_in_tools": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Read",
+                "Write",
+                "Edit",
+                "Glob",
+                "Grep",
+                "Bash",
+                "WebFetch",
+                "WebSearch"
+              ]
+            }
+          },
+          "allow_rules": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\(.+\\))?$"
+            }
+          },
+          "deny_rules": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\(.+\\))?$"
+            }
+          },
+          "ask_rules": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\(.+\\))?$"
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "agent_tool_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowed_built_in_tools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "allow_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "deny_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ask_rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "allowed_built_in_tools",
+          "allow_rules",
+          "deny_rules",
+          "ask_rules",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/agent/tools",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/allowed_built_in_tools": "allowed_built_in_tools",
+          "/allow_rules": "allow_rules",
+          "/deny_rules": "deny_rules",
+          "/ask_rules": "ask_rules"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AgentToolSettings"
           }
         }
       }
@@ -78998,6 +79651,109 @@
       ],
       "additionalProperties": false
     },
+    "AgentToolSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "agent_tool_settings"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowed_built_in_tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allow_rules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "deny_rules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "ask_rules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "allowed_built_in_tools",
+        "allow_rules",
+        "deny_rules",
+        "ask_rules",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkPublicationPolicy": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "work_publication_policy"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "enterprise",
+            "workspace"
+          ]
+        },
+        "automatic": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "effective_automatic": {
+          "type": "boolean"
+        },
+        "allow_workspace_override": {
+          "type": "boolean"
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "scope",
+        "automatic",
+        "effective_automatic",
+        "allow_workspace_override",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "RolePage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -79960,5 +80716,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "9f80b2a0b661e3993fcb860e2b26fd1d55e8b5dbcfb264128cc50d9cae241877"
+  "content_hash": "b6a0e75a5ec0c9ab8877b069d9d2601afaaeb456e7777f00ee81e6209144fe6e"
 }
