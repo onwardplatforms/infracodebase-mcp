@@ -5195,6 +5195,291 @@
       }
     },
     {
+      "operation_id": "work.git.commits.get",
+      "name": "get_conversation_commit",
+      "description": "Read a commit and its file changes from a Work conversation. Use a SHA from list_conversation_commits. Binary files include change metadata.",
+      "permission": "workspace.content.view",
+      "toolset": "work",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "conversation_id",
+          "sha"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "base_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "old_path": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "binary": {
+                  "type": "boolean"
+                },
+                "added": {
+                  "type": "number"
+                },
+                "removed": {
+                  "type": "number"
+                },
+                "hunks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "old_start": {
+                        "type": "number"
+                      },
+                      "new_start": {
+                        "type": "number"
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "old_start",
+                      "new_start",
+                      "lines"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "path",
+                "old_path",
+                "status",
+                "binary",
+                "added",
+                "removed",
+                "hunks"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "base_sha",
+          "branch",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/work/conversations/{tid}/git/commits/{sha}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "tid": "conversation_id",
+          "sha": "sha"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkGitCommit"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "work.git.commits.list",
+      "name": "list_conversation_commits",
+      "description": "List commits on this Work conversation’s branch, including authors and changed-line counts. Pass next_cursor to continue from the same head.",
+      "permission": "workspace.content.view",
+      "toolset": "work",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "conversation_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "sha": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "added": {
+                  "type": "number"
+                },
+                "removed": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "sha",
+                "message",
+                "author",
+                "date",
+                "added",
+                "removed",
+                "files"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "branch": {
+            "type": "string"
+          },
+          "head": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "branch",
+          "head",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/work/conversations/{tid}/git/commits",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "tid": "conversation_id"
+        },
+        "query_args": {
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkGitHistory"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workflows.steps.decide",
       "name": "decide_workflow_step",
       "description": "Approve or reject a waiting workflow step. When a person must confirm an approval, the result links to the proposed decision.",
@@ -6710,6 +6995,171 @@
     }
   ],
   "schemas": {
+    "WorkGitHistory": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "message": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "added": {
+                "type": "number"
+              },
+              "removed": {
+                "type": "number"
+              },
+              "files": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "sha",
+              "message",
+              "author",
+              "date",
+              "added",
+              "removed",
+              "files"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "branch",
+        "head",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGitCommit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "base_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "old_path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "binary": {
+                "type": "boolean"
+              },
+              "added": {
+                "type": "number"
+              },
+              "removed": {
+                "type": "number"
+              },
+              "hunks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "old_start": {
+                      "type": "number"
+                    },
+                    "new_start": {
+                      "type": "number"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "old_start",
+                    "new_start",
+                    "lines"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "path",
+              "old_path",
+              "status",
+              "binary",
+              "added",
+              "removed",
+              "hunks"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "base_sha",
+        "branch",
+        "files"
+      ],
+      "additionalProperties": false
+    },
     "AuditSearchPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10001,5 +10451,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "b0dbb9ca72cda58e2852033dbc16b27eb20956f2f98dab9bad3b23694082bb7c"
+  "content_hash": "56228e1ccfa7115ee8dd1b9972da713e96397df8dac7dc308fb5ac7cfee67bb2"
 }
