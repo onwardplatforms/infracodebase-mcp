@@ -86,6 +86,8 @@ export class InfracodebaseClient {
     path: string,
     options?: {
       body?: unknown;
+      headers?: Record<string,string>;
+      capture?: (response:Response)=>void;
       /** The endpoint answers 204 with no body (approve, reject, revoke). */
       noContent?: boolean;
       /** Override the client's request timeout for this one call. */
@@ -104,6 +106,7 @@ export class InfracodebaseClient {
             method,
             headers: {
               ...traceHeaders,
+              ...options?.headers,
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
               "X-Infracodebase-Client": `mcp/${VERSION}`,
@@ -143,7 +146,8 @@ export class InfracodebaseClient {
         throw new ApiError(response.status, errorText, path, this.baseUrl, this.authKind);
       }
 
-      if (options?.noContent) return undefined as T;
+      options?.capture?.(response);
+      if (options?.noContent || response.status === 204) return undefined as T;
       return (await response.json()) as T;
     });
   }
@@ -156,8 +160,11 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", "/mcp/manifest", {timeoutMs:5000});
   }
 
-  async readManifestResource(path: string) {
-    return this.request<Record<string,unknown>>("GET", path);
+  async callManifestResource(method:string, path:string, headers:Record<string,string>, body?:Record<string,unknown>):Promise<{data:Record<string,unknown>|undefined;etag:string|null;status:number}> {
+    let etag:string|null=null;
+    let status=0;
+    const data=await this.request<Record<string,unknown>|undefined>(method,path,{headers,body,capture(response){etag=response.headers.get("etag");status=response.status;}});
+    return {data,etag,status};
   }
 
   async getMe() {

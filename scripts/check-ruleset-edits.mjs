@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const {
+  TEST_EID: enterprise_id,
+  TEST_RID: ruleset_id,
+  INFRACODEBASE_API_URL: base,
+  INFRACODEBASE_TOKEN: token,
+} = process.env;
+assert(
+  enterprise_id && ruleset_id && base && token,
+  "Provide the paired ruleset fixture and its editor credential.",
+);
+const client = new Client({ name: "ruleset-editor-acceptance", version: "1" });
+try {
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["dist/index.js"],
+      env: { ...process.env, INFRACODEBASE_MCP_ANALYTICS: "0", INFRACODEBASE_TOOLSETS: "core" },
+    }),
+  );
+  const target = { enterprise_id, ruleset_id };
+  const discover = await client.callTool({
+    name: "search_operations",
+    arguments: { query: "enterprise_rulesets.update" },
+  });
+  assert.equal(JSON.parse(discover.content[0].text)[0].loaded, false);
+  const read = () =>
+    client.callTool({
+      name: "call_operation",
+      arguments: { operation_id: "enterprise_rulesets.get", arguments: target },
+    });
+  const original = await read();
+  assert.equal(original.structuredContent.title, "Original");
+  const originalTag = original.structuredContent.etag;
+  assert.ok(originalTag);
+  const concurrent = await fetch(
+    base + "/enterprises/" + enterprise_id + "/rulesets/" + ruleset_id,
+    {
+      method: "PATCH",
+      headers: {
+        authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+        "If-Match": originalTag,
+      },
+      body: JSON.stringify({ title: "Concurrent edit" }),
+    },
+  );
+  assert.equal(concurrent.status, 200);
+  const enable = await client.callTool({
+    name: "enable_toolsets",
+    arguments: { toolsets: ["ruleset_authoring"] },
+  });
+  assert(!enable.isError);
+  const edit = (title, etag) =>
+    client.callTool({ name: "update_enterprise_ruleset", arguments: { ...target, title, etag } });
+  const stale = await edit("Stale edit", originalTag);
+  assert(stale.isError);
+  assert.equal(stale.structuredContent.code, "resource_changed");
+  assert.equal(stale.structuredContent.details.current.title, "Concurrent edit");
+  const current = await read();
+  const saved = await edit("Accepted fresh edit", current.structuredContent.etag);
+  assert.equal(saved.structuredContent.title, "Accepted fresh edit");
+  assert.notEqual(saved.structuredContent.etag, current.structuredContent.etag);
+} finally {
+  await client.close();
+}

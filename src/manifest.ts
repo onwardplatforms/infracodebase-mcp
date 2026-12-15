@@ -10,20 +10,32 @@ const manifestHeader = z.object({
 });
 
 const fieldMap = z.record(z.string(), z.string());
-const readTool = z.object({
+const manifestTool = z.object({
+  operation_id: z.string().min(1),
+  permission: z.string(),
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
   description: z.string(),
-  toolset: z.literal("core"),
+  toolset: z.string().min(1),
   inputSchema: z.record(z.string(), z.unknown()),
-  outputSchema: z.record(z.string(), z.unknown()),
-  annotations: z.object({ readOnlyHint: z.literal(true) }),
+  outputSchema: z.record(z.string(), z.unknown()).optional(),
+  annotations: z.object({
+    readOnlyHint: z.boolean(),
+    destructiveHint: z.boolean().optional(),
+    idempotentHint: z.boolean().optional(),
+  }),
   binding: z.object({
-    method: z.literal("GET"),
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
     path: z.string().regex(/^\/(?:[A-Za-z0-9_-]+|\{\w+\})(?:\/(?:[A-Za-z0-9_-]+|\{\w+\}))*$/),
     path_args: fieldMap,
     query_args: fieldMap,
-    header_args: z.object({}).strict(),
-    body_args: z.object({}).strict(),
+    header_args: z
+      .object({ "If-Match": z.string().optional(), "Idempotency-Key": z.string().optional() })
+      .strict(),
+    body_args: fieldMap,
+    success: z.record(
+      z.string(),
+      z.object({ body: z.enum(["empty", "json"]), schema: z.string().optional() }),
+    ),
   }),
 });
 
@@ -39,7 +51,109 @@ function supportsVersion(minimum: string) {
   return difference === undefined || difference > 0;
 }
 
-export async function registerManifestReads(
+type Tool = z.infer<typeof manifestTool>;
+type Args = Record<string, unknown>;
+
+function bind(tool: Tool, args: Args) {
+  const { binding } = tool;
+  const path = binding.path.replace(/\{(\w+)\}/g, (_, key: string) => {
+    const value = args[binding.path_args[key]];
+    if (typeof value !== "string" || !value || value === "." || value === "..")
+      throw new Error("Missing or invalid path argument: " + key);
+    return encodeURIComponent(value);
+  });
+  const query = new URLSearchParams();
+  for (const [key, arg] of Object.entries(binding.query_args)) {
+    const value = args[arg];
+    if (value === undefined) continue;
+    for (const entry of Array.isArray(value) ? value : [value]) query.append(key, String(entry));
+  }
+  const headers: Record<string, string> = {};
+  for (const [header, arg] of Object.entries(binding.header_args)) {
+    if (arg && args[arg] !== undefined) headers[header] = String(args[arg]);
+  }
+  const body: Args = Object.create(null);
+  for (const [pointer, arg] of Object.entries(binding.body_args)) {
+    if (args[arg] === undefined) continue;
+    if (!pointer.startsWith("/")) throw new Error("Invalid JSON body binding.");
+    const keys = pointer
+      .slice(1)
+      .split("/")
+      .map((k) => k.replace(/~1/g, "/").replace(/~0/g, "~"));
+    let target = body;
+    for (const key of keys.slice(0, -1)) {
+      if (!(key in target)) target[key] = Object.create(null);
+      if (
+        !target[key] ||
+        typeof target[key] !== "object" ||
+        Object.getPrototypeOf(target[key]) !== null
+      )
+        throw new Error("Overlapping body bindings.");
+      target = target[key] as Args;
+    }
+    target[keys[keys.length - 1]] = args[arg];
+  }
+  return {
+    path: path + (query.size ? "?" + query : ""),
+    headers,
+    body: Object.keys(binding.body_args).length ? body : undefined,
+  };
+}
+
+function prepare(tool: Tool, client: InfracodebaseClient) {
+  const input = z.fromJSONSchema(tool.inputSchema);
+  const output = tool.outputSchema && z.fromJSONSchema(tool.outputSchema);
+  if (!(input instanceof z.ZodObject)) throw new Error("Expected an object input for " + tool.name);
+  const wireOutput = output
+    ? z
+        .looseObject({})
+        .meta({
+          anyOf: [
+            tool.outputSchema,
+            {
+              type: "object",
+              properties: { code: { type: "string" }, message: { type: "string" } },
+              required: ["code", "message"],
+            },
+          ],
+        })
+    : undefined;
+  async function execute(raw: Args) {
+    try {
+      const args = input.parse(raw) as Args;
+      const { path, headers, body } = bind(tool, args);
+      const result = await client.callManifestResource(tool.binding.method, path, headers, body);
+      const success = tool.binding.success[String(result.status)];
+      if (!success) throw new Error("Unexpected success status for " + tool.name);
+      const meta = {
+        ...(headers["Idempotency-Key"] && { request_id: headers["Idempotency-Key"] }),
+        ...(result.etag && { etag: result.etag }),
+      };
+      if (success.body === "empty")
+        return { content: [{ type: "text" as const, text: "Completed." }], _meta: meta };
+      const data = { ...result.data, ...(result.etag && { etag: result.etag }) };
+      output?.parse(data);
+      return {
+        structuredContent: data,
+        content: [{ type: "text" as const, text: JSON.stringify(data) }],
+        _meta: meta,
+      };
+    } catch (error) {
+      return {
+        isError: true,
+        content: [
+          { type: "text" as const, text: error instanceof Error ? error.message : String(error) },
+        ],
+        ...(error instanceof ApiError &&
+          error.errorResponse?.code && { structuredContent: error.errorResponse }),
+        ...(typeof raw.request_id === "string" && { _meta: { request_id: raw.request_id } }),
+      };
+    }
+  }
+  return { tool, input, wireOutput, execute };
+}
+
+export async function registerManifestTools(
   server: McpServer,
   client: InfracodebaseClient,
   registered: Set<string>,
@@ -54,65 +168,107 @@ export async function registerManifestReads(
   const manifest = manifestHeader.parse(payload);
   if (!supportsVersion(manifest.min_package_version))
     throw new Error("Upgrade the MCP package to use this instance's tool manifest.");
-  for (const entry of manifest.tools) {
-    const parsed = readTool.safeParse(entry);
-    if (!parsed.success || registered.has(parsed.data.name)) continue;
-    const tool = parsed.data;
-    const input = z.fromJSONSchema(tool.inputSchema);
-    const output = z.fromJSONSchema(tool.outputSchema);
-    if (!(input instanceof z.ZodObject) || !(output instanceof z.ZodObject))
-      throw new Error("Expected an object schema for " + tool.name);
-    // Some clients validate structuredContent even when isError is true.
-    const wireOutput = z
-      .looseObject({})
-      .meta({
-        anyOf: [
-          tool.outputSchema,
+
+  const operations = manifest.tools.map((entry) => prepare(manifestTool.parse(entry), client));
+  const enabled = new Set([
+    "core",
+    ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
+  ]);
+  function loadTools() {
+    for (const { tool, input, wireOutput, execute } of operations) {
+      if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(tool.toolset)))
+        continue;
+      server.registerTool(
+        tool.name,
+        {
+          description: tool.description,
+          inputSchema: input,
+          outputSchema: wireOutput,
+          annotations: tool.annotations,
+        },
+        execute,
+      );
+      registered.add(tool.name);
+    }
+  }
+  loadTools();
+  server.registerTool(
+    "search_operations",
+    {
+      description: "Find available operations and their required inputs by keyword.",
+      inputSchema: { query: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query }) => {
+      const term = query?.toLowerCase() ?? "";
+      const matches = operations
+        .map(({ tool }) => tool)
+        .filter((t) =>
+          [t.name, t.operation_id, t.toolset, t.description].some((s) =>
+            s.toLowerCase().includes(term),
+          ),
+        )
+        .map(({ name, operation_id, inputSchema, toolset, permission }) => ({
+          name,
+          operation_id,
+          inputSchema,
+          toolset,
+          permission,
+          loaded: registered.has(name),
+        }));
+      return { content: [{ type: "text", text: JSON.stringify(matches) }] };
+    },
+  );
+  server.registerTool(
+    "call_operation",
+    {
+      description: "Call an operation by its ID and arguments from search_operations.",
+      inputSchema: { operation_id: z.string(), arguments: z.record(z.string(), z.unknown()) },
+    },
+    async ({ operation_id, arguments: args }) => {
+      const operation = operations.find(({ tool }) => tool.operation_id === operation_id);
+      if (!operation)
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Unknown operation. Use search_operations to find an available ID.",
+            },
+          ],
+        };
+      return operation.execute(args);
+    },
+  );
+  server.registerTool(
+    "enable_toolsets",
+    {
+      description: "Load additional toolsets for this MCP session.",
+      inputSchema: { toolsets: z.array(z.string()).min(1) },
+    },
+    async ({ toolsets }) => {
+      const known = new Set(operations.map(({ tool }) => tool.toolset));
+      const unknown = toolsets.filter((t) => !known.has(t));
+      if (unknown.length)
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Unknown toolsets: " + unknown.join(", ") }],
+        };
+      toolsets.forEach((t) => enabled.add(t));
+      loadTools();
+      return {
+        content: [
           {
-            type: "object",
-            properties: { code: { type: "string" }, message: { type: "string" } },
-            required: ["code", "message"],
+            type: "text",
+            text:
+              "Enabled " +
+              toolsets.join(", ") +
+              ". If your client keeps its original tool list, use call_operation or restart with INFRACODEBASE_TOOLSETS set.",
           },
         ],
-      });
-    server.registerTool(
-      tool.name,
-      {
-        description: tool.description,
-        inputSchema: input,
-        outputSchema: wireOutput,
-        annotations: tool.annotations,
-      },
-      async (args: Record<string, unknown>) => {
-        try {
-          const path = tool.binding.path.replace(/\{(\w+)\}/g, (_, field: string) => {
-            const value = args[tool.binding.path_args[field]];
-            if (typeof value !== "string" || !value || value === "." || value === "..")
-              throw new Error("Invalid path argument for " + field);
-            return encodeURIComponent(value);
-          });
-          const query = new URLSearchParams();
-          for (const [key, arg] of Object.entries(tool.binding.query_args)) {
-            if (args[arg] !== undefined) query.set(key, String(args[arg]));
-          }
-          const data = await client.readManifestResource(path + (query.size ? "?" + query : ""));
-          output.parse(data);
-          return {
-            structuredContent: data,
-            content: [{ type: "text", text: JSON.stringify(data) }],
-          };
-        } catch (error) {
-          return {
-            isError: true,
-            content: [
-              { type: "text", text: error instanceof Error ? error.message : String(error) },
-            ],
-            ...(error instanceof ApiError &&
-              error.errorResponse?.code && { structuredContent: error.errorResponse }),
-          };
-        }
-      },
-    );
-    registered.add(tool.name);
-  }
+      };
+    },
+  );
+  for (const name of ["enable_toolsets", "call_operation", "search_operations"])
+    registered.add(name);
 }

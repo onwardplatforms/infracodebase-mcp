@@ -20,6 +20,11 @@ try {
       stderr: "ignore",
     }),
   );
+  const enabled = await client.callTool({
+    name: "enable_toolsets",
+    arguments: { toolsets: ["workspace_admin"] },
+  });
+  assert(!enabled.isError, enabled.content[0].text);
   const { tools } = await client.listTools();
   assert(tools.find((t) => t.name === "list_workspaces").inputSchema.properties.cursor);
   let cursor,
