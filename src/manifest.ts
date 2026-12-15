@@ -1,9 +1,5 @@
 import { resolveReferences, type CuratedManifestTool } from "./resource-references.js";
-import {
-  diagramResourceUri,
-  registerDiagramView,
-  registerLocalDiagrams,
-} from "./local-diagrams.js";
+import { registerLocalDiagrams } from "./local-diagrams.js";
 import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -371,34 +367,6 @@ export async function registerManifestTools(
   const supportsDiagrams = ["diagrams.render", "diagrams.validate", "diagrams.layout"].every((id) =>
     operations.some((o) => o.tool.operation_id === id),
   );
-  const shipsView =
-    !usingSnapshot &&
-    supportsDiagrams &&
-    operations.some(
-      (o) => o.tool.operation_id === "diagrams.render" && o.tool.view_id === "architecture_diagram",
-    );
-  const views = new Set<ReturnType<McpServer["registerTool"]>>();
-  if (shipsView) {
-    registerDiagramView(server);
-    const previous = server.server?.oninitialized;
-    if (server.server)
-      server.server.oninitialized = () => {
-        previous?.();
-        attachViews();
-      };
-  }
-  function attachViews() {
-    const cap = server.server?.getClientCapabilities()?.extensions?.["io.modelcontextprotocol/ui"];
-    if (
-      !cap ||
-      !("mimeTypes" in cap) ||
-      !Array.isArray(cap.mimeTypes) ||
-      !cap.mimeTypes.includes("text/html;profile=mcp-app")
-    )
-      return;
-    for (const entry of views) entry.update({ _meta: { ui: { resourceUri: diagramResourceUri } } });
-    views.clear();
-  }
   const enabled = initialToolsets();
   // Curated tools supply the context, setup, compliance and workflow entries in
   // the default catalog. These two generated tools complete it alongside the
@@ -428,7 +396,7 @@ export async function registerManifestTools(
             (tool.toolset === "core" && !defaultThinTools.has(tool.name))))
       )
         continue;
-      const entry = server.registerTool(
+      server.registerTool(
         tool.name,
         {
           description: tool.description,
@@ -438,16 +406,13 @@ export async function registerManifestTools(
         },
         (args, extra) => withAgentSession(extra?._meta, () => execute(args)),
       );
-      if (shipsView && tool.operation_id === "diagrams.render") views.add(entry);
       registered.add(tool.name);
     }
     if ((enabled.has("all") || enabled.has("diagrams")) && supportsDiagrams) {
-      const entries = registerLocalDiagrams(server, registered, listRoots, async (id, args) =>
+      registerLocalDiagrams(server, registered, listRoots, async (id, args) =>
         operations.find((o) => o.tool.operation_id === id)!.execute(args),
       );
-      if (shipsView) for (const entry of entries) views.add(entry);
     }
-    if (shipsView) attachViews();
   }
   loadTools();
   server.registerTool(

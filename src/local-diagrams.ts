@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { open, readFile, realpath, mkdir, lstat, rename, unlink, link } from "node:fs/promises";
+import { open, realpath, mkdir, lstat, rename, unlink, link } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -13,7 +13,6 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const git = promisify(execFile);
 const digest = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
-export const diagramResourceUri = "ui://infracodebase/architecture/v1.html";
 const shape = {
   enterprise_id: z.string().min(1),
   workspace_id: z.string().min(1),
@@ -210,31 +209,13 @@ class DiagramDenial extends Error {
     super("Diagram operation refused");
   }
 }
-export function registerDiagramView(server: McpServer) {
-  server.registerResource(
-    "Architecture diagram",
-    diagramResourceUri,
-    { mimeType: "text/html;profile=mcp-app" },
-    async () => ({
-      contents: [
-        {
-          uri: diagramResourceUri,
-          mimeType: "text/html;profile=mcp-app",
-          text: await readFile(new URL("../views/diagram.html", import.meta.url), "utf8"),
-          _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
-        },
-      ],
-    }),
-  );
-}
 export function registerLocalDiagrams(
   server: McpServer,
   registered: Set<string>,
   listRoots: () => Promise<string[]>,
   call: Call,
 ) {
-  const tools: ReturnType<McpServer["registerTool"]>[] = [];
-  if (registered.has(names[0])) return tools;
+  if (registered.has(names[0])) return;
 
   const readInput = z.object(shape);
   const createInput = readInput.extend({ diagram: z.record(z.string(), z.unknown()) });
@@ -246,7 +227,7 @@ export function registerLocalDiagrams(
     }),
   };
   for (const name of names) {
-    const tool = server.registerTool(
+    server.registerTool(
       name,
       {
         description: descriptions[name],
@@ -291,7 +272,5 @@ export function registerLocalDiagrams(
       },
     );
     registered.add(name);
-    tools.push(tool);
   }
-  return tools;
 }

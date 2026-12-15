@@ -24914,7 +24914,6 @@
     },
     {
       "operation_id": "diagrams.render",
-      "view_id": "architecture_diagram",
       "name": "render_diagram",
       "description": "Render the workspace diagram as a base64-encoded PNG or SVG. Requires the workspace.content.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
       "next": "search_operations",
@@ -96641,5 +96640,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "a1874ded1640a7e94bdd65eca9874a162b84343a37ef16db788c60a27dd6f18c"
+  "content_hash": "81116409642b72201356d723a1b314dd8333c4653b379f7e5375ba18a686ccc9"
 }

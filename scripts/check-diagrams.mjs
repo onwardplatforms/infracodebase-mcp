@@ -66,7 +66,7 @@ try {
   assert.equal(JSON.parse(await readFile(file, "utf8")).nodes[1].label, "Storage");
   const viewed = await invoke("show_local_diagram", {});
   assert.equal(viewed.structuredContent.digest, created.structuredContent.digest);
-  const changed = { ...viewed.structuredContent.diagram, name: "Updated topology" };
+  const changed = { ...viewed.structuredContent.diagram, name: "Updated topology", nodes: viewed.structuredContent.diagram.nodes.map(n => n.id === "storage" ? {...n,label:"Archive storage"} : n) };
   const update = await invoke("update_local_diagram", {
     expected_digest: viewed.structuredContent.digest,
     diagram: changed,
@@ -99,9 +99,9 @@ try {
     winner.structuredContent.diagram.name,
   );
   const tool = (await client.listTools()).tools.find((t) => t.name === "show_local_diagram");
-  const uri = tool._meta.ui.resourceUri;
-  const resource = await client.readResource({ uri });
-  assert(resource.contents[0].text.includes("ui/notifications/tool-result"));
+  assert.equal(tool._meta?.ui,undefined);
+  assert.equal(created.content.find(c=>c.type==="image").data,viewed.content.find(c=>c.type==="image").data);
+  assert.notEqual(created.content.find(c=>c.type==="image").data,update.content.find(c=>c.type==="image").data);
   const plain = new Client(
     { name: "image-only-client", version: "1" },
     { capabilities: { roots: {} } },
