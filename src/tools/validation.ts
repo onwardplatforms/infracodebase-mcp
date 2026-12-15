@@ -600,6 +600,8 @@ export const TOOL_SHAPES = {
   },
 
   list_workflows: {
+    cursor:z.string().min(1).optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ...enterpriseHint,
   },
@@ -626,6 +628,7 @@ export const TOOL_SHAPES = {
   },
 
   get_workflow_run: {
+    wait:z.number().int().min(0).max(30).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     run_id: z.string().uuid().describe("The run's ID, from start_workflow."),
     ...enterpriseHint,

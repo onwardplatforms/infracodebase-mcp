@@ -609,10 +609,13 @@ export class InfracodebaseClient {
   // ---------------------------------------------------------------------------
 
   /** Published workflows this workspace can start, with their inputs and steps. */
-  async listWorkflows(enterpriseId: string, workspaceId: string) {
-    return this.request<{ can_run: boolean; data: Array<Record<string, unknown>> }>(
+  async listWorkflows(enterpriseId: string, workspaceId: string, page?:{cursor?:string;limit?:number}) {
+    const query=new URLSearchParams();
+    if(page?.cursor)query.set("cursor",page.cursor);
+    if(page?.limit)query.set("limit",String(page.limit));
+    return this.request<{ can_run: boolean; data: Array<Record<string, unknown>>;next_cursor?:string|null;has_more?:boolean }>(
       "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflows`
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflows${query.size?"?"+query:""}`
     );
   }
 
@@ -663,10 +666,10 @@ export class InfracodebaseClient {
     );
   }
 
-  async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string) {
+  async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string, wait?:number) {
     return this.request<Record<string, unknown>>(
       "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}`
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}${wait===undefined?"":"?wait="+wait}`
     );
   }
 }
