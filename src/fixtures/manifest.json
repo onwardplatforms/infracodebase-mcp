@@ -25150,6 +25150,260 @@
       }
     },
     {
+      "operation_id": "enterprise.imports.cancel",
+      "name": "cancel_enterprise_ruleset_import",
+      "description": "Cancel your queued or running import. A finished import retains its outcome.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "run_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/ruleset-imports/runs/{run_id}/cancel",
+        "path_args": {
+          "eid": "enterprise_id",
+          "run_id": "run_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetImportRun"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.imports.cancel",
+      "name": "cancel_workspace_ruleset_import",
+      "description": "Cancel your queued or running import. A finished import retains its outcome.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/runs/{run_id}/cancel",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetImportRun"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.rules.create",
       "name": "create_enterprise_rule",
       "description": "Submit a new enterprise rule for review. The live ruleset changes on approval.",
@@ -28205,6 +28459,128 @@
       }
     },
     {
+      "operation_id": "enterprise.imports.get",
+      "name": "get_enterprise_ruleset_import_run",
+      "description": "Get your import run and its session ID. Wait up to 30 seconds for a status change.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/ruleset-imports/runs/{run_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "run_id": "run_id"
+        },
+        "query_args": {
+          "wait": "wait"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetImportRun"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.reviews.get",
       "name": "get_enterprise_ruleset_review",
       "description": "Read the proposed changes, revision, or outcome of a enterprise ruleset review.",
@@ -29293,6 +29669,134 @@
           "200": {
             "body": "json",
             "schema": "RulesetAttachment"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.imports.get",
+      "name": "get_workspace_ruleset_import_run",
+      "description": "Get your import run and its session ID. Wait up to 30 seconds for a status change.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/runs/{run_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {
+          "wait": "wait"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetImportRun"
           }
         }
       }
@@ -32002,6 +32506,171 @@
       }
     },
     {
+      "operation_id": "enterprise.imports.workbook.preview",
+      "name": "preview_enterprise_ruleset_workbook",
+      "description": "Preview an XLSX workbook supplied as base64. Review the changes and keep the preview token.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 6990508,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          },
+          "copies": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string",
+                  "enum": [
+                    "Rulesets",
+                    "Rules"
+                  ]
+                },
+                "row": {
+                  "type": "number"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "rule_key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "content": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "update",
+                    "unchanged"
+                  ]
+                },
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "rule_id": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "sheet",
+                "row",
+                "key",
+                "title",
+                "revision",
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "token",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/ruleset-imports/workbook/preview",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/file": "file",
+          "/copies": "copies"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetWorkbookPreview"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "rulesets.visibility.preview",
       "name": "preview_ruleset_visibility",
       "description": "Preview which workspaces gain or lose an enterprise ruleset and obtain the token for saving the same condition.",
@@ -32269,6 +32938,177 @@
           "200": {
             "body": "json",
             "schema": "RulesetVisibilityPreview"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.imports.workbook.preview",
+      "name": "preview_workspace_ruleset_workbook",
+      "description": "Preview an XLSX workbook supplied as base64. Review the changes and keep the preview token.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 6990508,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          },
+          "copies": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string",
+                  "enum": [
+                    "Rulesets",
+                    "Rules"
+                  ]
+                },
+                "row": {
+                  "type": "number"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "rule_key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "content": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "update",
+                    "unchanged"
+                  ]
+                },
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "rule_id": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "sheet",
+                "row",
+                "key",
+                "title",
+                "revision",
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "token",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/workbook/preview",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/file": "file",
+          "/copies": "copies"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetWorkbookPreview"
           }
         }
       }
@@ -33207,6 +34047,288 @@
           "200": {
             "body": "json",
             "schema": "RulesetAttachment"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.imports.workbook.start",
+      "name": "start_enterprise_ruleset_workbook",
+      "description": "Queue the workbook and original preview token for import. Read the resulting private drafts before submitting them.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 6990508,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          },
+          "copies": {
+            "default": false,
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "file",
+          "token",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/ruleset-imports/workbook",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/file": "file",
+          "/copies": "copies",
+          "/token": "token"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "RulesetImportRun"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.imports.workbook.start",
+      "name": "start_workspace_ruleset_workbook",
+      "description": "Queue the workbook and original preview token for import. Read the resulting private drafts before submitting them.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 6990508,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          },
+          "copies": {
+            "default": false,
+            "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "file",
+          "token",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_run"
+          },
+          "id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workbook",
+              "chat"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "waiting"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "session_id",
+          "kind",
+          "status",
+          "status_reason",
+          "created_at",
+          "started_at",
+          "completed_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/workbook",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/file": "file",
+          "/copies": "copies",
+          "/token": "token"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "RulesetImportRun"
           }
         }
       }
@@ -57463,6 +58585,182 @@
     }
   ],
   "schemas": {
+    "RulesetWorkbookPreview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sheet": {
+                "type": "string",
+                "enum": [
+                  "Rulesets",
+                  "Rules"
+                ]
+              },
+              "row": {
+                "type": "number"
+              },
+              "key": {
+                "type": "string"
+              },
+              "rule_key": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "update",
+                  "unchanged"
+                ]
+              },
+              "ruleset_id": {
+                "type": "string"
+              },
+              "rule_id": {
+                "type": "string"
+              },
+              "before": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "sheet",
+              "row",
+              "key",
+              "title",
+              "revision",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "token",
+        "changes"
+      ],
+      "additionalProperties": false
+    },
+    "RulesetImportRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "ruleset_import_run"
+        },
+        "id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workbook",
+            "chat"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "waiting"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "session_id",
+        "kind",
+        "status",
+        "status_reason",
+        "created_at",
+        "started_at",
+        "completed_at"
+      ],
+      "additionalProperties": false
+    },
     "ImportDraftPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -76147,5 +77445,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "9bed47777b819a57280246fc5a68d44397598f6ba6cf3c2327c203674253308f"
+  "content_hash": "6c89560c1f05b81177300fccda8e6a6748985950c540af8aea263fb84f9d2a7c"
 }
