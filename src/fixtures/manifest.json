@@ -15281,7 +15281,7 @@
     {
       "operation_id": "compliance.evaluations.rerun",
       "name": "rerun_compliance_evaluation",
-      "description": "Start a fresh evaluation of the original commit and rule selection. Choose a request ID before submitting to recover the accepted run after a lost response. Requires the workspace.compliance.manage permission on the target. Next, call wait_for_compliance_evaluation to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
+      "description": "Start a fresh evaluation of the original commit. Retain the original rule selection or pass a rule or ruleset to recheck against this completed evaluation. Choose a request ID before submitting to recover the accepted run after a lost response. Requires the workspace.compliance.manage permission on the target. Next, call wait_for_compliance_evaluation to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "wait_for_compliance_evaluation",
       "permission": "workspace.compliance.manage",
       "toolset": "compliance_admin",
@@ -15303,6 +15303,14 @@
             "minLength": 1
           },
           "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleset_id": {
             "type": "string",
             "minLength": 1
           },
@@ -15550,7 +15558,10 @@
         "header_args": {
           "Idempotency-Key": "request_id"
         },
-        "body_args": {},
+        "body_args": {
+          "/rule_id": "rule_id",
+          "/ruleset_id": "ruleset_id"
+        },
         "success": {
           "202": {
             "body": "json",
@@ -96647,5 +96658,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "a9ec6f4f5bca1109e87dc1baa7a39035b02baa6e066449f15812772adc39e1ab"
+  "content_hash": "9c35350005e1280a690d59f3acec0feae054aadb599df62b5bd2536710db6682"
 }
