@@ -1517,6 +1517,303 @@
       }
     },
     {
+      "operation_id": "ruleset_sync.apply",
+      "name": "apply_ruleset_sync",
+      "description": "Apply selected changes from a reviewed ruleset sync.",
+      "permission": "workspace.rulesets.approve",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "selected_change_ids": {
+            "minItems": 1,
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id",
+          "selected_change_ids"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "no_changes",
+              "applied",
+              "dismissed",
+              "failed"
+            ]
+          },
+          "assessed_ruleset_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "requested_by": {},
+          "reviewed_by": {},
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "assessment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "applicable",
+                    "not_applicable",
+                    "inconclusive"
+                  ]
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "before": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ruleset_id",
+                "title",
+                "verdict",
+                "justification",
+                "files",
+                "before"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "verdict": {
+                  "type": "string"
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "eligible": {
+                  "type": "boolean"
+                },
+                "blocked_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "ruleset_id",
+                "title",
+                "before",
+                "enabled",
+                "verdict",
+                "justification",
+                "files",
+                "eligible",
+                "blocked_reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected_change_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outcome": {}
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "assessed_ruleset_count",
+          "source",
+          "requested_by",
+          "reviewed_by",
+          "branch",
+          "commit_sha",
+          "created_at",
+          "completed_at",
+          "reviewed_at",
+          "next_attempt_at",
+          "error_message",
+          "url",
+          "assessment",
+          "changes",
+          "selected_change_ids",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-syncs/{run_id}/apply",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/selected_change_ids": "selected_change_ids"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetSyncDetail"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.exceptions.approve",
       "name": "approve_compliance_exception",
       "description": "Approve an open compliance exception request for a rule. The enterprise may require personal confirmation.",
@@ -2067,6 +2364,292 @@
           "200": {
             "body": "json",
             "schema": "PolicyConflictAction"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "ruleset_sync.dismiss",
+      "name": "dismiss_ruleset_sync",
+      "description": "Dismiss a ruleset sync proposal and retain the current workspace rules.",
+      "permission": "workspace.rulesets.approve",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "no_changes",
+              "applied",
+              "dismissed",
+              "failed"
+            ]
+          },
+          "assessed_ruleset_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "requested_by": {},
+          "reviewed_by": {},
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "assessment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "applicable",
+                    "not_applicable",
+                    "inconclusive"
+                  ]
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "before": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ruleset_id",
+                "title",
+                "verdict",
+                "justification",
+                "files",
+                "before"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "verdict": {
+                  "type": "string"
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "eligible": {
+                  "type": "boolean"
+                },
+                "blocked_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "ruleset_id",
+                "title",
+                "before",
+                "enabled",
+                "verdict",
+                "justification",
+                "files",
+                "eligible",
+                "blocked_reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected_change_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outcome": {}
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "assessed_ruleset_count",
+          "source",
+          "requested_by",
+          "reviewed_by",
+          "branch",
+          "commit_sha",
+          "created_at",
+          "completed_at",
+          "reviewed_at",
+          "next_attempt_at",
+          "error_message",
+          "url",
+          "assessment",
+          "changes",
+          "selected_change_ids",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-syncs/{run_id}/dismiss",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetSyncDetail"
           }
         }
       }
@@ -2759,6 +3342,299 @@
           "200": {
             "body": "json",
             "schema": "FindingDispute"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "ruleset_sync.get",
+      "name": "get_ruleset_sync",
+      "description": "Read the saved assessment, proposed changes and review outcome, or wait for the run.",
+      "permission": "workspace.rulesets.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "no_changes",
+              "applied",
+              "dismissed",
+              "failed"
+            ]
+          },
+          "assessed_ruleset_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "requested_by": {},
+          "reviewed_by": {},
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "assessment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "applicable",
+                    "not_applicable",
+                    "inconclusive"
+                  ]
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "before": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ruleset_id",
+                "title",
+                "verdict",
+                "justification",
+                "files",
+                "before"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "verdict": {
+                  "type": "string"
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "eligible": {
+                  "type": "boolean"
+                },
+                "blocked_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "ruleset_id",
+                "title",
+                "before",
+                "enabled",
+                "verdict",
+                "justification",
+                "files",
+                "eligible",
+                "blocked_reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "selected_change_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outcome": {}
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "assessed_ruleset_count",
+          "source",
+          "requested_by",
+          "reviewed_by",
+          "branch",
+          "commit_sha",
+          "created_at",
+          "completed_at",
+          "reviewed_at",
+          "next_attempt_at",
+          "error_message",
+          "url",
+          "assessment",
+          "changes",
+          "selected_change_ids",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-syncs/{run_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {
+          "wait": "wait"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetSyncDetail"
           }
         }
       }
@@ -3582,6 +4458,267 @@
           "200": {
             "body": "json",
             "schema": "FindingDisputePage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "ruleset_sync.list",
+      "name": "list_ruleset_syncs",
+      "description": "List this workspace's ruleset sync proposals and review status.",
+      "permission": "workspace.rulesets.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "no_changes",
+              "applied",
+              "dismissed",
+              "failed"
+            ]
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "all",
+              "open",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "number"
+              },
+              "closed": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "open",
+              "closed"
+            ],
+            "additionalProperties": false
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "workspace_id": {
+                  "type": "string"
+                },
+                "lifecycle": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting",
+                    "succeeded",
+                    "failed",
+                    "cancelled"
+                  ]
+                },
+                "status_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "needs_review",
+                    "no_changes",
+                    "applied",
+                    "dismissed",
+                    "failed"
+                  ]
+                },
+                "assessed_ruleset_count": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "requested_by": {},
+                "reviewed_by": {},
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "commit_sha": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviewed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next_attempt_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "error_message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "workspace_id",
+                "lifecycle",
+                "status_reason",
+                "status",
+                "assessed_ruleset_count",
+                "source",
+                "requested_by",
+                "reviewed_by",
+                "branch",
+                "commit_sha",
+                "created_at",
+                "completed_at",
+                "reviewed_at",
+                "next_attempt_at",
+                "error_message",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "enabled",
+          "mode",
+          "view",
+          "counts",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-syncs",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "status": "status",
+          "view": "view"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RulesetSyncPage"
           }
         }
       }
@@ -5016,6 +6153,199 @@
         "success": {
           "204": {
             "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "ruleset_sync.start",
+      "name": "start_ruleset_sync",
+      "description": "Assess the workspace's default branch and prepare proposed ruleset changes for review.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_key": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "source": {
+            "default": "api",
+            "type": "string",
+            "enum": [
+              "api",
+              "mcp"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "no_changes",
+              "applied",
+              "dismissed",
+              "failed"
+            ]
+          },
+          "assessed_ruleset_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "requested_by": {},
+          "reviewed_by": {},
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "assessed_ruleset_count",
+          "source",
+          "requested_by",
+          "reviewed_by",
+          "branch",
+          "commit_sha",
+          "created_at",
+          "completed_at",
+          "reviewed_at",
+          "next_attempt_at",
+          "error_message",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-syncs",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/request_key": "request_key",
+          "/source": "source"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "RulesetSyncRun"
           }
         }
       }
@@ -50625,6 +51955,534 @@
       ],
       "additionalProperties": false
     },
+    "RulesetSyncDetail": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "needs_review",
+            "no_changes",
+            "applied",
+            "dismissed",
+            "failed"
+          ]
+        },
+        "assessed_ruleset_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "requested_by": {},
+        "reviewed_by": {},
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_attempt_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "assessment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ruleset_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "applicable",
+                  "not_applicable",
+                  "inconclusive"
+                ]
+              },
+              "justification": {
+                "type": "string"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "before": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ruleset_id",
+              "title",
+              "verdict",
+              "justification",
+              "files",
+              "before"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ruleset_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "before": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "verdict": {
+                "type": "string"
+              },
+              "justification": {
+                "type": "string"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "eligible": {
+                "type": "boolean"
+              },
+              "blocked_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "ruleset_id",
+              "title",
+              "before",
+              "enabled",
+              "verdict",
+              "justification",
+              "files",
+              "eligible",
+              "blocked_reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "selected_change_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outcome": {}
+      },
+      "required": [
+        "id",
+        "workspace_id",
+        "lifecycle",
+        "status_reason",
+        "status",
+        "assessed_ruleset_count",
+        "source",
+        "requested_by",
+        "reviewed_by",
+        "branch",
+        "commit_sha",
+        "created_at",
+        "completed_at",
+        "reviewed_at",
+        "next_attempt_at",
+        "error_message",
+        "url",
+        "assessment",
+        "changes",
+        "selected_change_ids",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "RulesetSyncPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "view": {
+          "type": "string"
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "number"
+            },
+            "closed": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "open",
+            "closed"
+          ],
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              },
+              "lifecycle": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "waiting",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              "status_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "needs_review",
+                  "no_changes",
+                  "applied",
+                  "dismissed",
+                  "failed"
+                ]
+              },
+              "assessed_ruleset_count": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "requested_by": {},
+              "reviewed_by": {},
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commit_sha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reviewed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "next_attempt_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error_message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "workspace_id",
+              "lifecycle",
+              "status_reason",
+              "status",
+              "assessed_ruleset_count",
+              "source",
+              "requested_by",
+              "reviewed_by",
+              "branch",
+              "commit_sha",
+              "created_at",
+              "completed_at",
+              "reviewed_at",
+              "next_attempt_at",
+              "error_message",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "enabled",
+        "mode",
+        "view",
+        "counts",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "RulesetSyncRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "needs_review",
+            "no_changes",
+            "applied",
+            "dismissed",
+            "failed"
+          ]
+        },
+        "assessed_ruleset_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "requested_by": {},
+        "reviewed_by": {},
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_attempt_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "workspace_id",
+        "lifecycle",
+        "status_reason",
+        "status",
+        "assessed_ruleset_count",
+        "source",
+        "requested_by",
+        "reviewed_by",
+        "branch",
+        "commit_sha",
+        "created_at",
+        "completed_at",
+        "reviewed_at",
+        "next_attempt_at",
+        "error_message",
+        "url"
+      ],
+      "additionalProperties": false
+    },
     "WorkspaceMetadata": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -50901,5 +52759,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "5ca55dad064f2a91f9102801add65225d6a69ebaf145cb386adbcaecf8d5cea7"
+  "content_hash": "c14567a3fc6d1fd96793ee553ab85f4019ef65639b179b2f2b12a6261108105c"
 }
