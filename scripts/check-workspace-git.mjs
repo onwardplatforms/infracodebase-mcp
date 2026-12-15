@@ -44,4 +44,11 @@ try {
   assert.equal((await tool("list_workspace_git_tags")).data[0].name,"pilot-tag");
   const removed=await tool("remove_workspace_git_tag",{name:added.name,commit_sha:opts.commit_sha,etag:added.etag});
   assert.equal(removed.commit_sha,null);
+  const review = await tool("get_workspace_git_status");
+  const saved = await tool("commit_workspace_git_changes", {message:"Save through MCP",etag:review.etag,idempotency_key:"packaged-save"});
+  assert.equal(saved.durability, "confirmed");
+  const restored = await tool("restore_workspace_git_commit",{message:"Return to baseline",commit_sha:process.env.TEST_BASE,etag:saved.etag});
+  assert.equal(restored.dirty,false);
+  const switched = await tool("checkout_workspace_git_branch",{branch:"release",etag:restored.etag});
+  assert.equal(switched.branch,"release");
 } finally { await owner.close(); }

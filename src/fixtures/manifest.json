@@ -45842,6 +45842,264 @@
       }
     },
     {
+      "operation_id": "workspace.git.checkout",
+      "name": "checkout_workspace_git_branch",
+      "description": "Switch a clean workspace checkout to a visible branch. Keep the ETag from the status you reviewed.",
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "branch",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_git_status"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "staged": {
+            "type": "boolean"
+          },
+          "tracked_changes": {
+            "type": "number"
+          },
+          "untracked_changes": {
+            "type": "number"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "unchanged",
+              "confirmed",
+              "unconfirmed",
+              "local_only"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "branch",
+          "commit_sha",
+          "dirty",
+          "staged",
+          "tracked_changes",
+          "untracked_changes",
+          "etag",
+          "durability"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/checkout",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/branch": "branch"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitChange"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.git.commit",
+      "name": "commit_workspace_git_changes",
+      "description": "Commit the reviewed edits and report whether the workspace recovery copy was confirmed.",
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "message",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_git_status"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "staged": {
+            "type": "boolean"
+          },
+          "tracked_changes": {
+            "type": "number"
+          },
+          "untracked_changes": {
+            "type": "number"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "unchanged",
+              "confirmed",
+              "unconfirmed",
+              "local_only"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "branch",
+          "commit_sha",
+          "dirty",
+          "staged",
+          "tracked_changes",
+          "untracked_changes",
+          "etag",
+          "durability"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/commits",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/message": "message"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitChange"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspaces.create_from_template",
       "name": "create_workspace_from_template",
       "description": "Create a workspace from a visible template, including its Context files, rules and initial code.",
@@ -51669,6 +51927,142 @@
       }
     },
     {
+      "operation_id": "workspace.git.restore",
+      "name": "restore_workspace_git_commit",
+      "description": "Restore the files from a reachable commit by creating a new commit. The workspace must have no outstanding edits. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "commit_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "commit_sha",
+          "message",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_git_status"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dirty": {
+            "type": "boolean"
+          },
+          "staged": {
+            "type": "boolean"
+          },
+          "tracked_changes": {
+            "type": "number"
+          },
+          "untracked_changes": {
+            "type": "number"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "unchanged",
+              "confirmed",
+              "unconfirmed",
+              "local_only"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "branch",
+          "commit_sha",
+          "dirty",
+          "staged",
+          "tracked_changes",
+          "untracked_changes",
+          "etag",
+          "durability"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/restore",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/message": "message",
+          "/commit_sha": "commit_sha"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitChange"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace_groups.membership.set",
       "name": "set_workspace_group_membership",
       "description": "Assign a workspace to an enterprise group, or pass null to ungroup it. Use the membership ETag from the original read.",
@@ -53499,6 +53893,66 @@
         "object",
         "id",
         "local_credential_removed"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceGitChange": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "workspace_git_status"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "staged": {
+          "type": "boolean"
+        },
+        "tracked_changes": {
+          "type": "number"
+        },
+        "untracked_changes": {
+          "type": "number"
+        },
+        "etag": {
+          "type": "string"
+        },
+        "durability": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "confirmed",
+            "unconfirmed",
+            "local_only"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "branch",
+        "commit_sha",
+        "dirty",
+        "staged",
+        "tracked_changes",
+        "untracked_changes",
+        "etag",
+        "durability"
       ],
       "additionalProperties": false
     },
@@ -70619,5 +71073,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "9f4a543c6af99450b0675d3e201145e6b2fccb6e69e0a9054d646ec143d9217e"
+  "content_hash": "91603e7b9e578060297718e858cbbf6a9df75e7deff83f006e0ecb7f22ef7071"
 }
