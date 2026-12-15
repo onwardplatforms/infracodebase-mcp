@@ -8,12 +8,14 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, withAgentSession, type InfracodebaseClient } from "./client.js";
 import snapshot from "./fixtures/manifest.json" with { type: "json" };
+import { renderResult } from "./result-content.js";
 import { VERSION } from "./version.js";
 
 const manifestHeader = z.object({
   schema_version: z.literal(1),
   min_package_version: z.string(),
   tools: z.array(z.unknown()),
+  toolset_instructions: z.record(z.string(), z.string()).optional(),
   content_hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
@@ -118,6 +120,20 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
     ? z.looseObject({}).meta({
         anyOf: [
           tool.outputSchema,
+          ...(tool.binding.method === "GET"
+            ? [
+                {
+                  type: "object",
+                  properties: {
+                    object: { const: "resource_link" },
+                    uri: { type: "string" },
+                    size_bytes: { type: "number" },
+                    warnings: { type: "array", items: { type: "string" } },
+                  },
+                  required: ["object", "uri", "size_bytes", "warnings"],
+                },
+              ]
+            : []),
           {
             type: "object",
             properties: { code: { type: "string" }, message: { type: "string" } },
@@ -136,6 +152,8 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
     try {
       const args = input.parse(keyField ? { ...raw, [keyField]: requestId } : raw) as Args;
       const { path, headers, body } = bind(tool, args);
+      if (tool.binding.method === "GET")
+        headers.Accept = "application/vnd.infracodebase.mcp-result+json";
       const result = await client.callManifestResource(tool.binding.method, path, headers, body);
       const success = tool.binding.success[String(result.status)];
       if (!success) throw new Error("Unexpected success status for " + tool.name);
@@ -149,6 +167,29 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
         ...result.data,
         ...(result.etag && { etag: result.etag }),
       };
+      if (result.readLink) {
+        const linked = z
+          .object({
+            object: z.literal("resource_link"),
+            size_bytes: z.number().nonnegative(),
+            warnings: z.array(z.string()),
+          })
+          .parse(data);
+        return {
+          structuredContent: { ...linked, uri: result.readLink },
+          content: [
+            { type: "text" as const, text: linked.warnings.join(" ") + " " + result.readLink },
+            {
+              type: "resource_link" as const,
+              uri: result.readLink,
+              name: tool.operation_id,
+              mimeType: "application/json",
+              size: linked.size_bytes,
+            },
+          ],
+          _meta: meta,
+        };
+      }
       output?.parse(data);
       if (
         tool.operation_id === "diagrams.render" &&
@@ -170,10 +211,17 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
           _meta: meta,
         };
       }
+      const rendered = renderResult(tool.operation_id, data, tool.outputSchema);
+      if (result.pageReduced) {
+        const warning =
+          "The API reduced the page to fit the response budget. Follow next_cursor to continue.";
+        rendered.warnings.push(warning);
+        rendered.text += "\n" + warning;
+      }
       return {
-        structuredContent: data,
-        content: [{ type: "text" as const, text: JSON.stringify(data) }],
-        _meta: meta,
+        structuredContent: rendered.data,
+        content: [{ type: "text" as const, text: rendered.text }],
+        _meta: { ...meta, ...(rendered.warnings.length && { warnings: rendered.warnings }) },
       };
     } catch (error) {
       return {
@@ -200,30 +248,27 @@ function decodeManifest(payload: unknown) {
     new Set(tools.map((t) => t.operation_id)).size !== tools.length
   )
     throw new Error("The instance returned duplicate tool names or operation IDs.");
-  return tools;
+  return { ...manifest, tools };
 }
 
-export async function registerManifestTools(
-  server: McpServer,
-  client: InfracodebaseClient,
-  registered: Set<string>,
-  curated: {
-    known: Set<string>;
-    load: (
-      enabled: Set<string>,
-      live?: { known: Set<string>; available: Set<string>; requiredKeys: Set<string> },
-    ) => void;
-  },
-  listRoots: () => Promise<string[]> = async () => [],
-) {
+export function initialToolsets() {
+  return new Set([
+    "core",
+    ...(process.env.INFRACODEBASE_TOOLSETS ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  ]);
+}
+
+export async function loadManifest(client: InfracodebaseClient) {
   let payload: unknown;
   let usingSnapshot = false;
   try {
     payload = await client.getManifest();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      curated.load(new Set(["all"]));
-      return;
+      return null;
     }
     if (
       error instanceof ApiError &&
@@ -238,14 +283,42 @@ export async function registerManifestTools(
       "[infracodebase-mcp] Showing bundled tools. Live access will be checked when you call one.",
     );
   }
-  const operations = decodeManifest(payload).map((entry) => {
+  return { catalog: decodeManifest(payload), usingSnapshot };
+}
+
+export async function registerManifestTools(
+  server: McpServer,
+  client: InfracodebaseClient,
+  registered: Set<string>,
+  curated: {
+    known: Set<string>;
+    load: (
+      enabled: Set<string>,
+      live?: {
+        known: Set<string>;
+        available: Set<string>;
+        requiredKeys: Set<string>;
+        schemas: Map<string, Record<string, unknown>>;
+      },
+    ) => void;
+  },
+  listRoots: () => Promise<string[]> = async () => [],
+  loaded?: Awaited<ReturnType<typeof loadManifest>>,
+) {
+  const negotiated = loaded === undefined ? await loadManifest(client) : loaded;
+  if (!negotiated) {
+    curated.load(new Set(["all"]));
+    return;
+  }
+  const { catalog, usingSnapshot } = negotiated;
+  const operations = catalog.tools.map((entry) => {
     const op = prepare(entry, client);
     if (!usingSnapshot) return op;
     return {
       ...op,
       async execute(args: Args) {
         try {
-          const live = decodeManifest(await client.getManifest()).find(
+          const live = decodeManifest(await client.getManifest()).tools.find(
             (tool) => tool.operation_id === entry.operation_id,
           );
           if (!live) throw new Error("This operation is unavailable on the connected instance.");
@@ -295,10 +368,7 @@ export async function registerManifestTools(
     for (const entry of views) entry.update({ _meta: { ui: { resourceUri: diagramResourceUri } } });
     views.clear();
   }
-  const enabled = new Set([
-    "core",
-    ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
-  ]);
+  const enabled = initialToolsets();
   // Curated tools supply the context, setup, compliance and workflow entries in
   // the default catalog. These two generated tools complete it alongside the
   // three discovery controls. Other core operations remain callable by ID.
@@ -307,6 +377,7 @@ export async function registerManifestTools(
     curated.load(enabled, {
       known: new Set(snapshot.tools.map((t) => t.name)),
       available: new Set(usingSnapshot ? [] : operations.map((o) => o.tool.name)),
+      schemas: new Map(operations.map(({ tool }) => [tool.name, tool.outputSchema ?? {}])),
       requiredKeys: new Set(
         operations
           .filter(
@@ -350,20 +421,57 @@ export async function registerManifestTools(
   server.registerTool(
     "search_operations",
     {
-      description: "Find available operations and their required inputs by keyword.",
-      inputSchema: { query: z.string().optional() },
+      description:
+        "List toolsets and available tool names, or search for operations by name, ID, or keywords. A search returns input schemas, required permissions and whether each tool is loaded. Follow next_cursor with the same query to see more results.",
+      inputSchema: {
+        query: z.string().max(250).optional(),
+        cursor: z.string().optional(),
+        limit: z.number().int().min(1).max(12).optional(),
+      },
       annotations: { readOnlyHint: true },
     },
-    async ({ query }) => {
-      const term = query?.toLowerCase() ?? "";
+    async ({ query, cursor, limit = 6 }) => {
+      const term = query?.trim().toLowerCase() ?? "";
+      if (!term) {
+        const toolsets = new Map<string, { toolset: string; enabled: boolean; tools: string[] }>();
+        for (const { tool } of operations) {
+          const group = toolsets.get(tool.toolset) ?? {
+            toolset: tool.toolset,
+            enabled: enabled.has(tool.toolset) || enabled.has("all"),
+            tools: [],
+          };
+          group.tools.push(tool.name);
+          toolsets.set(tool.toolset, group);
+        }
+        const groups = [...toolsets.values()];
+        return {
+          content: [{ type: "text", text: JSON.stringify(groups) }],
+          structuredContent: { toolsets: groups },
+        };
+      }
+      const words = term.split(/[\s._-]+/).filter(Boolean);
+      function relevance(tool: Tool) {
+        if (tool.name === term || tool.operation_id === term) return 100;
+        const names = [tool.name, tool.operation_id, tool.toolset].join(" ").toLowerCase();
+        const all = names + " " + tool.description.toLowerCase();
+        if (!words.length || !words.every((word) => all.includes(word))) return 0;
+        return 1 + words.filter((word) => names.includes(word)).length;
+      }
       const matches = operations
-        .map(({ tool }) => tool)
-        .filter((t) =>
-          [t.name, t.operation_id, t.toolset, t.description].some((s) =>
-            s.toLowerCase().includes(term),
-          ),
-        )
-        .map(({ name, operation_id, inputSchema, toolset, permission }) => ({
+        .map(({ tool }) => ({ tool, rank: relevance(tool) }))
+        .filter((match) => match.rank > 0)
+        .sort((a, b) => b.rank - a.rank || a.tool.operation_id.localeCompare(b.tool.operation_id));
+      const start = cursor ? matches.findIndex(({ tool }) => tool.operation_id === cursor) + 1 : 0;
+      if (cursor && !start)
+        return {
+          isError: true,
+          content: [
+            { type: "text", text: "Search again with the same query and its returned cursor." },
+          ],
+        };
+      const page = matches
+        .slice(start, start + limit)
+        .map(({ tool: { name, operation_id, inputSchema, toolset, permission } }) => ({
           name,
           operation_id,
           inputSchema,
@@ -371,7 +479,14 @@ export async function registerManifestTools(
           permission,
           loaded: registered.has(name),
         }));
-      return { content: [{ type: "text", text: JSON.stringify(matches) }] };
+      const next = start + page.length < matches.length ? page.at(-1)?.operation_id : null;
+      const content = [{ type: "text" as const, text: JSON.stringify(page) }];
+      if (next)
+        content.push({
+          type: "text",
+          text: "More operations match. Repeat this search with cursor " + next + ".",
+        });
+      return { content, structuredContent: { data: page, next_cursor: next } };
     },
   );
   server.registerTool(
@@ -418,7 +533,12 @@ export async function registerManifestTools(
             text:
               "Enabled " +
               toolsets.join(", ") +
-              ". If your client keeps its original tool list, use call_operation or restart with INFRACODEBASE_TOOLSETS set.",
+              ". If your client keeps its original tool list, use call_operation or restart with INFRACODEBASE_TOOLSETS set." +
+              toolsets
+                .map((name) => catalog.toolset_instructions?.[name])
+                .filter(Boolean)
+                .map((text) => "\n" + text)
+                .join(""),
           },
         ],
       };

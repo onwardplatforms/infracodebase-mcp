@@ -12,10 +12,10 @@ import { FleetAnalytics, fleetAnalyticsDisabled } from "./fleet-analytics.js";
 import { InfracodebaseClient } from "./client.js";
 import { AuthSessionError } from "./oauth.js";
 import { chosenEnterpriseResolver } from "./enterprise-choice.js";
-import { SERVER_INSTRUCTIONS } from "./instructions.js";
+import { manifestInstructions } from "./instructions.js";
 import { enableTelemetry, observePreflight, ObservedStdioTransport } from "./telemetry.js";
 import { curatedToolLoader } from "./tools/index.js";
-import {registerManifestTools} from "./manifest.js";
+import { initialToolsets, loadManifest, registerManifestTools } from "./manifest.js";
 import { VERSION } from "./version.js";
 
 export interface ServerContext {
@@ -35,21 +35,26 @@ export interface ServerContext {
 /**
  * Create and configure the MCP server
  */
-export async function createServer(config: Config, observe = false, fleet?: FleetAnalytics): Promise<{
+export async function createServer(
+  config: Config,
+  observe = false,
+  fleet?: FleetAnalytics,
+): Promise<{
   server: McpServer;
   transport: StdioServerTransport;
   context: ServerContext;
 }> {
-  const server = new McpServer(
-    { name: "infracodebase", version: VERSION },
-    { instructions: SERVER_INSTRUCTIONS }
-  );
-
   const client = new InfracodebaseClient({
     baseUrl: config.apiUrl,
     getAccessToken: config.getAccessToken,
     authKind: config.authKind,
   });
+
+  const negotiated = await loadManifest(client);
+  const server = new McpServer(
+    { name: "infracodebase", version: VERSION },
+    { instructions: manifestInstructions(negotiated?.catalog ?? null, initialToolsets()) },
+  );
 
   const context: ServerContext = {
     client,
@@ -66,14 +71,13 @@ export async function createServer(config: Config, observe = false, fleet?: Flee
     }),
   };
 
-  const registered=new Set<string>();
-  const curated=curatedToolLoader(server,context,registered);
-  await registerManifestTools(server,client,registered,curated,context.listRoots);
+  const registered = new Set<string>();
+  const curated = curatedToolLoader(server, context, registered);
+  await registerManifestTools(server, client, registered, curated, context.listRoots, negotiated);
 
   // Create stdio transport
-  const transport = observe || fleet
-    ? new ObservedStdioTransport(registered, fleet)
-    : new StdioServerTransport();
+  const transport =
+    observe || fleet ? new ObservedStdioTransport(registered, fleet) : new StdioServerTransport();
 
   return { server, transport, context };
 }
@@ -127,8 +131,13 @@ export async function startServer(config: Config): Promise<void> {
     }
   }
   const fleet = fleetAnalyticsDisabled(process.env.INFRACODEBASE_MCP_ANALYTICS)
-    ? undefined : new FleetAnalytics(config, log);
-  const { server, transport, context } = await createServer(config, Boolean(shutdownTelemetry), fleet);
+    ? undefined
+    : new FleetAnalytics(config, log);
+  const { server, transport, context } = await createServer(
+    config,
+    Boolean(shutdownTelemetry),
+    fleet,
+  );
   if (shutdownTelemetry || fleet) {
     let exiting = false;
     const flush = (exitCode: number) => {

@@ -33,7 +33,7 @@ const EXCEPTION_TYPES = ["risk_acceptance", "not_applicable"] as const;
 
 const WORKSPACE_KINDS = ["STANDARD", "TEMPLATE", "MODULE"] as const;
 
-const DETAIL_LEVELS = ["full", "summary"] as const;
+const DETAIL_LEVELS = ["full", "summary", "concise"] as const;
 
 /** Most findings list_compliance_findings returns unless `limit` says otherwise. */
 export const FINDINGS_DEFAULT_LIMIT = 100;
@@ -43,7 +43,7 @@ const detail = (omits: string) =>
   z
     .enum(DETAIL_LEVELS)
     .describe(
-      `full (the default) returns every field. summary omits ${omits}, so a large response ` +
+      `full returns every field. concise (also called summary) omits ${omits}, so a large response ` +
         "fits in context; use it to survey, then ask for full on what matters."
     )
     .optional();

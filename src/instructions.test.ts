@@ -20,3 +20,20 @@ describe("server instructions", () => {
     }
   });
 });
+
+it("versions startup instructions and includes only the enabled toolsets", async () => {
+  const { manifestInstructions } = await import("./instructions.js");
+  const { default: catalog } = await import("./fixtures/manifest.json", { with: { type: "json" } });
+  const fixture = {
+    ...catalog,
+    toolset_instructions: { core: "Use discovery.", workspace_admin: "Read the stored scan." },
+  };
+  const core = manifestInstructions(fixture, new Set(["core"]));
+  expect(core).toContain(catalog.content_hash);
+  expect(core).toContain("Use discovery.");
+  expect(core).not.toContain("Read the stored scan.");
+  expect(manifestInstructions(fixture, new Set(["all"]))).toContain("Read the stored scan.");
+  expect(manifestInstructions(catalog, new Set(["all"])).length).toBeLessThanOrEqual(
+    SERVER_INSTRUCTIONS_BUDGET,
+  );
+});

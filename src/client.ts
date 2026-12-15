@@ -167,11 +167,24 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", "/mcp/manifest", {timeoutMs:5000});
   }
 
-  async callManifestResource(method:string, path:string, headers:Record<string,string>, body?:Record<string,unknown>):Promise<{data:Record<string,unknown>|undefined;etag:string|null;status:number}> {
-    let etag:string|null=null;
-    let status=0;
-    const data=await this.request<Record<string,unknown>|undefined>(method,path,{headers,body,capture(response){etag=response.headers.get("etag");status=response.status;}});
-    return {data,etag,status};
+  async callManifestResource(method: string, path: string, headers: Record<string,string>, body?: Record<string, unknown>): Promise<{
+    data: Record<string,unknown> | undefined; etag:string | null; status:number; readLink?:string; pageReduced:boolean
+  }> {
+    let etag: string | null = null;
+    let status = 0;
+    let readLink: string | undefined;
+    let pageReduced = false;
+    const data = await this.request<Record<string,unknown> | undefined>(method, path, {
+      headers, body,
+      capture: (response) => {
+        etag = response.headers.get("etag");
+        status = response.status;
+        pageReduced = response.headers.get("X-Infracodebase-Page-Reduced") === "true";
+        if (method === "GET" && response.headers.get("Content-Type")?.split(";")[0] === "application/vnd.infracodebase.mcp-result+json")
+          readLink = this.baseUrl + path;
+      }
+    });
+    return { data, etag, status, readLink, pageReduced };
   }
 
   async getMe() {

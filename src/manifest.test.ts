@@ -107,3 +107,53 @@ describe("manifest negotiation", () => {
     );
   });
 });
+
+it("browses the credential's catalog without downloading every schema and pages ranked results", async () => {
+  const s = setup(snapshot);
+  await s.start();
+  const search = s.handlers.get("search_operations")!;
+  const catalog = await search({});
+  expect(
+    catalog.structuredContent.toolsets.flatMap((group: { tools: string[] }) => group.tools),
+  ).toHaveLength(snapshot.tools.length);
+  expect(catalog.content[0].text).not.toContain("inputSchema");
+  const first = await search({ query: "ruleset", limit: 1 });
+  const second = await search({
+    query: "ruleset",
+    limit: 1,
+    cursor: first.structuredContent.next_cursor,
+  });
+  expect(second.structuredContent.data[0].operation_id).not.toBe(
+    first.structuredContent.data[0].operation_id,
+  );
+  const exact = await search({ query: "enterprise_rulesets.update" });
+  expect(exact.structuredContent.data[0]).toMatchObject({
+    operation_id: "enterprise_rulesets.update",
+    inputSchema: expect.any(Object),
+  });
+});
+
+it("returns a resource link for an oversized authenticated read without treating it as the resource body", async () => {
+  const entry = snapshot.tools.find((tool) => tool.operation_id === "workspace.files.get")!;
+  const s = setup({ ...snapshot, tools: [entry] });
+  await s.start();
+  s.client.callManifestResource.mockResolvedValue({
+    status: 200,
+    readLink: "https://example.test/api/v1/file",
+    etag: '"original"',
+    data: {
+      object: "resource_link",
+      size_bytes: 150000,
+      warnings: ["Read the full file through the authenticated API."],
+    },
+  });
+  const result = await s.handlers.get("call_operation")!({
+    operation_id: entry.operation_id,
+    arguments: { enterprise_id: "ent", workspace_id: "ws", file_path: "main.tf" },
+  });
+  expect(result.isError).not.toBe(true);
+  expect(result.content).toContainEqual(
+    expect.objectContaining({ type: "resource_link", uri: "https://example.test/api/v1/file" }),
+  );
+  expect(result.structuredContent).toMatchObject({ object: "resource_link", size_bytes: 150000 });
+});
