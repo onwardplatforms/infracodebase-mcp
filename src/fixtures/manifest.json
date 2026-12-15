@@ -22593,6 +22593,192 @@
       }
     },
     {
+      "operation_id": "models.connection.activate",
+      "name": "activate_anthropic_model_connection",
+      "description": "Activate a saved Anthropic direct, proxy or Bedrock connection with its saved models.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "method",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/models/active-connection",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/method": "method"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connections.personal.connect",
       "name": "connect_personal_tool",
       "description": "Open the selected enterprise's tool in your Connections page to authorize it. OAuth consent takes place in your browser.",
@@ -23983,6 +24169,174 @@
           "200": {
             "body": "json",
             "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.settings.get",
+      "name": "get_model_settings",
+      "description": "Read assigned models, active provider, spend cap and whether credentials are set. Credential and header values stay private.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/models",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
           }
         }
       }
@@ -26169,6 +26523,668 @@
       }
     },
     {
+      "operation_id": "models.bedrock.save",
+      "name": "save_bedrock_model_connection",
+      "description": "Save the Bedrock role and region after setting up its external ID. Include all model assignments to activate it.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "customer_role_arn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "source_identity_template": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dedicated_caller_role_arn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignments": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "customer_role_arn",
+          "region",
+          "source_identity_template",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/settings/models/bedrock",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/customer_role_arn": "customer_role_arn",
+          "/region": "region",
+          "/source_identity_template": "source_identity_template",
+          "/dedicated_caller_role_arn": "dedicated_caller_role_arn",
+          "/assignments": "assignments"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.connection.save",
+      "name": "save_model_connection",
+      "description": "Save a write-only provider key. A null key keeps the saved one and an empty string removes it. To activate the connection also supply every feature's model assignment.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY"
+            ]
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 65536
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom_headers": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 8192
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignments": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "provider",
+          "method",
+          "api_key",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/settings/models/connection",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/provider": "provider",
+          "/method": "method",
+          "/api_key": "api_key",
+          "/assignments": "assignments",
+          "/base_url": "base_url",
+          "/custom_headers": "custom_headers"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.bedrock.external_id",
+      "name": "set_bedrock_external_id",
+      "description": "Assign an external ID, or rotate it when rotate is true. An administrator can copy the ID from the signed-in Models page for the AWS trust policy.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rotate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "rotate",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/models/bedrock/external-id",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/rotate": "rotate"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.agent_publication.update",
       "name": "set_enterprise_publication_policy",
       "description": "Set when Work creates draft change requests and whether workspaces can override the enterprise policy.",
@@ -26270,6 +27286,401 @@
           "200": {
             "body": "json",
             "schema": "WorkPublicationPolicy"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.spend_cap.update",
+      "name": "set_model_spend_cap",
+      "description": "Set the monthly BYOM spend cap in US dollars. Send null to remove the cap.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "monthly_spend_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999999.99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "monthly_spend_cap_usd",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/models/spend-cap",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/monthly_spend_cap_usd": "monthly_spend_cap_usd"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.platform.update",
+      "name": "set_platform_model_assignments",
+      "description": "Assign models to selected platform features. Send null for a feature to restore its default.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assignments": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "coding",
+                "architecture",
+                "compliance",
+                "coverage",
+                "git_operations",
+                "rulesets",
+                "image_extraction"
+              ]
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "assignments",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_settings"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK"
+            ]
+          },
+          "monthly_spend_cap_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proxy_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct_key_set": {
+            "type": "boolean"
+          },
+          "proxy_key_set": {
+            "type": "boolean"
+          },
+          "proxy_headers_set": {
+            "type": "boolean"
+          },
+          "bedrock_config_set": {
+            "type": "boolean"
+          },
+          "openai_key_set": {
+            "type": "boolean"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "DIRECT": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "PROXY": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "BEDROCK": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "OPENAI": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "DIRECT",
+              "PROXY",
+              "BEDROCK",
+              "OPENAI"
+            ],
+            "additionalProperties": false
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enabled",
+          "provider",
+          "method",
+          "monthly_spend_cap_usd",
+          "proxy_origin",
+          "direct_key_set",
+          "proxy_key_set",
+          "proxy_headers_set",
+          "bedrock_config_set",
+          "openai_key_set",
+          "models",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/models/platform",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/assignments": "assignments"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseModelSettings"
           }
         }
       }
@@ -26381,6 +27792,113 @@
           "200": {
             "body": "json",
             "schema": "WorkPublicationPolicy"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "models.connection.test",
+      "name": "test_saved_model_connection",
+      "description": "Send a short provider request for each distinct model in the reviewed active configuration. Returns connection and model status without credential diagnostics.",
+      "permission": "enterprise.models.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "model_connection_test"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "chain",
+                    "model"
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "model_id",
+                "kind",
+                "ok"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "success",
+          "connected",
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/settings/models/test",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ModelConnectionTest"
           }
         }
       }
@@ -79754,6 +81272,190 @@
       ],
       "additionalProperties": false
     },
+    "EnterpriseModelSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "model_settings"
+        },
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "ANTHROPIC",
+            "OPENAI"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "DIRECT",
+            "PROXY",
+            "BEDROCK"
+          ]
+        },
+        "monthly_spend_cap_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "proxy_origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direct_key_set": {
+          "type": "boolean"
+        },
+        "proxy_key_set": {
+          "type": "boolean"
+        },
+        "proxy_headers_set": {
+          "type": "boolean"
+        },
+        "bedrock_config_set": {
+          "type": "boolean"
+        },
+        "openai_key_set": {
+          "type": "boolean"
+        },
+        "models": {
+          "type": "object",
+          "properties": {
+            "DIRECT": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "PROXY": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "BEDROCK": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "OPENAI": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "DIRECT",
+            "PROXY",
+            "BEDROCK",
+            "OPENAI"
+          ],
+          "additionalProperties": false
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "enabled",
+        "provider",
+        "method",
+        "monthly_spend_cap_usd",
+        "proxy_origin",
+        "direct_key_set",
+        "proxy_key_set",
+        "proxy_headers_set",
+        "bedrock_config_set",
+        "openai_key_set",
+        "models",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "ModelConnectionTest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "model_connection_test"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "model_id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "chain",
+                  "model"
+                ]
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "model_id",
+              "kind",
+              "ok"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "success",
+        "connected",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
     "RolePage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -80716,5 +82418,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "b6a0e75a5ec0c9ab8877b069d9d2601afaaeb456e7777f00ee81e6209144fe6e"
+  "content_hash": "3342a55f7f9ffc886d8b2555b28e103c3a65c550a40474801dd482633c5fa1cd"
 }
