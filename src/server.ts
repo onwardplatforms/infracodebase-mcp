@@ -68,7 +68,7 @@ export async function createServer(config: Config, observe = false, fleet?: Flee
 
   const registered=new Set<string>();
   const curated=curatedToolLoader(server,context,registered);
-  await registerManifestTools(server,client,registered,curated);
+  await registerManifestTools(server,client,registered,curated,context.listRoots);
 
   // Create stdio transport
   const transport = observe || fleet

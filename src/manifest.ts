@@ -1,4 +1,5 @@
-import {randomUUID} from "node:crypto";
+import { registerDiagramView, registerLocalDiagrams } from "./local-diagrams.js";
+import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, type InfracodebaseClient } from "./client.js";
@@ -120,11 +121,14 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       })
     : undefined;
   async function execute(raw: Args) {
-    const keyField=tool.binding.header_args["Idempotency-Key"];
-    const required=Array.isArray(tool.inputSchema.required)&&tool.inputSchema.required.includes(keyField);
-    const requestId=keyField?(raw[keyField]??(required?undefined:randomUUID())):undefined;
+    const keyField = tool.binding.header_args["Idempotency-Key"];
+    const required =
+      Array.isArray(tool.inputSchema.required) && tool.inputSchema.required.includes(keyField);
+    const requestId = keyField
+      ? (raw[keyField] ?? (required ? undefined : randomUUID()))
+      : undefined;
     try {
-      const args = input.parse(keyField?{...raw,[keyField]:requestId}:raw) as Args;
+      const args = input.parse(keyField ? { ...raw, [keyField]: requestId } : raw) as Args;
       const { path, headers, body } = bind(tool, args);
       const result = await client.callManifestResource(tool.binding.method, path, headers, body);
       const success = tool.binding.success[String(result.status)];
@@ -174,7 +178,14 @@ export async function registerManifestTools(
   server: McpServer,
   client: InfracodebaseClient,
   registered: Set<string>,
-  curated: { known: Set<string>; load: (enabled: Set<string>, live?:{known:Set<string>;available:Set<string>;requiredKeys:Set<string>}) => void },
+  curated: {
+    known: Set<string>;
+    load: (
+      enabled: Set<string>,
+      live?: { known: Set<string>; available: Set<string>; requiredKeys: Set<string> },
+    ) => void;
+  },
+  listRoots: () => Promise<string[]> = async () => [],
 ) {
   let payload: unknown;
   let usingSnapshot = false;
@@ -224,12 +235,28 @@ export async function registerManifestTools(
       },
     };
   });
+  const supportsDiagrams = ["diagrams.render", "diagrams.validate", "diagrams.layout"].every((id) =>
+    operations.some((o) => o.tool.operation_id === id),
+  );
+  if (supportsDiagrams) registerDiagramView(server);
   const enabled = new Set([
     "core",
     ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
   ]);
   function loadTools() {
-    curated.load(enabled, {known:new Set(snapshot.tools.map(t=>t.name)), available:new Set(usingSnapshot?[]:operations.map(o=>o.tool.name)), requiredKeys:new Set(operations.filter(o=>Array.isArray(o.tool.inputSchema.required) && o.tool.inputSchema.required.includes("request_id")).map(o=>o.tool.name))});
+    curated.load(enabled, {
+      known: new Set(snapshot.tools.map((t) => t.name)),
+      available: new Set(usingSnapshot ? [] : operations.map((o) => o.tool.name)),
+      requiredKeys: new Set(
+        operations
+          .filter(
+            (o) =>
+              Array.isArray(o.tool.inputSchema.required) &&
+              o.tool.inputSchema.required.includes("request_id"),
+          )
+          .map((o) => o.tool.name),
+      ),
+    });
     for (const { tool, input, wireOutput, execute } of operations) {
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(tool.toolset)))
         continue;
@@ -244,6 +271,11 @@ export async function registerManifestTools(
         execute,
       );
       registered.add(tool.name);
+    }
+    if ((enabled.has("all") || enabled.has("diagrams")) && supportsDiagrams) {
+      registerLocalDiagrams(server, registered, listRoots, async (id, args) =>
+        operations.find((o) => o.tool.operation_id === id)!.execute(args),
+      );
     }
   }
   loadTools();

@@ -9,6 +9,7 @@ function setup(payload: unknown) {
   const registered = new Set<string>();
   const load = vi.fn();
   const server = {
+    registerResource: vi.fn(),
     registerTool: (
       name: string,
       _metadata: unknown,

@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Architecture diagram</title>
+<style>
+:root{color-scheme:light dark;font:14px system-ui,sans-serif;color:var(--color-text-primary,CanvasText);background:var(--color-background-primary,Canvas)}
+body{margin:0;padding:16px}h1{font-size:18px;margin:0 0 12px}svg{width:100%;height:280px;border:1px solid GrayText;border-radius:8px}line{stroke:GrayText;stroke-width:3}
+g{cursor:pointer}rect{fill:Canvas;stroke:GrayText;stroke-width:3}g[aria-pressed=true] rect,g:focus rect{stroke:#486edf;stroke-width:7}text{fill:CanvasText;pointer-events:none}
+form{display:flex;gap:8px;align-items:end;margin-top:12px}label{flex:1}input{box-sizing:border-box;display:block;width:100%;margin-top:5px;padding:8px}button{padding:8px 12px}
+</style></head>
+<body><h1>Architecture diagram</h1><svg aria-label="Select a resource in the architecture diagram"></svg>
+<form hidden><label>Requested change<input maxlength="1000" required></label><button>Ask for change</button></form><p role="status"></p>
+<script>
+const svg=document.querySelector("svg"),form=document.querySelector("form"),input=document.querySelector("input"),status=document.querySelector('[role="status"]');
+let hostOrigin="*",selected="",file="",messageId=1,canMessage=false;
+const send=message=>parent.postMessage({jsonrpc:"2.0",...message},hostOrigin);
+function element(tag,attrs){const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));return node;}
+function draw(result){
+ const diagram=result.structuredContent?.diagram;if(!Array.isArray(diagram?.nodes))return;
+ file=result.structuredContent.path;selected="";form.hidden=true;svg.replaceChildren();status.textContent="";document.querySelector("h1").textContent=diagram.name||"Architecture diagram";
+ const byId=new Map(diagram.nodes.map(n=>[n.id,n]));
+ const nodes=diagram.nodes.map(n=>{let x=n.x||0,y=n.y||0,p=n.parentId;const seen=new Set([n.id]);while(p&&byId.has(p)&&!seen.has(p)){seen.add(p);const parent=byId.get(p);x+=parent.x||0;y+=parent.y||0;p=parent.parentId;}return {...n,x,y,w:n.width||120,h:n.height||150};});
+ const points=new Map(nodes.map(n=>[n.id,n]));const left=Math.min(0,...nodes.map(n=>n.x))-20,top=Math.min(0,...nodes.map(n=>n.y))-20;
+ svg.setAttribute("viewBox",[left,top,Math.max(1,...nodes.map(n=>n.x+n.w))-left+20,Math.max(1,...nodes.map(n=>n.y+n.h))-top+20].join(" "));
+ for(const e of diagram.edges||[]){const a=points.get(e.source),b=points.get(e.target);if(a&&b)svg.append(element("line",{x1:a.x+a.w/2,y1:a.y+a.h/2,x2:b.x+b.w/2,y2:b.y+b.h/2}));}
+ for(const n of nodes.sort((a,b)=>Number(b.type==="container")-Number(a.type==="container"))){
+ const g=element("g",{tabindex:"0",role:"button","aria-label":n.label,"aria-pressed":"false"});
+ const rect=element("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:9});if(n.type==="container")rect.style.fill="transparent";
+ const label=element("text",{x:n.x+8,y:n.y+25,"font-size":15});label.textContent=n.label;g.append(rect,label);
+ const select=()=>{svg.querySelectorAll("g").forEach(other=>other.setAttribute("aria-pressed","false"));g.setAttribute("aria-pressed","true");selected=n.id;status.textContent="Selected "+n.label;form.hidden=!canMessage;};
+ g.onclick=select;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select();}};svg.append(g);}
+}
+window.addEventListener("message",e=>{if(e.source!==parent||!e.data||e.data.jsonrpc!=="2.0"||(hostOrigin!=="*"&&e.origin!==hostOrigin))return;
+ const m=e.data;if(m.id===1&&m.result){if(e.origin!=="null")hostOrigin=e.origin;canMessage=!!m.result.hostCapabilities?.message;send({method:"ui/notifications/initialized"});}
+ if(m.method==="ui/notifications/tool-result")draw(m.params);
+ if(m.id>1){status.textContent=m.error?"Your host could not send the request.":"Change requested.";}
+});
+form.onsubmit=e=>{e.preventDefault();if(!selected||!input.value.trim()||!canMessage)return;send({id:++messageId,method:"ui/message",params:{role:"user",content:[{type:"text",text:"Update diagram "+JSON.stringify(file)+", node "+JSON.stringify(selected)+". "+input.value.trim()}]}});};
+send({id:1,method:"ui/initialize",params:{appInfo:{name:"infracodebase-diagram",version:"1.0.0"},appCapabilities:{availableDisplayModes:["inline"]},protocolVersion:"2026-01-26"}});
+</script></body></html>
