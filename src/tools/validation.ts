@@ -213,7 +213,7 @@ export const TOOL_SHAPES = {
   },
 
   get_ruleset_details: {
-    workspace_id: z.string().min(1).describe("Workspace ID."),
+    workspace_id: z.string().min(1).optional().describe("Workspace to resolve the enterprise from. Supply this or enterprise_id."),
     ruleset_id: z.string().min(1).describe("Ruleset ID, from get_workspace_context."),
     detail: detail("each rule's content (the full markdown body)"),
     ...enterpriseHint,
