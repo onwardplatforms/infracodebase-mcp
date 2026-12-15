@@ -23458,7 +23458,7 @@
           },
           "expected_commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "ruleset_id": {
             "type": "string",
@@ -63373,7 +63373,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -63515,7 +63515,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -63814,7 +63814,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "etag": {
             "type": "string"
@@ -63860,7 +63860,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -63930,7 +63930,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "pattern": "[a-z0-9]"
+            "pattern": "[a-zA-Z0-9]"
           },
           "description": {
             "anyOf": [
@@ -65699,11 +65699,11 @@
           },
           "base_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "head_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "file_path": {
             "type": "string",
@@ -65736,13 +65736,13 @@
         "properties": {
           "base_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "head_sha": {
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -65847,7 +65847,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -65858,7 +65858,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -65874,7 +65874,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -65972,7 +65972,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -68383,7 +68383,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "^[a-f0-9]{40}$"
+                      "pattern": "^[a-fA-F0-9]{40}$"
                     },
                     {
                       "type": "null"
@@ -68394,7 +68394,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "pattern": "^[a-f0-9]{40}$"
+                      "pattern": "^[a-fA-F0-9]{40}$"
                     },
                     {
                       "type": "null"
@@ -68507,7 +68507,7 @@
               "properties": {
                 "sha": {
                   "type": "string",
-                  "pattern": "^[a-f0-9]{40}$"
+                  "pattern": "^[a-fA-F0-9]{40}$"
                 },
                 "message": {
                   "type": "string",
@@ -68634,7 +68634,7 @@
                 },
                 "commit_sha": {
                   "type": "string",
-                  "pattern": "^[a-f0-9]{40}$"
+                  "pattern": "^[a-fA-F0-9]{40}$"
                 }
               },
               "required": [
@@ -71088,7 +71088,7 @@
           },
           "head_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "head_branch": {
             "type": "string",
@@ -71520,7 +71520,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "source_branch": {
             "type": "string",
@@ -71529,7 +71529,7 @@
           },
           "source_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "changed": {
             "type": "boolean"
@@ -71615,7 +71615,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -71654,7 +71654,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           }
         },
         "required": [
@@ -71719,7 +71719,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "etag": {
             "type": "string"
@@ -71765,7 +71765,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -72030,7 +72030,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "message": {
             "type": "string",
@@ -72074,7 +72074,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -72525,7 +72525,7 @@
           },
           "commit_sha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-fA-F0-9]{40}$"
           },
           "etag": {
             "type": "string"
@@ -72571,7 +72571,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               {
                 "type": "null"
@@ -73282,7 +73282,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "pattern": "[a-z0-9]"
+            "pattern": "[a-zA-Z0-9]"
           },
           "description": {
             "anyOf": [
@@ -75711,7 +75711,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -75722,7 +75722,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -75738,7 +75738,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -75770,7 +75770,7 @@
         },
         "commit_sha": {
           "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
+          "pattern": "^[a-fA-F0-9]{40}$"
         },
         "source_branch": {
           "type": "string",
@@ -75779,7 +75779,7 @@
         },
         "source_sha": {
           "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
+          "pattern": "^[a-fA-F0-9]{40}$"
         },
         "changed": {
           "type": "boolean"
@@ -75809,7 +75809,7 @@
         },
         "commit_sha": {
           "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
+          "pattern": "^[a-fA-F0-9]{40}$"
         }
       },
       "required": [
@@ -75836,7 +75836,7 @@
         },
         "head_sha": {
           "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
+          "pattern": "^[a-fA-F0-9]{40}$"
         },
         "head_branch": {
           "type": "string",
@@ -75878,7 +75878,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -75936,7 +75936,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -75972,7 +75972,7 @@
               },
               "commit_sha": {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               }
             },
             "required": [
@@ -76010,7 +76010,7 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -76061,7 +76061,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "pattern": "^[a-f0-9]{40}$"
+                    "pattern": "^[a-fA-F0-9]{40}$"
                   },
                   {
                     "type": "null"
@@ -76072,7 +76072,7 @@
                 "anyOf": [
                   {
                     "type": "string",
-                    "pattern": "^[a-f0-9]{40}$"
+                    "pattern": "^[a-fA-F0-9]{40}$"
                   },
                   {
                     "type": "null"
@@ -76112,7 +76112,7 @@
             "properties": {
               "sha": {
                 "type": "string",
-                "pattern": "^[a-f0-9]{40}$"
+                "pattern": "^[a-fA-F0-9]{40}$"
               },
               "message": {
                 "type": "string",
@@ -76158,13 +76158,13 @@
       "properties": {
         "base_sha": {
           "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
+          "pattern": "^[a-fA-F0-9]{40}$"
         },
         "head_sha": {
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[a-f0-9]{40}$"
+              "pattern": "^[a-fA-F0-9]{40}$"
             },
             {
               "type": "null"
@@ -96658,5 +96658,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "9c35350005e1280a690d59f3acec0feae054aadb599df62b5bd2536710db6682"
+  "content_hash": "0ecfc4dbb77174c7903c500ce4c525e27553c078284c3a304b2e16d169758551"
 }
