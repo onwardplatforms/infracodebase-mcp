@@ -2,7 +2,7 @@ import { registerDiagramView, registerLocalDiagrams } from "./local-diagrams.js"
 import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, type InfracodebaseClient } from "./client.js";
+import { ApiError, withAgentSession,type InfracodebaseClient } from "./client.js";
 import snapshot from "./fixtures/manifest.json" with { type: "json" };
 import { VERSION } from "./version.js";
 
@@ -24,6 +24,7 @@ const manifestTool = z.object({
   outputSchema: z.record(z.string(), z.unknown()).optional(),
   annotations: z.object({
     readOnlyHint: z.boolean(),
+    openWorldHint:z.boolean().optional(),
     destructiveHint: z.boolean().optional(),
     idempotentHint: z.boolean().optional(),
   }),
@@ -268,7 +269,7 @@ export async function registerManifestTools(
           outputSchema: wireOutput,
           annotations: tool.annotations,
         },
-        execute,
+        (args,extra)=>withAgentSession(extra?._meta,()=>execute(args)),
       );
       registered.add(tool.name);
     }
@@ -312,7 +313,7 @@ export async function registerManifestTools(
       description: "Call an operation by its ID and arguments from search_operations.",
       inputSchema: { operation_id: z.string(), arguments: z.record(z.string(), z.unknown()) },
     },
-    async ({ operation_id, arguments: args }) => {
+    async ({ operation_id, arguments: args },extra) => {
       const operation = operations.find(({ tool }) => tool.operation_id === operation_id);
       if (!operation)
         return {
@@ -324,7 +325,7 @@ export async function registerManifestTools(
             },
           ],
         };
-      return operation.execute(args);
+      return withAgentSession(extra?._meta,()=>operation.execute(args));
     },
   );
   server.registerTool(

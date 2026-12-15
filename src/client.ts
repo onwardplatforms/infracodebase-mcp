@@ -9,6 +9,11 @@ import type { AccessTokenProvider } from "./oauth.js";
 import { apiRouteTemplate, observeApi } from "./telemetry.js";
 import { VERSION } from "./version.js";
 
+const agentSession=new AsyncLocalStorage<string|undefined>();
+export function withAgentSession<T>(meta:unknown,run:()=>T){
+  const value=meta && typeof meta==="object" && "agent_session_id" in meta?meta.agent_session_id:undefined;
+  return agentSession.run(typeof value==="string"&&/^[a-zA-Z0-9._:-]{1,128}$/.test(value)?value:undefined,run);
+}
 export const activeToolName = new AsyncLocalStorage<string>();
 
 export interface ClientConfig {
@@ -107,6 +112,7 @@ export class InfracodebaseClient {
             method,
             headers: {
               ...traceHeaders,
+              ...(agentSession.getStore()&&{"X-Infracodebase-Agent-Session":agentSession.getStore()!}),
               ...options?.headers,
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",

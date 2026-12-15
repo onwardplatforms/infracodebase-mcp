@@ -10,7 +10,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -157,7 +159,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -275,7 +279,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -403,7 +409,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -449,7 +457,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -489,7 +499,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -529,7 +541,9 @@
       "toolset": "access",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -590,6 +604,178 @@
       }
     },
     {
+      "operation_id": "audit.export",
+      "name": "export_audit_log",
+      "description": "Export audit records in SIEM order. Keep the resume cursor for the next poll.",
+      "permission": "enterprise.audit.read",
+      "toolset": "analytics",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^seq:[0-9]{1,19}$"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "format": {
+            "default": "json",
+            "type": "string",
+            "const": "json"
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "timestamp": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "actorUserId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actorEmail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resourceType": {
+                  "type": "string"
+                },
+                "resourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resourceLabel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "ipAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "userAgent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "timestamp",
+                "action",
+                "status",
+                "actorUserId",
+                "actorEmail",
+                "resourceType",
+                "resourceId",
+                "resourceLabel",
+                "detail",
+                "source",
+                "ipAddress",
+                "userAgent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "events",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/audit-log/export",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "since": "since",
+          "format": "format"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AuditExportPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "events.list",
       "name": "list_events",
       "description": "Read changes in an enterprise in commit order, filtered to resources you can view.",
@@ -597,11 +783,28 @@
       "toolset": "analytics",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
         "properties": {
+          "via_kind": {
+            "type": "string",
+            "enum": [
+              "ui",
+              "pat",
+              "oauth",
+              "hosted_agent",
+              "enterprise_pat"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
           "workspace_id": {
             "type": "string",
             "minLength": 1
@@ -729,6 +932,8 @@
           "eid": "enterprise_id"
         },
         "query_args": {
+          "via_kind": "via_kind",
+          "client_id": "client_id",
           "workspace_id": "workspace_id",
           "types": "types",
           "cursor": "cursor",
@@ -745,6 +950,193 @@
       }
     },
     {
+      "operation_id": "audit.search",
+      "name": "search_audit_log",
+      "description": "Search audit history by action, resource, actor origin or OAuth client.",
+      "permission": "enterprise.audit.view",
+      "toolset": "analytics",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "via_kind": {
+            "type": "string",
+            "enum": [
+              "ui",
+              "pat",
+              "oauth",
+              "hosted_agent",
+              "enterprise_pat"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "^seq:[0-9]{1,19}$"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "audit_entry"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "workspace_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resource_type": {
+                  "type": "string"
+                },
+                "resource_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "resource_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "actor": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "action",
+                "status",
+                "created_at",
+                "workspace_id",
+                "resource_type",
+                "resource_id",
+                "resource_label",
+                "detail",
+                "source",
+                "actor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/audit-log",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "query": "query",
+          "workspace_id": "workspace_id",
+          "via_kind": "via_kind",
+          "client_id": "client_id",
+          "since": "since",
+          "cursor": "cursor",
+          "limit": "limit"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AuditSearchPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "permissions.check",
       "name": "check_permissions",
       "description": "Check the operations you plan to call using their arguments and targets. Returns denials and required human approvals without making the changes.",
@@ -752,7 +1144,9 @@
       "toolset": "core",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -881,7 +1275,9 @@
       "toolset": "core",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -1049,7 +1445,9 @@
       "toolset": "core",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -1184,7 +1582,9 @@
       "toolset": "core",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -1472,7 +1872,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -1601,7 +2003,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -1675,7 +2079,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -2269,7 +2675,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -2600,7 +3008,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -2947,7 +3357,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3045,7 +3457,9 @@
       "toolset": "diagrams",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3381,7 +3795,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -3528,7 +3944,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3574,7 +3992,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3691,7 +4111,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3848,7 +4270,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -3996,7 +4420,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -4068,7 +4494,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -4189,7 +4617,9 @@
       "toolset": "integrations",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -4341,7 +4771,9 @@
       "toolset": "ruleset_authoring",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -4567,7 +4999,9 @@
       "toolset": "ruleset_authoring",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -4768,7 +5202,9 @@
       "toolset": "workflows",
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
       },
       "inputSchema": {
         "type": "object",
@@ -6140,7 +6576,9 @@
       "toolset": "workspace_admin",
       "annotations": {
         "readOnlyHint": true,
-        "destructiveHint": false
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -6272,6 +6710,209 @@
     }
   ],
   "schemas": {
+    "AuditSearchPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "audit_entry"
+              },
+              "id": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resource_type": {
+                "type": "string"
+              },
+              "resource_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resource_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "actor": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "action",
+              "status",
+              "created_at",
+              "workspace_id",
+              "resource_type",
+              "resource_id",
+              "resource_label",
+              "detail",
+              "source",
+              "actor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "AuditExportPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "actorUserId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "actorEmail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resourceType": {
+                "type": "string"
+              },
+              "resourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resourceLabel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "detail": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "ipAddress": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userAgent": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "timestamp",
+              "action",
+              "status",
+              "actorUserId",
+              "actorEmail",
+              "resourceType",
+              "resourceId",
+              "resourceLabel",
+              "detail",
+              "source",
+              "ipAddress",
+              "userAgent"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "nextCursor",
+        "hasMore"
+      ],
+      "additionalProperties": false
+    },
     "BranchDiagrams": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -9360,5 +10001,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "2ced89012600e9623aa8c441f1f8fb854b5bda407af8a479a62ad48a08b92dd4"
+  "content_hash": "b0dbb9ca72cda58e2852033dbc16b27eb20956f2f98dab9bad3b23694082bb7c"
 }

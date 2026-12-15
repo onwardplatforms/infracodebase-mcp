@@ -22,7 +22,7 @@ import type {
   ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
-import { activeToolName, ApiError, WORKSPACE_PAGE_LIMIT, type InfracodebaseClient } from "../client.js";
+import { withAgentSession,activeToolName, ApiError, WORKSPACE_PAGE_LIMIT, type InfracodebaseClient } from "../client.js";
 import type { ServerContext } from "../server.js";
 import {
   createBranchResolver,
@@ -395,7 +395,7 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext,
       inputSchema: requireRequestId ? {...TOOL_SHAPES[tool.name], request_id: TOOL_SHAPES.trigger_compliance_evaluation.request_id.unwrap()} : TOOL_SHAPES[tool.name],
       annotations,
     },
-    (args: Args, extra: ToolExtra) => activeToolName.run(tool.name, async () => {
+    (args: Args, extra: ToolExtra) => withAgentSession(extra?._meta,()=>activeToolName.run(tool.name, async () => {
       markToolStarted();
       try {
         if (usesChosenEnterprise(TOOL_SHAPES[tool.name]) && !args.enterprise_id) {
@@ -409,6 +409,6 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext,
         markToolFailure(err);
         return {...asError(err), ...(args.request_id && {_meta:{request_id:args.request_id}})};
       }
-    })
+    }))
   );
 }

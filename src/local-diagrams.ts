@@ -1,3 +1,4 @@
+import {withAgentSession} from "./client.js";
 import { lock } from "proper-lockfile";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -249,9 +250,9 @@ export function registerLocalDiagrams(
         annotations: { readOnlyHint: name === "show_local_diagram", openWorldHint: false },
         _meta: { ui: { resourceUri } },
       },
-      async (args) => {
+      async (args,extra) => {
         try {
-          return await localDiagram(name, args, await listRoots(), call);
+          return await withAgentSession(extra?._meta,async()=>localDiagram(name, args, await listRoots(), call));
         } catch (error) {
           if (error instanceof DiagramDenial) return error.result;
           return {

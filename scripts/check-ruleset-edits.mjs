@@ -64,7 +64,7 @@ try {
   const mismatch=await create({request_id:requestId,title:"A different request"});
   assert.equal(mismatch.structuredContent.code,"idempotency_key_reused");
   const edit = (title, etag) =>
-    client.callTool({ name: "update_enterprise_ruleset", arguments: { ...target, title, etag } });
+    client.callTool({ name: "update_enterprise_ruleset",_meta:{agent_session_id:"paired-ruleset-editor"}, arguments: { ...target, title, etag } });
   const stale = await edit("Stale edit", originalTag);
   assert(stale.isError);
   assert.equal(stale.structuredContent.code, "resource_changed");
