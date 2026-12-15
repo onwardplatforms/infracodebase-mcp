@@ -779,6 +779,383 @@
       }
     },
     {
+      "operation_id": "agents.pool.get",
+      "name": "get_agent_pool",
+      "description": "Read enterprise agent capacity and current activity in workspaces visible to this credential.",
+      "permission": "enterprise.agentPool.view",
+      "toolset": "analytics",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "agent_pool"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "running": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform_full": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "capability": {
+                  "type": "string",
+                  "enum": [
+                    "coding",
+                    "compliance"
+                  ]
+                },
+                "guarantee": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "running": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "queued": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "capability",
+                "guarantee",
+                "running",
+                "queued"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "capability": {
+                  "type": "string",
+                  "enum": [
+                    "coding",
+                    "compliance"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "waiting",
+                    "queued",
+                    "running"
+                  ]
+                },
+                "workspace": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "since": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "capability",
+                "status",
+                "workspace",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stalled_workflow_runs": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "overdue_minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count",
+              "overdue_minutes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "object",
+          "enterprise_id",
+          "total",
+          "running",
+          "available",
+          "platform_full",
+          "capabilities",
+          "agents",
+          "stalled_workflow_runs"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/agent-pool",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AgentPoolStatus"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "agents.executions.list",
+      "name": "list_agent_executions",
+      "description": "Page through agent execution timing, status and usage in this enterprise, newest first.",
+      "permission": "enterprise.agentPool.view",
+      "toolset": "analytics",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "agent_execution"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "capability": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "queued_at": {
+                  "type": "string"
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "queue_wait_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "execution_ms": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "input_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "output_tokens": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "cost_usd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "source",
+                "capability",
+                "status",
+                "queued_at",
+                "started_at",
+                "completed_at",
+                "queue_wait_ms",
+                "execution_ms",
+                "input_tokens",
+                "output_tokens",
+                "cost_usd",
+                "model"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/agent-pool/executions",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "AgentExecutionPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "events.list",
       "name": "list_events",
       "description": "Read changes in an enterprise in commit order, filtered to resources you can view.",
@@ -19410,6 +19787,286 @@
     }
   ],
   "schemas": {
+    "AgentPoolStatus": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "agent_pool"
+        },
+        "enterprise_id": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "running": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "available": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "platform_full": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "coding",
+                  "compliance"
+                ]
+              },
+              "guarantee": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "running": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "queued": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "capability",
+              "guarantee",
+              "running",
+              "queued"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "coding",
+                  "compliance"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "queued",
+                  "running"
+                ]
+              },
+              "workspace": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "capability",
+              "status",
+              "workspace",
+              "since"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stalled_workflow_runs": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "overdue_minutes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "count",
+            "overdue_minutes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "object",
+        "enterprise_id",
+        "total",
+        "running",
+        "available",
+        "platform_full",
+        "capabilities",
+        "agents",
+        "stalled_workflow_runs"
+      ],
+      "additionalProperties": false
+    },
+    "AgentExecutionPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "agent_execution"
+              },
+              "id": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "capability": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "queued_at": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "queue_wait_ms": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "execution_ms": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "input_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "output_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cost_usd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "source",
+              "capability",
+              "status",
+              "queued_at",
+              "started_at",
+              "completed_at",
+              "queue_wait_ms",
+              "execution_ms",
+              "input_tokens",
+              "output_tokens",
+              "cost_usd",
+              "model"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "RulesetVisibilityPreview": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -27013,5 +27670,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "a41e607ea16c83421f22504e4ca5a868efe1e3d13f42403f67de3f37d915188f"
+  "content_hash": "66410f5ec53988aed016cfcbb3e39583888fef3e6ba4243c15c4f33d7e3923bd"
 }
