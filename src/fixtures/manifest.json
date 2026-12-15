@@ -22779,6 +22779,186 @@
       }
     },
     {
+      "operation_id": "connectors.connections.create",
+      "name": "add_connector_connection",
+      "description": "Add a named instance of a catalog connector. The new connection stays disabled until it is configured.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connector_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "configured_secret_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oauth_app_configured": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "connector_id",
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "required",
+          "workflow_only",
+          "status",
+          "tested_at",
+          "allowed_auth_methods",
+          "shared_fallback",
+          "enabled_surfaces",
+          "configured_secret_keys",
+          "config_fields_set",
+          "oauth_app_configured",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/connectors",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/connector_id": "connector_id",
+          "/name": "name",
+          "/description": "description"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "ConnectorConnection"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connections.personal.connect",
       "name": "connect_personal_tool",
       "description": "Open the selected enterprise's tool in your Connections page to authorize it. OAuth consent takes place in your browser.",
@@ -23977,6 +24157,439 @@
       }
     },
     {
+      "operation_id": "connectors.connections.get",
+      "name": "get_connector_connection",
+      "description": "Read the saved status and policy of one installed connection. Provider credentials and vendor diagnostics are private.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "configured_secret_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oauth_app_configured": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "connector_id",
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "required",
+          "workflow_only",
+          "status",
+          "tested_at",
+          "allowed_auth_methods",
+          "shared_fallback",
+          "enabled_surfaces",
+          "configured_secret_keys",
+          "config_fields_set",
+          "oauth_app_configured",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/{cid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorConnection"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.oauth_app.get",
+      "name": "get_connector_oauth_app",
+      "description": "Review this connection’s OAuth app, provider callback URL, scopes and whether credentials are set.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_oauth_app"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "callback_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default_app_supported": {
+            "type": "boolean"
+          },
+          "default_app_configured": {
+            "type": "boolean"
+          },
+          "dynamic_registration": {
+            "type": "boolean"
+          },
+          "default_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "available_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_secret_set": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "provider",
+          "callback_url",
+          "default_app_supported",
+          "default_app_configured",
+          "dynamic_registration",
+          "default_scopes",
+          "available_scopes",
+          "client_id",
+          "client_secret_set",
+          "scopes",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/{cid}/oauth-app",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorOAuthApp"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.workflow_access.get",
+      "name": "get_connector_workflow_access",
+      "description": "Review workflow-only access, allowed workflows and the published steps that use this connection.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_workflow_access"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "allowed_workflow_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "slug"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workflow_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "number"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unreadable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "workflow_id",
+                "version",
+                "steps",
+                "unreadable"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "workflow_only",
+          "allowed_workflow_ids",
+          "etag",
+          "workflows",
+          "used_by"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/{cid}/workflow-access",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorWorkflowAccess"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.agent_publication.get",
       "name": "get_enterprise_publication_policy",
       "description": "Read the enterprise policy for creating draft change requests for Work tasks, including the effective setting.",
@@ -24852,6 +25465,368 @@
           "201": {
             "body": "json",
             "schema": "CatalogImport"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.catalog.list",
+      "name": "list_connector_catalog",
+      "description": "List active registry connectors and private connectors owned by this enterprise, including supported authentication and required credential fields.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "connector"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                },
+                "custom": {
+                  "type": "boolean"
+                },
+                "auth_methods": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "surfaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "credential_fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "required": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "required"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "slug",
+                "description",
+                "custom",
+                "auth_methods",
+                "surfaces",
+                "credential_fields"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/catalog",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorCatalog"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.connections.list",
+      "name": "list_connector_connections",
+      "description": "List installed connection instances and their saved status, configuration and authentication policy.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "connector_connection"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "connector_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "workflow_only": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tested_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allowed_auth_methods": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "shared_fallback": {
+                  "type": "boolean"
+                },
+                "enabled_surfaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "configured_secret_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "config_fields_set": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "oauth_app_configured": {
+                  "type": "boolean"
+                },
+                "etag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "connector_id",
+                "slug",
+                "name",
+                "description",
+                "enabled",
+                "required",
+                "workflow_only",
+                "status",
+                "tested_at",
+                "allowed_auth_methods",
+                "shared_fallback",
+                "enabled_surfaces",
+                "configured_secret_keys",
+                "config_fields_set",
+                "oauth_app_configured",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "cursor": "cursor",
+          "limit": "limit"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorConnections"
           }
         }
       }
@@ -26229,6 +27204,150 @@
       }
     },
     {
+      "operation_id": "connectors.oauth_app.remove",
+      "name": "remove_connector_oauth_app",
+      "description": "Remove the reviewed enterprise-owned OAuth app and revert to the provider default where supported. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_oauth_app"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "callback_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default_app_supported": {
+            "type": "boolean"
+          },
+          "default_app_configured": {
+            "type": "boolean"
+          },
+          "dynamic_registration": {
+            "type": "boolean"
+          },
+          "default_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "available_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_secret_set": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grants_invalidated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "provider",
+          "callback_url",
+          "default_app_supported",
+          "default_app_configured",
+          "dynamic_registration",
+          "default_scopes",
+          "available_scopes",
+          "client_id",
+          "client_secret_set",
+          "scopes",
+          "etag",
+          "grants_invalidated"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/connectors/{cid}/oauth-app",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "UpdatedConnectorOAuthApp"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "webhooks.deliveries.resend",
       "name": "resend_webhook_delivery",
       "description": "Queue an event for redelivery after checking its endpoint.",
@@ -26752,6 +27871,171 @@
       }
     },
     {
+      "operation_id": "connectors.oauth_app.update",
+      "name": "save_connector_oauth_app",
+      "description": "Set the enterprise-owned OAuth app for this connection. Leave client_secret out to keep the stored secret. Changing the effective client ID requires users to reconnect.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "client_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "client_secret": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "scopes": {
+            "maxItems": 256,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_oauth_app"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "callback_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default_app_supported": {
+            "type": "boolean"
+          },
+          "default_app_configured": {
+            "type": "boolean"
+          },
+          "dynamic_registration": {
+            "type": "boolean"
+          },
+          "default_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "available_scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_secret_set": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grants_invalidated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "provider",
+          "callback_url",
+          "default_app_supported",
+          "default_app_configured",
+          "dynamic_registration",
+          "default_scopes",
+          "available_scopes",
+          "client_id",
+          "client_secret_set",
+          "scopes",
+          "etag",
+          "grants_invalidated"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/connectors/{cid}/oauth-app",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/client_id": "client_id",
+          "/client_secret": "client_secret",
+          "/scopes": "scopes"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "UpdatedConnectorOAuthApp"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "models.connection.save",
       "name": "save_model_connection",
       "description": "Save a write-only provider key. A null key keeps the saved one and an empty string removes it. To activate the connection also supply every feature's model assignment.",
@@ -27180,6 +28464,114 @@
           "200": {
             "body": "json",
             "schema": "EnterpriseModelSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.workflow_access.update",
+      "name": "set_connector_workflow_access",
+      "description": "Replace the workflows allowed to use an installed connection. Workflow-only access removes the connection from ordinary workspace runs.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "allowed_workflow_ids": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "workflow_only",
+          "allowed_workflow_ids",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_workflow_access"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "allowed_workflow_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "workflow_only",
+          "allowed_workflow_ids",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/connectors/{cid}/workflow-access",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/workflow_only": "workflow_only",
+          "/allowed_workflow_ids": "allowed_workflow_ids"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorWorkflowGrants"
           }
         }
       }
@@ -81272,6 +82664,669 @@
       ],
       "additionalProperties": false
     },
+    "ConnectorCatalog": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "connector"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "custom": {
+                "type": "boolean"
+              },
+              "auth_methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "surfaces": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "credential_fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "required"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "name",
+              "slug",
+              "description",
+              "custom",
+              "auth_methods",
+              "surfaces",
+              "credential_fields"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorConnections": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "connector_connection"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "connector_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "workflow_only": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tested_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "allowed_auth_methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "shared_fallback": {
+                "type": "boolean"
+              },
+              "enabled_surfaces": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "configured_secret_keys": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "config_fields_set": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "oauth_app_configured": {
+                "type": "boolean"
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "connector_id",
+              "slug",
+              "name",
+              "description",
+              "enabled",
+              "required",
+              "workflow_only",
+              "status",
+              "tested_at",
+              "allowed_auth_methods",
+              "shared_fallback",
+              "enabled_surfaces",
+              "configured_secret_keys",
+              "config_fields_set",
+              "oauth_app_configured",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorConnection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_connection"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "workflow_only": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tested_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "allowed_auth_methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shared_fallback": {
+          "type": "boolean"
+        },
+        "enabled_surfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "configured_secret_keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "config_fields_set": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "oauth_app_configured": {
+          "type": "boolean"
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "connector_id",
+        "slug",
+        "name",
+        "description",
+        "enabled",
+        "required",
+        "workflow_only",
+        "status",
+        "tested_at",
+        "allowed_auth_methods",
+        "shared_fallback",
+        "enabled_surfaces",
+        "configured_secret_keys",
+        "config_fields_set",
+        "oauth_app_configured",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorWorkflowAccess": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_workflow_access"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflow_only": {
+          "type": "boolean"
+        },
+        "allowed_workflow_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slug": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "used_by": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workflow_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "number"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "unreadable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "workflow_id",
+              "version",
+              "steps",
+              "unreadable"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "workflow_only",
+        "allowed_workflow_ids",
+        "etag",
+        "workflows",
+        "used_by"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorWorkflowGrants": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_workflow_access"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflow_only": {
+          "type": "boolean"
+        },
+        "allowed_workflow_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "workflow_only",
+        "allowed_workflow_ids",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorOAuthApp": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_oauth_app"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "callback_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_app_supported": {
+          "type": "boolean"
+        },
+        "default_app_configured": {
+          "type": "boolean"
+        },
+        "dynamic_registration": {
+          "type": "boolean"
+        },
+        "default_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "available_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_secret_set": {
+          "type": "boolean"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "provider",
+        "callback_url",
+        "default_app_supported",
+        "default_app_configured",
+        "dynamic_registration",
+        "default_scopes",
+        "available_scopes",
+        "client_id",
+        "client_secret_set",
+        "scopes",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "UpdatedConnectorOAuthApp": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_oauth_app"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "callback_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_app_supported": {
+          "type": "boolean"
+        },
+        "default_app_configured": {
+          "type": "boolean"
+        },
+        "dynamic_registration": {
+          "type": "boolean"
+        },
+        "default_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "available_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_secret_set": {
+          "type": "boolean"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grants_invalidated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "provider",
+        "callback_url",
+        "default_app_supported",
+        "default_app_configured",
+        "dynamic_registration",
+        "default_scopes",
+        "available_scopes",
+        "client_id",
+        "client_secret_set",
+        "scopes",
+        "etag",
+        "grants_invalidated"
+      ],
+      "additionalProperties": false
+    },
     "EnterpriseModelSettings": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -82418,5 +84473,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "3342a55f7f9ffc886d8b2555b28e103c3a65c550a40474801dd482633c5fa1cd"
+  "content_hash": "114402fbcfc035c8b5adfc07a264e29e6d92b3bbab6619fd1529e6a91203ae5b"
 }
