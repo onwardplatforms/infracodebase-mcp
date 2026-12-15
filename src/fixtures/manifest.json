@@ -27679,6 +27679,327 @@
       }
     },
     {
+      "operation_id": "enterprise.import_drafts.discard",
+      "name": "discard_enterprise_import_drafts",
+      "description": "Discard your reviewed draft set. Submitted reviews stay available. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/ruleset-imports/{sid}/drafts/discard",
+        "path_args": {
+          "eid": "enterprise_id",
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "personal.import_drafts.discard",
+      "name": "discard_personal_import_drafts",
+      "description": "Discard your reviewed draft set. Submitted reviews stay available. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "self",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/me/ruleset-imports/{sid}/drafts/discard",
+        "path_args": {
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.import_drafts.discard",
+      "name": "discard_workspace_import_drafts",
+      "description": "Discard your reviewed draft set. Submitted reviews stay available. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id",
+          "workspace_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/{sid}/drafts/discard",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.rules.get",
       "name": "get_enterprise_rule",
       "description": "Read a enterprise rule and its version for editing.",
@@ -29232,6 +29553,255 @@
       }
     },
     {
+      "operation_id": "enterprise.import_drafts.get",
+      "name": "list_enterprise_import_drafts",
+      "description": "Read your private import drafts and their proposed changes. Keep the ETag and follow next_cursor through the reviewed set.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "id": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rule_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "previous_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "order": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "applies_to": {},
+                "previous_applies_to": {},
+                "policy_draft": {},
+                "removed_policy_formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "parent_id",
+                "kind",
+                "action",
+                "ruleset_id",
+                "rule_id",
+                "title",
+                "previous_title",
+                "content",
+                "previous_content",
+                "description",
+                "previous_description",
+                "tags",
+                "previous_tags",
+                "slug",
+                "enabled",
+                "required",
+                "order",
+                "icon",
+                "previous_icon",
+                "applies_to",
+                "previous_applies_to",
+                "policy_draft",
+                "removed_policy_formats"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "etag",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/ruleset-imports/{sid}/drafts",
+        "path_args": {
+          "eid": "enterprise_id",
+          "sid": "session_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.rulesets.rules.policies",
       "name": "list_enterprise_rule_policies",
       "description": "Read this rule's published policies, stored examples and head revision.",
@@ -29891,6 +30461,248 @@
       }
     },
     {
+      "operation_id": "personal.import_drafts.get",
+      "name": "list_personal_import_drafts",
+      "description": "Read your private import drafts and their proposed changes. Keep the ETag and follow next_cursor through the reviewed set.",
+      "permission": "self",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "id": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rule_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "previous_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "order": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "applies_to": {},
+                "previous_applies_to": {},
+                "policy_draft": {},
+                "removed_policy_formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "parent_id",
+                "kind",
+                "action",
+                "ruleset_id",
+                "rule_id",
+                "title",
+                "previous_title",
+                "content",
+                "previous_content",
+                "description",
+                "previous_description",
+                "tags",
+                "previous_tags",
+                "slug",
+                "enabled",
+                "required",
+                "order",
+                "icon",
+                "previous_icon",
+                "applies_to",
+                "previous_applies_to",
+                "policy_draft",
+                "removed_policy_formats"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "etag",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/ruleset-imports/{sid}/drafts",
+        "path_args": {
+          "sid": "session_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "personal.rulesets.rules.policies",
       "name": "list_personal_rule_policies",
       "description": "Read this rule's published policies, stored examples and head revision.",
@@ -30415,6 +31227,262 @@
           "200": {
             "body": "json",
             "schema": "RulesetPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.import_drafts.get",
+      "name": "list_workspace_import_drafts",
+      "description": "Read your private import drafts and their proposed changes. Keep the ETag and follow next_cursor through the reviewed set.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "id": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "ruleset_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rule_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "previous_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "order": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "previous_icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "applies_to": {},
+                "previous_applies_to": {},
+                "policy_draft": {},
+                "removed_policy_formats": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "parent_id",
+                "kind",
+                "action",
+                "ruleset_id",
+                "rule_id",
+                "title",
+                "previous_title",
+                "content",
+                "previous_content",
+                "description",
+                "previous_description",
+                "tags",
+                "previous_tags",
+                "slug",
+                "enabled",
+                "required",
+                "order",
+                "icon",
+                "previous_icon",
+                "applies_to",
+                "previous_applies_to",
+                "policy_draft",
+                "removed_policy_formats"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "etag",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/{sid}/drafts",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "sid": "session_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftPage"
           }
         }
       }
@@ -32139,6 +33207,324 @@
           "200": {
             "body": "json",
             "schema": "RulesetAttachment"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.import_drafts.submit",
+      "name": "submit_enterprise_import_drafts",
+      "description": "Submit your reviewed draft set for approval.",
+      "permission": "enterprise.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/ruleset-imports/{sid}/drafts/submit",
+        "path_args": {
+          "eid": "enterprise_id",
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "personal.import_drafts.submit",
+      "name": "submit_personal_import_drafts",
+      "description": "Publish the personal drafts you reviewed.",
+      "permission": "self",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/me/ruleset-imports/{sid}/drafts/submit",
+        "path_args": {
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.import_drafts.submit",
+      "name": "submit_workspace_import_drafts",
+      "description": "Submit your reviewed draft set for approval.",
+      "permission": "workspace.rulesets.manage",
+      "toolset": "ruleset_authoring",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "session_id",
+          "enterprise_id",
+          "workspace_id",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ruleset_import_decision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "published",
+              "discarded"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "review_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "count",
+          "review_ids"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/ruleset-imports/{sid}/drafts/submit",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "sid": "session_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ImportDraftDecision"
           }
         }
       }
@@ -56077,6 +57463,231 @@
     }
   ],
   "schemas": {
+    "ImportDraftPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "id": {
+          "type": "string"
+        },
+        "etag": {
+          "type": "string"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "parent_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "ruleset_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rule_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "previous_title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "content": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "previous_content": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "previous_description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "previous_tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "slug": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "required": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "order": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "previous_icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "applies_to": {},
+              "previous_applies_to": {},
+              "policy_draft": {},
+              "removed_policy_formats": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "parent_id",
+              "kind",
+              "action",
+              "ruleset_id",
+              "rule_id",
+              "title",
+              "previous_title",
+              "content",
+              "previous_content",
+              "description",
+              "previous_description",
+              "tags",
+              "previous_tags",
+              "slug",
+              "enabled",
+              "required",
+              "order",
+              "icon",
+              "previous_icon",
+              "applies_to",
+              "previous_applies_to",
+              "policy_draft",
+              "removed_policy_formats"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "etag",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "ImportDraftDecision": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "ruleset_import_decision"
+        },
+        "id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "published",
+            "discarded"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "review_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "action",
+        "count",
+        "review_ids"
+      ],
+      "additionalProperties": false
+    },
     "TerraformRegistryModules": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -74536,5 +76147,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "50ba0fbe3da3395d9f0421631a7c8e5f67d312e372d2cb0e630a15fdbd70dada"
+  "content_hash": "9bed47777b819a57280246fc5a68d44397598f6ba6cf3c2327c203674253308f"
 }
