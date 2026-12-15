@@ -37,11 +37,11 @@ try {
   const originalTag = original.structuredContent.etag;
   assert.ok(originalTag);
   const concurrent = await fetch(
-    base + "/enterprises/" + enterprise_id + "/rulesets/" + ruleset_id,
+    new URL("/api/enterprises/" + enterprise_id + "/rulesets/" + ruleset_id,base),
     {
       method: "PATCH",
       headers: {
-        authorization: "Bearer " + token,
+
         "Content-Type": "application/json",
         "If-Match": originalTag,
       },

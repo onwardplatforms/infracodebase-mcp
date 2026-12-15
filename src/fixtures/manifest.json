@@ -3,6 +3,141 @@
   "min_package_version": "1.0.0",
   "tools": [
     {
+      "operation_id": "search.resources.list",
+      "name": "search",
+      "description": "Find accessible workspaces, rulesets, rules, workflows, modules and members by name. Use the returned ID in the next operation.",
+      "permission": "authenticated",
+      "toolset": "core",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "types": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "limit": {
+            "default": 25,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "enterprise_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "enum": [
+                    "workspace",
+                    "ruleset",
+                    "rule",
+                    "workflow",
+                    "module",
+                    "member"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "workspace_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "match": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "prefix",
+                    "contains"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "web_url",
+                "workspace_id",
+                "match"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/search",
+        "path_args": {},
+        "query_args": {
+          "q": "q",
+          "types": "types",
+          "limit": "limit",
+          "cursor": "cursor",
+          "enterprise_id": "enterprise_id"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SearchPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise_rulesets.get",
       "name": "get_enterprise_ruleset",
       "description": "Read an enterprise ruleset and its ETag before editing.",
@@ -1864,6 +1999,80 @@
     }
   ],
   "schemas": {
+    "SearchPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "ruleset",
+                  "rule",
+                  "workflow",
+                  "module",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "web_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "workspace_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "match": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "prefix",
+                  "contains"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "name",
+              "web_url",
+              "workspace_id",
+              "match"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "Workspace": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3346,5 +3555,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "fd67e20c10aeafb75c07faf003129d90b342e0d5943f3f182bce5c49ac9c2a30"
+  "content_hash": "f8741bd8d40afb7d234c771eea2c74ff35a77ea735ab1e3a4fe6073a8a2c12af"
 }
