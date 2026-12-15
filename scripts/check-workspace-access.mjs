@@ -73,6 +73,12 @@ try {
     });
   const got = await get(ids[0]);
   assert.equal(got.structuredContent.id, ids[0]);
+  const bySlug = await client.callTool({name:"get_workspace",arguments:{enterprise_slug:got.structuredContent.enterprise.slug,workspace_slug:got.structuredContent.slug}});
+  assert(!bySlug.isError,bySlug.content[0]?.text);
+  assert.equal(bySlug.structuredContent.id,ids[0]);
+  const byId = await client.callTool({name:"get_workspace",arguments:{workspace_id:ids[0]}});
+  assert(!byId.isError,byId.content[0]?.text);
+  assert.equal(byId.structuredContent.enterprise_id,process.env.TEST_EID);
   const denied = await get(process.env.TEST_HIDDEN);
   assert(denied.isError);
   assert.equal(denied.structuredContent.code, "workspace_out_of_token_scope");

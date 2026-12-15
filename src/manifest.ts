@@ -1,3 +1,4 @@
+import { resolveReferences, type CuratedManifestTool } from "./resource-references.js";
 import {
   diagramResourceUri,
   registerDiagramView,
@@ -151,7 +152,13 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       : undefined;
     try {
       const args = input.parse(keyField ? { ...raw, [keyField]: requestId } : raw) as Args;
-      const { path, headers, body } = bind(tool, args);
+      const resolved = await resolveReferences(
+        args,
+        tool.inputSchema.properties,
+        tool.binding.path,
+        client,
+      );
+      const { path, headers, body } = bind(tool, resolved);
       if (tool.binding.method === "GET")
         headers.Accept = "application/vnd.infracodebase.mcp-result+json";
       const result = await client.callManifestResource(tool.binding.method, path, headers, body);
@@ -298,7 +305,7 @@ export async function registerManifestTools(
         known: Set<string>;
         available: Set<string>;
         requiredKeys: Set<string>;
-        schemas: Map<string, Record<string, unknown>>;
+        schemas: Map<string, CuratedManifestTool>;
       },
     ) => void;
   },
@@ -377,7 +384,7 @@ export async function registerManifestTools(
     curated.load(enabled, {
       known: new Set(snapshot.tools.map((t) => t.name)),
       available: new Set(usingSnapshot ? [] : operations.map((o) => o.tool.name)),
-      schemas: new Map(operations.map(({ tool }) => [tool.name, tool.outputSchema ?? {}])),
+      schemas: new Map(operations.map(({ tool }) => [tool.name, tool])),
       requiredKeys: new Set(
         operations
           .filter(

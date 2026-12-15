@@ -11,6 +11,7 @@ try {
  const callTool=async(name,args)=>{const r=await client.callTool({name,arguments:args});assert(!r.isError,r.content[0]?.text);return r.structuredContent;};
  const w=await callTool("create_workflow_definition",input);assert.deepEqual(await callTool("create_workflow_definition",input),w);
  const ref={enterprise_id:target.enterprise_id,workflow_id:w.id};
+ const bySlug=await callTool("get_workflow_definition",{enterprise_id:target.enterprise_id,workflow_slug:input.slug}); assert.equal(bySlug.id,w.id);
  const graph=JSON.parse(process.env.TEST_GRAPH);
  const v=await callTool("save_workflow_version",{...ref,etag:w.etag,request_id:randomUUID(),graph});
  assert.equal(v.version,1);const version={...ref,version_id:v.id};

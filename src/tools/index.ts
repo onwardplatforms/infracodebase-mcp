@@ -10,6 +10,7 @@
  * schemas, descriptions, and annotations live in `validation.ts`.
  */
 
+import type { CuratedManifestTool } from "../resource-references.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ServerContext } from "../server.js";
 import { createToolContext, registerTool, type ToolDef } from "./helpers.js";
@@ -109,7 +110,7 @@ export function curatedToolLoader(
 ) {
   const ctx = createToolContext(context);
   const known = new Set(["core", ...Object.values(optionalToolsets)]);
-  function load(enabled: Set<string>, live?:{known:Set<string>;available:Set<string>; requiredKeys:Set<string>; schemas:Map<string,Record<string,unknown>>}) {
+  function load(enabled: Set<string>, live?:{known:Set<string>;available:Set<string>; requiredKeys:Set<string>; schemas:Map<string,CuratedManifestTool>}) {
     for (const tool of TOOLS) {
       if(live?.known.has(tool.name) && !live.available.has(tool.name)) continue;
       const toolset = optionalToolsets[tool.name] ?? "core";

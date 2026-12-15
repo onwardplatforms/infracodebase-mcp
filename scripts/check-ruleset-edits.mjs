@@ -35,6 +35,9 @@ try {
     });
   const original = await read();
   assert.equal(original.structuredContent.title, "Original");
+  const slugRead = await client.callTool({name:"call_operation",arguments:{operation_id:"enterprise_rulesets.get",arguments:{enterprise_id,ruleset_slug:original.structuredContent.slug}}});
+  assert(!slugRead.isError,slugRead.content[0]?.text);
+  assert.equal(slugRead.structuredContent.id,ruleset_id);
   const originalTag = original.structuredContent.etag;
   assert.ok(originalTag);
   const concurrent = await fetch(
