@@ -385,14 +385,14 @@ function messageOf(err: unknown): string {
  * description, and annotations (from validation.ts) and wrap the handler with
  * the shared try/catch + JSON formatting.
  */
-export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext): void {
+export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext, requireRequestId=false): void {
   const annotations = TOOL_ANNOTATIONS[tool.name];
   server.registerTool(
     tool.name,
     {
       title: annotations.title,
       description: TOOL_DESCRIPTIONS[tool.name],
-      inputSchema: TOOL_SHAPES[tool.name],
+      inputSchema: requireRequestId ? {...TOOL_SHAPES[tool.name], request_id: TOOL_SHAPES.trigger_compliance_evaluation.request_id.unwrap()} : TOOL_SHAPES[tool.name],
       annotations,
     },
     (args: Args, extra: ToolExtra) => activeToolName.run(tool.name, async () => {
@@ -403,10 +403,11 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext)
           if (!chosen) throw new Error(NO_ENTERPRISE_CHOSEN);
           args = { ...args, enterprise_id: chosen };
         }
-        return asText(await tool.run(ctx, args, extra));
+        const value=await tool.run(ctx,args,extra);
+        return {...asText(value), ...(value !== null && typeof value==="object" && !Array.isArray(value) && {structuredContent:value as Record<string,unknown>}), ...(args.request_id && {_meta:{request_id:args.request_id}})};
       } catch (err) {
         markToolFailure(err);
-        return asError(err);
+        return {...asError(err), ...(args.request_id && {_meta:{request_id:args.request_id}})};
       }
     })
   );

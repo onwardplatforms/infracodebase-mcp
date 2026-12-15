@@ -293,7 +293,8 @@ export class InfracodebaseClient {
   // ---------------------------------------------------------------------------
 
   async getRulesetDetails(enterpriseId: string, rulesetId: string) {
-    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/rulesets/${rulesetId}`);
+    const {data,etag} = await this.callManifestResource("GET", `/enterprises/${encodeURIComponent(enterpriseId)}/rulesets/${encodeURIComponent(rulesetId)}`, {});
+    return etag ? {...data,etag} : data;
   }
 
   /**
@@ -353,16 +354,19 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     body: {
+      request_id?: string;
+      expected_commit_sha?: string;
       ref?: string;
       ruleset_id?: string;
       rule_id?: string;
       rule_ids?: string[];
     }
   ) {
+    const { request_id, ...payload } = body;
     return this.request<unknown>(
       "POST",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations`,
-      { body }
+      { body: payload, headers: request_id ? {"Idempotency-Key": request_id} : undefined }
     );
   }
 

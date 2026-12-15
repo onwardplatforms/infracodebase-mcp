@@ -174,7 +174,7 @@ export async function registerManifestTools(
   server: McpServer,
   client: InfracodebaseClient,
   registered: Set<string>,
-  curated: { known: Set<string>; load: (enabled: Set<string>) => void },
+  curated: { known: Set<string>; load: (enabled: Set<string>, live?:{known:Set<string>;available:Set<string>;requiredKeys:Set<string>}) => void },
 ) {
   let payload: unknown;
   let usingSnapshot = false;
@@ -229,7 +229,7 @@ export async function registerManifestTools(
     ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
   ]);
   function loadTools() {
-    curated.load(enabled);
+    curated.load(enabled, {known:new Set(snapshot.tools.map(t=>t.name)), available:new Set(usingSnapshot?[]:operations.map(o=>o.tool.name)), requiredKeys:new Set(operations.filter(o=>Array.isArray(o.tool.inputSchema.required) && o.tool.inputSchema.required.includes("request_id")).map(o=>o.tool.name))});
     for (const { tool, input, wireOutput, execute } of operations) {
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(tool.toolset)))
         continue;

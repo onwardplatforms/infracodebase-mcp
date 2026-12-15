@@ -285,6 +285,8 @@ export const TOOL_SHAPES = {
   },
 
   trigger_compliance_evaluation: {
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).describe("Choose this ID before starting and reuse it when retrying the same evaluation.").optional(),
+    expected_commit_sha: z.string().regex(/^[0-9a-f]{40}$/i).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ref: z
       .string()

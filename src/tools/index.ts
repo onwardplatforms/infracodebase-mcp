@@ -109,11 +109,12 @@ export function curatedToolLoader(
 ) {
   const ctx = createToolContext(context);
   const known = new Set(["core", ...Object.values(optionalToolsets)]);
-  function load(enabled: Set<string>) {
+  function load(enabled: Set<string>, live?:{known:Set<string>;available:Set<string>; requiredKeys:Set<string>}) {
     for (const tool of TOOLS) {
+      if(live?.known.has(tool.name) && !live.available.has(tool.name)) continue;
       const toolset = optionalToolsets[tool.name] ?? "core";
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(toolset))) continue;
-      registerTool(server, tool, ctx);
+      registerTool(server, tool, ctx, live?.requiredKeys.has(tool.name));
       registered.add(tool.name);
     }
   }
