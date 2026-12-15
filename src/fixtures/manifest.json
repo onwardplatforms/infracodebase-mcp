@@ -135,6 +135,103 @@
       }
     },
     {
+      "operation_id": "enterprise.domains.claim",
+      "name": "claim_sso_domain",
+      "description": "Claim a sign-in domain. Auto-join starts only after the Infracodebase team verifies ownership.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "domain",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_domain"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "auto_join_enabled": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "domain",
+          "auto_join_enabled",
+          "verified_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/settings/security/domains",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/domain": "domain"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "EnterpriseSsoDomain"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "roles.create",
       "name": "create_custom_role",
       "description": "Create a custom role using permissions you can grant. Reuse the request ID for retries.",
@@ -413,6 +510,129 @@
       }
     },
     {
+      "operation_id": "enterprise.sso_mappings.create",
+      "name": "create_sso_group_mapping",
+      "description": "Map a group to a role you can grant and optionally a team. Members receive access at sign-in.",
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "role_id",
+          "group_key",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_group_mapping"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "group_key",
+          "role_id",
+          "team_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/settings/security/group-mappings",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/role_id": "role_id",
+          "/team_id": "team_id",
+          "/group_key": "group_key"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "SsoGroupMapping"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "roles.delete",
       "name": "delete_custom_role",
       "description": "Delete a reviewed, unassigned custom role. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -517,6 +737,61 @@
         "path_args": {
           "eid": "enterprise_id",
           "tid": "team_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.sso_mappings.delete",
+      "name": "delete_sso_group_mapping",
+      "description": "Remove a reviewed group mapping. Members' access is recomputed at the next sign-in. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "mapping_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/settings/security/group-mappings/{mid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "mid": "mapping_id"
         },
         "query_args": {},
         "header_args": {
@@ -746,6 +1021,82 @@
           "200": {
             "body": "json",
             "schema": "Member"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.settings.get",
+      "name": "get_enterprise_settings",
+      "description": "Read the enterprise name, URL slug and ETag.",
+      "permission": "enterprise.settings.view",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "enterprise_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "slug",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/general",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseGeneralSettings"
           }
         }
       }
@@ -1124,6 +1475,188 @@
           "200": {
             "body": "json",
             "schema": "RoleDefinition"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.domains.get",
+      "name": "get_sso_domain",
+      "description": "Read one domain claim and its ETag.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "domain_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_domain"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "auto_join_enabled": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "domain",
+          "auto_join_enabled",
+          "verified_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/security/domains/{did}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "did": "domain_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseSsoDomain"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.sso_mappings.get",
+      "name": "get_sso_group_mapping",
+      "description": "Read the role and team placement applied to an identity provider group at sign-in.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "mapping_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_group_mapping"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "group_key",
+          "role_id",
+          "team_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/security/group-mappings/{mid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "mid": "mapping_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SsoGroupMapping"
           }
         }
       }
@@ -3045,6 +3578,260 @@
       }
     },
     {
+      "operation_id": "enterprise.domains.list",
+      "name": "list_sso_domains",
+      "description": "List this enterprise's claimed sign-in domains and their verification and auto-join settings.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "sso_domain"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "domain": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "auto_join_enabled": {
+                  "type": "boolean"
+                },
+                "verified_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "etag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "domain",
+                "auto_join_enabled",
+                "verified_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/security/domains",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseSsoDomains"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.sso_mappings.list",
+      "name": "list_sso_group_mappings",
+      "description": "List this enterprise's sign-in group mappings to roles and teams.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "sso_group_mapping"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "group_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "team_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "etag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "group_key",
+                "role_id",
+                "team_id",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/settings/security/group-mappings",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SsoGroupMappings"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "teams.workspaces.list",
       "name": "list_team_workspace_access",
       "description": "List this team's grants in visible workspaces.",
@@ -3390,6 +4177,61 @@
         "path_args": {
           "eid": "enterprise_id",
           "uid": "user_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.domains.delete",
+      "name": "remove_sso_domain",
+      "description": "Remove a reviewed domain claim. Existing members keep their membership. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "domain_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/settings/security/domains/{did}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "did": "domain_id"
         },
         "query_args": {},
         "header_args": {
@@ -3990,6 +4832,107 @@
       }
     },
     {
+      "operation_id": "enterprise.domains.update",
+      "name": "set_sso_domain_auto_join",
+      "description": "Enable or disable auto-join for a reviewed domain. Verification is required for new sign-ins to join.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "auto_join_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "domain_id",
+          "auto_join_enabled",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_domain"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "auto_join_enabled": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "domain",
+          "auto_join_enabled",
+          "verified_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/security/domains/{did}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "did": "domain_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/auto_join_enabled": "auto_join_enabled"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseSsoDomain"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "teams.workspaces.set",
       "name": "set_team_workspace_access",
       "description": "Assign a reviewed workspace role or pass null to remove the team's workspace access.",
@@ -4496,6 +5439,103 @@
       }
     },
     {
+      "operation_id": "enterprise.settings.update",
+      "name": "update_enterprise_settings",
+      "description": "Change the reviewed enterprise name or URL slug. Changing the slug changes its app URLs.",
+      "permission": "enterprise.settings.update",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9-]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "enterprise_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "slug",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/general",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/name": "name",
+          "/slug": "slug"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseGeneralSettings"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "teams.update",
       "name": "update_enterprise_team",
       "description": "Edit the name or description of the team you reviewed.",
@@ -4790,6 +5830,126 @@
           "200": {
             "body": "json",
             "schema": "TeamAccessChange"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.sso_mappings.update",
+      "name": "update_sso_group_mapping",
+      "description": "Change a reviewed mapping's role. Omit team_id to keep the current team or send null to clear it.",
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "mapping_id",
+          "role_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sso_group_mapping"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "group_key",
+          "role_id",
+          "team_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/settings/security/group-mappings/{mid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "mid": "mapping_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/role_id": "role_id",
+          "/team_id": "team_id"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SsoGroupMapping"
           }
         }
       }
@@ -77574,6 +78734,270 @@
       ],
       "additionalProperties": false
     },
+    "EnterpriseGeneralSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "enterprise_settings"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "name",
+        "slug",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "EnterpriseSsoDomains": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "sso_domain"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "domain": {
+                "type": "string",
+                "minLength": 1
+              },
+              "auto_join_enabled": {
+                "type": "boolean"
+              },
+              "verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "domain",
+              "auto_join_enabled",
+              "verified_at",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "EnterpriseSsoDomain": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "sso_domain"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "auto_join_enabled": {
+          "type": "boolean"
+        },
+        "verified_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "domain",
+        "auto_join_enabled",
+        "verified_at",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "SsoGroupMappings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "sso_group_mapping"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group_key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "team_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "group_key",
+              "role_id",
+              "team_id",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "SsoGroupMapping": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "sso_group_mapping"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "group_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "team_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "group_key",
+        "role_id",
+        "team_id",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "RolePage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -78536,5 +79960,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "bda441ce42eabecaca7f0a737810499cbb007db5b05a8b4bfe3d7af641c453bc"
+  "content_hash": "9f80b2a0b661e3993fcb860e2b26fd1d55e8b5dbcfb264128cc50d9cae241877"
 }
