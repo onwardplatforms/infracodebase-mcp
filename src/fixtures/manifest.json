@@ -135,6 +135,149 @@
       }
     },
     {
+      "operation_id": "roles.create",
+      "name": "create_custom_role",
+      "description": "Create a custom role using permissions you can grant. Reuse the request ID for retries.",
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "permissions": {
+            "minItems": 1,
+            "maxItems": 400,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "scope",
+          "name",
+          "description",
+          "permissions",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "role"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "built_in": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "description",
+          "scope",
+          "built_in",
+          "permissions",
+          "created_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/roles/{scope}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "scope": "scope"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/permissions": "permissions"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "RoleDefinition"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "teams.create",
       "name": "create_enterprise_team",
       "description": "Create a team with optional workspace grants. Reuse the request ID on retry.",
@@ -265,6 +408,70 @@
           "201": {
             "body": "json",
             "schema": "Team"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "roles.delete",
+      "name": "delete_custom_role",
+      "description": "Delete a reviewed, unassigned custom role. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "scope",
+          "role_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/roles/{scope}/{rid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "scope": "scope",
+          "rid": "role_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
           }
         }
       }
@@ -636,6 +843,121 @@
           "200": {
             "body": "json",
             "schema": "Team"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "roles.get",
+      "name": "get_role_definition",
+      "description": "Read role permissions and the ETag for a reviewed change.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "scope",
+          "role_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "role"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "built_in": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "description",
+          "scope",
+          "built_in",
+          "permissions",
+          "created_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/roles/{scope}/{rid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "scope": "scope",
+          "rid": "role_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RoleDefinition"
           }
         }
       }
@@ -2166,6 +2488,160 @@
       }
     },
     {
+      "operation_id": "roles.list",
+      "name": "list_roles",
+      "description": "List built-in and custom role definitions in one scope. Enterprise tokens cannot inspect role definitions.",
+      "permission": "self",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "custom_only": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "role"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "enterprise",
+                    "workspace"
+                  ]
+                },
+                "built_in": {
+                  "type": "boolean"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "created_at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "etag": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "description",
+                "scope",
+                "built_in",
+                "permissions",
+                "created_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/roles/{scope}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "scope": "scope"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor",
+          "custom_only": "custom_only"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RolePage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "teams.workspaces.list",
       "name": "list_team_workspace_access",
       "description": "List this team's grants in visible workspaces.",
@@ -2958,6 +3434,153 @@
           "200": {
             "body": "json",
             "schema": "TeamWorkspaceUpdate"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "roles.update",
+      "name": "update_custom_role",
+      "description": "Replace the reviewed role definition. Existing assignments use the new permissions immediately.",
+      "permission": "enterprise.members.roles.assign",
+      "toolset": "access",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "role_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "permissions": {
+            "minItems": 1,
+            "maxItems": 400,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "scope",
+          "role_id",
+          "name",
+          "description",
+          "permissions",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "role"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workspace"
+            ]
+          },
+          "built_in": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "description",
+          "scope",
+          "built_in",
+          "permissions",
+          "created_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/roles/{scope}/{rid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "scope": "scope",
+          "rid": "role_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/permissions": "permissions"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "RoleDefinition"
           }
         }
       }
@@ -56569,6 +57192,146 @@
       ],
       "additionalProperties": false
     },
+    "RolePage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "role"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "enterprise",
+                  "workspace"
+                ]
+              },
+              "built_in": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "name",
+              "description",
+              "scope",
+              "built_in",
+              "permissions",
+              "created_at",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "RoleDefinition": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "role"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "enterprise",
+            "workspace"
+          ]
+        },
+        "built_in": {
+          "type": "boolean"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "name",
+        "description",
+        "scope",
+        "built_in",
+        "permissions",
+        "created_at",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "TeamPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -57509,5 +58272,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "e0a971f89d107d46a8f1d9c98fe5c9ca555f29cb1404860b73ce94a3c851c38a"
+  "content_hash": "1e92c7c4533fa0cd8b0f8b16655d5b09ac1776ea1b5b5761ae1eb1137f850ca9"
 }
