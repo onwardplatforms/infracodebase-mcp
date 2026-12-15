@@ -18,8 +18,23 @@ try {
  const p=await callTool("publish_workflow_version",version);assert(p.published);
  const work={...ref,workspace_id:target.workspace_id};
  const original=await callTool("get_workspace_workflow_attachment",work);
+ const catalog=async()=>{
+   let cursor;
+   do {
+     const page=await callTool("list_workspace_workflow_attachments",{...target,limit:10,...(cursor && {cursor})});
+     const row=page.data.find(entry=>entry.id===w.id);
+     if(row)return row;
+     cursor=page.next_cursor;
+   }while(cursor);
+   throw Error("The authored workflow is missing from its workspace catalog");
+ };
+ const available=await catalog();
+ assert.equal(available.etag,original.etag);
+ assert.equal(available.workspace_enabled,false);
+ assert.equal(available.published_version.id,v.id);
  const attached=await callTool("set_workspace_workflow_attachment",{...work,etag:original.etag,version_id:v.id,enabled:true});
  assert.equal(attached.version_id,v.id);
+ const pinned=await catalog();assert.equal(pinned.pinned_version.id,v.id);assert.equal(pinned.etag,attached.etag);
  const updated=await callTool("get_workflow_definition",ref);
  const stale=await client.callTool({name:"edit_workflow_definition",arguments:{...ref,etag:w.etag,name:"Old version"}});
  assert(stale.isError);assert.notEqual(updated.etag,w.etag);

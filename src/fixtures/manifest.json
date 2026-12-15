@@ -55557,6 +55557,21 @@
             "type": "string",
             "const": "workflow_settings"
           },
+          "id": {
+            "type": "string"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "added_by": {
+            "type": "string"
+          },
+          "added_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
           "workflow_id": {
             "type": "string"
           },
@@ -55572,6 +55587,11 @@
         },
         "required": [
           "object",
+          "id",
+          "enterprise_id",
+          "added_by",
+          "added_at",
+          "updated_at",
           "workflow_id",
           "enabled",
           "required",
@@ -55813,6 +55833,37 @@
             "type": "string",
             "const": "workflow_attachment"
           },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "updated_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "enabled",
+                  "created_at",
+                  "updated_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "workflow_id": {
             "type": "string"
           },
@@ -55837,6 +55888,7 @@
         },
         "required": [
           "object",
+          "setting",
           "workflow_id",
           "workspace_id",
           "enabled",
@@ -57599,6 +57651,249 @@
           "200": {
             "body": "json",
             "schema": "WorkflowVersionPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workflows.attachments.list",
+      "name": "list_workspace_workflow_attachments",
+      "description": "List enterprise-enabled workflows available to a workspace, including optional workflows it has not attached. Compare the pinned and published versions before changing an attachment. Requires the workspace.workflows.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
+      "next": "search_operations",
+      "permission": "workspace.workflows.view",
+      "toolset": "workflows",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "enterprise_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "enterprise_id",
+            "description": "Use the enterprise slug instead of enterprise_id."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "workspace_workflow"
+                },
+                "etag": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enterprise_required": {
+                  "type": "boolean"
+                },
+                "enterprise_enabled": {
+                  "type": "boolean"
+                },
+                "workspace_enabled": {
+                  "type": "boolean"
+                },
+                "workspace_setting_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "blocked_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "latest_version": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pinned_version": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "published_version": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "etag",
+                "id",
+                "slug",
+                "name",
+                "description",
+                "enterprise_required",
+                "enterprise_enabled",
+                "workspace_enabled",
+                "workspace_setting_id",
+                "blocked_reason",
+                "latest_version",
+                "pinned_version",
+                "published_version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/workflows",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "cursor": "cursor",
+          "limit": "limit"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceWorkflowCatalog"
           }
         }
       }
@@ -62355,6 +62650,37 @@
             "type": "string",
             "const": "workflow_attachment"
           },
+          "setting": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "updated_at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "enabled",
+                  "created_at",
+                  "updated_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "workflow_id": {
             "type": "string"
           },
@@ -62379,6 +62705,7 @@
         },
         "required": [
           "object",
+          "setting",
           "workflow_id",
           "workspace_id",
           "enabled",
@@ -62475,6 +62802,21 @@
             "type": "string",
             "const": "workflow_settings"
           },
+          "id": {
+            "type": "string"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "added_by": {
+            "type": "string"
+          },
+          "added_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
           "workflow_id": {
             "type": "string"
           },
@@ -62490,6 +62832,11 @@
         },
         "required": [
           "object",
+          "id",
+          "enterprise_id",
+          "added_by",
+          "added_at",
+          "updated_at",
           "workflow_id",
           "enabled",
           "required",
@@ -84337,6 +84684,21 @@
           "type": "string",
           "const": "workflow_settings"
         },
+        "id": {
+          "type": "string"
+        },
+        "enterprise_id": {
+          "type": "string"
+        },
+        "added_by": {
+          "type": "string"
+        },
+        "added_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
         "workflow_id": {
           "type": "string"
         },
@@ -84352,10 +84714,184 @@
       },
       "required": [
         "object",
+        "id",
+        "enterprise_id",
+        "added_by",
+        "added_at",
+        "updated_at",
         "workflow_id",
         "enabled",
         "required",
         "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceWorkflowCatalog": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "workspace_workflow"
+              },
+              "etag": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "enterprise_required": {
+                "type": "boolean"
+              },
+              "enterprise_enabled": {
+                "type": "boolean"
+              },
+              "workspace_enabled": {
+                "type": "boolean"
+              },
+              "workspace_setting_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blocked_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "latest_version": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pinned_version": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "published_version": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "etag",
+              "id",
+              "slug",
+              "name",
+              "description",
+              "enterprise_required",
+              "enterprise_enabled",
+              "workspace_enabled",
+              "workspace_setting_id",
+              "blocked_reason",
+              "latest_version",
+              "pinned_version",
+              "published_version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
       ],
       "additionalProperties": false
     },
@@ -84366,6 +84902,37 @@
         "object": {
           "type": "string",
           "const": "workflow_attachment"
+        },
+        "setting": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "enabled",
+                "created_at",
+                "updated_at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "workflow_id": {
           "type": "string"
@@ -84391,6 +84958,7 @@
       },
       "required": [
         "object",
+        "setting",
         "workflow_id",
         "workspace_id",
         "enabled",
@@ -96073,5 +96641,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "6d978976644f1d0b0b34992ec1c391b3a7fb0736d886459ec42aa9fde5f9d653"
+  "content_hash": "a1874ded1640a7e94bdd65eca9874a162b84343a37ef16db788c60a27dd6f18c"
 }
