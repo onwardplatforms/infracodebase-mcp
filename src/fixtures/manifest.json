@@ -22959,6 +22959,186 @@
       }
     },
     {
+      "operation_id": "connectors.connections.configure",
+      "name": "configure_connector_connection",
+      "description": "Save declared write-only credentials and verify the reviewed connection. Omitted credentials retain their values. Per-user connections can be enabled without shared credentials.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "credentials": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "configured_secret_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oauth_app_configured": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "connector_id",
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "required",
+          "workflow_only",
+          "status",
+          "tested_at",
+          "allowed_auth_methods",
+          "shared_fallback",
+          "enabled_surfaces",
+          "configured_secret_keys",
+          "config_fields_set",
+          "oauth_app_configured",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/connectors/{cid}/credentials",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/credentials": "credentials"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorConnection"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connections.personal.connect",
       "name": "connect_personal_tool",
       "description": "Open the selected enterprise's tool in your Connections page to authorize it. OAuth consent takes place in your browser.",
@@ -23175,6 +23355,283 @@
           "200": {
             "body": "json",
             "schema": "VcsProviderHandoff"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.custom.create",
+      "name": "create_custom_connector",
+      "description": "Create a remote HTTP or SSE connector and its first instance. Credentials are write-only. When supplied, verify them before installation; otherwise the instance starts disabled.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "http",
+                  "sse"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "headers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 8192
+                }
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "credential_fields": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "placeholder": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "docUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "sensitive": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "required": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "default": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "key",
+                "label"
+              ]
+            }
+          },
+          "credentials": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "name",
+          "config",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "custom_connector"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "sse",
+              "unsupported"
+            ]
+          },
+          "endpoint_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "header_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential_fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "sensitive": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "required",
+                "sensitive"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "slug",
+          "name",
+          "description",
+          "transport",
+          "endpoint_origin",
+          "header_names",
+          "credential_fields",
+          "image_url",
+          "etag",
+          "connection_id",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/connectors/custom",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/config": "config",
+          "/credential_fields": "credential_fields",
+          "/credentials": "credentials",
+          "/image_url": "image_url"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "CreatedCustomConnector"
           }
         }
       }
@@ -23906,6 +24363,171 @@
       }
     },
     {
+      "operation_id": "connectors.connections.disable",
+      "name": "disable_connector_connection",
+      "description": "Disable an installed connection and clear its previous verification and tool catalog. Stored credentials remain available for reconnecting.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "configured_secret_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oauth_app_configured": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "connector_id",
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "required",
+          "workflow_only",
+          "status",
+          "tested_at",
+          "allowed_auth_methods",
+          "shared_fallback",
+          "enabled_surfaces",
+          "configured_secret_keys",
+          "config_fields_set",
+          "oauth_app_configured",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/connectors/{cid}/disable",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorConnection"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connections.personal.disconnect",
       "name": "disconnect_personal_tool",
       "description": "Disconnect one of your delegated tool accounts after confirmation. Use the ETag you reviewed. The external provider may retain its own authorization. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -24054,6 +24676,118 @@
           "200": {
             "body": "json",
             "schema": "DisconnectedPersonalVcsAccount"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.custom.discover",
+      "name": "discover_custom_connector_tools",
+      "description": "Probe a prospective remote HTTP or SSE connector for its advertised tool names and descriptions. The probe uses placeholder credentials and makes no installation.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "http",
+                  "sse"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "headers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 8192
+                }
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "config"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "connected",
+          "tools"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/connectors/custom/discover",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/config": "config"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CustomConnectorDiscovery"
           }
         }
       }
@@ -24447,6 +25181,124 @@
       }
     },
     {
+      "operation_id": "connectors.settings.get",
+      "name": "get_connector_settings",
+      "description": "Read an installed connection’s authentication, surfaces, required state and original ETag. Instance configuration values remain private.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "description",
+          "required",
+          "allowed_auth_methods",
+          "enabled_surfaces",
+          "shared_fallback",
+          "config_fields_set",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/{cid}/settings",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorPolicy"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connectors.workflow_access.get",
       "name": "get_connector_workflow_access",
       "description": "Review workflow-only access, allowed workflows and the published steps that use this connection.",
@@ -24585,6 +25437,146 @@
           "200": {
             "body": "json",
             "schema": "ConnectorWorkflowAccess"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.custom.get",
+      "name": "get_custom_connector",
+      "description": "Review an enterprise-owned connector, its endpoint origin, header names and credential fields. Secret values and URL paths stay private.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connector_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "custom_connector"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "sse",
+              "unsupported"
+            ]
+          },
+          "endpoint_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "header_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential_fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "sensitive": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "required",
+                "sensitive"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "slug",
+          "name",
+          "description",
+          "transport",
+          "endpoint_origin",
+          "header_names",
+          "credential_fields",
+          "image_url",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/connectors/custom/{tid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "connector_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CustomConnector"
           }
         }
       }
@@ -27204,6 +28196,226 @@
       }
     },
     {
+      "operation_id": "connectors.connections.refresh",
+      "name": "refresh_connector_status",
+      "description": "Recheck the reviewed connection and persist its verification status. Personal callers use their own delegated grant where available.",
+      "permission": "enterprise.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "workflow_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tested_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "configured_secret_keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "oauth_app_configured": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "connector_id",
+          "slug",
+          "name",
+          "description",
+          "enabled",
+          "required",
+          "workflow_only",
+          "status",
+          "tested_at",
+          "allowed_auth_methods",
+          "shared_fallback",
+          "enabled_surfaces",
+          "configured_secret_keys",
+          "config_fields_set",
+          "oauth_app_configured",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/connectors/{cid}/status/refresh",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorConnection"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.connections.remove",
+      "name": "remove_connector_connection",
+      "description": "Remove an installed connection, its credentials and workflow grants. Removing the last instance also deletes its enterprise-owned custom template. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/connectors/{cid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connectors.oauth_app.remove",
       "name": "remove_connector_oauth_app",
       "description": "Remove the reviewed enterprise-owned OAuth app and revert to the provider default where supported. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -29445,6 +30657,439 @@
           "200": {
             "body": "json",
             "schema": "AgentToolSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.settings.update",
+      "name": "update_connector_settings",
+      "description": "Update an installed connection’s name, required state, authentication methods, surfaces or declared instance fields. Send the ETag from get_connector_settings. Changed instance identity requires users to reconnect.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 280
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "allowed_auth_methods": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "enabled_surfaces": {
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "config": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "connector_settings"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "allowed_auth_methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "enabled_surfaces": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "shared_fallback": {
+            "type": "boolean"
+          },
+          "config_fields_set": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grants_invalidated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "description",
+          "required",
+          "allowed_auth_methods",
+          "enabled_surfaces",
+          "shared_fallback",
+          "config_fields_set",
+          "etag",
+          "grants_invalidated"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/connectors/{cid}/settings",
+        "path_args": {
+          "eid": "enterprise_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/required": "required",
+          "/allowed_auth_methods": "allowed_auth_methods",
+          "/enabled_surfaces": "enabled_surfaces",
+          "/shared_fallback": "shared_fallback",
+          "/config": "config"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ConnectorSettings"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connectors.custom.update",
+      "name": "update_custom_connector",
+      "description": "Update an enterprise-owned remote connector using the version reviewed. Omitted fields keep their saved values.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connector_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "http",
+                  "sse"
+                ]
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "headers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 8192
+                }
+              }
+            },
+            "required": [
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "credential_fields": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "placeholder": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "docUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "sensitive": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "required": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "default": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "key",
+                "label"
+              ]
+            }
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connector_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "custom_connector"
+          },
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "sse",
+              "unsupported"
+            ]
+          },
+          "endpoint_origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "header_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credential_fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "sensitive": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "required",
+                "sensitive"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "slug",
+          "name",
+          "description",
+          "transport",
+          "endpoint_origin",
+          "header_names",
+          "credential_fields",
+          "image_url",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/connectors/custom/{tid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "tid": "connector_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/config": "config",
+          "/credential_fields": "credential_fields",
+          "/image_url": "image_url"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CustomConnector"
           }
         }
       }
@@ -83327,6 +84972,376 @@
       ],
       "additionalProperties": false
     },
+    "ConnectorPolicy": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_settings"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "allowed_auth_methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "enabled_surfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shared_fallback": {
+          "type": "boolean"
+        },
+        "config_fields_set": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "name",
+        "description",
+        "required",
+        "allowed_auth_methods",
+        "enabled_surfaces",
+        "shared_fallback",
+        "config_fields_set",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "ConnectorSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "connector_settings"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "allowed_auth_methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "enabled_surfaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shared_fallback": {
+          "type": "boolean"
+        },
+        "config_fields_set": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "etag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grants_invalidated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "name",
+        "description",
+        "required",
+        "allowed_auth_methods",
+        "enabled_surfaces",
+        "shared_fallback",
+        "config_fields_set",
+        "etag",
+        "grants_invalidated"
+      ],
+      "additionalProperties": false
+    },
+    "CustomConnectorDiscovery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "connected",
+        "tools"
+      ],
+      "additionalProperties": false
+    },
+    "CustomConnector": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "custom_connector"
+        },
+        "id": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "http",
+            "sse",
+            "unsupported"
+          ]
+        },
+        "endpoint_origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "header_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "credential_fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "sensitive": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "required",
+              "sensitive"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "image_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "slug",
+        "name",
+        "description",
+        "transport",
+        "endpoint_origin",
+        "header_names",
+        "credential_fields",
+        "image_url",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "CreatedCustomConnector": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "custom_connector"
+        },
+        "id": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "http",
+            "sse",
+            "unsupported"
+          ]
+        },
+        "endpoint_origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "header_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "credential_fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "sensitive": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "required",
+              "sensitive"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "image_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        },
+        "connection_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "slug",
+        "name",
+        "description",
+        "transport",
+        "endpoint_origin",
+        "header_names",
+        "credential_fields",
+        "image_url",
+        "etag",
+        "connection_id",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
     "EnterpriseModelSettings": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -84473,5 +86488,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "114402fbcfc035c8b5adfc07a264e29e6d92b3bbab6619fd1529e6a91203ae5b"
+  "content_hash": "dad19a700e311c9598f03f882d7b547b80a829ca2b0f7b3f36aff0087c6eaf34"
 }
