@@ -398,11 +398,13 @@ export class InfracodebaseClient {
   }
 
   /** Active exceptions and open requests for a workspace. */
-  async listComplianceExceptions(enterpriseId: string, workspaceId: string) {
-    return this.request<{ data: unknown[] }>(
-      "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`
-    );
+  async listComplianceExceptions(enterpriseId:string,workspaceId:string,page?:{limit?:number;cursor?:string}) {
+    const query=new URLSearchParams();
+    if(page?.limit)query.set("limit",String(page.limit));
+    if(page?.cursor)query.set("cursor",page.cursor);
+    const suffix=query.size?"?"+query:"";
+    return this.request<{data:unknown[];has_more?:boolean;next_cursor?:string|null}>("GET",
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`+suffix);
   }
 
   /**
@@ -414,6 +416,7 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     body: {
+      request_id?:string;
       rule_id: string;
       type: "risk_acceptance" | "not_applicable";
       justification: string;
@@ -423,13 +426,15 @@ export class InfracodebaseClient {
       mode?: "request" | "grant";
     }
   ) {
+    const {request_id,...payload}=body;
     return this.request<{
       rule_id: string;
       rule_title: string;
       state: "active" | "pending";
       request_number: number | null;
     }>("POST", `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`, {
-      body,
+      body:payload,
+      ...(request_id && {headers:{"Idempotency-Key":request_id}}),
     });
   }
 

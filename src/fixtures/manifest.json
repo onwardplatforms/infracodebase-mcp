@@ -404,7 +404,8 @@
     {
       "operation_id": "enterprise.tokens.revoke",
       "name": "revoke_enterprise_token",
-      "description": "Revoke an enterprise token and all its secret versions.",
+      "description": "Revoke an enterprise token and all its secret versions. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "enterprise.tokens.manage",
       "toolset": "access",
       "annotations": {
@@ -452,7 +453,8 @@
     {
       "operation_id": "me.grants.revoke",
       "name": "revoke_oauth_grant",
-      "description": "Revoke an OAuth grant you own, ending the client’s access and refresh tokens.",
+      "description": "Revoke an OAuth grant you own, ending the client’s access and refresh tokens. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "self",
       "toolset": "access",
       "annotations": {
@@ -494,7 +496,8 @@
     {
       "operation_id": "me.tokens.revoke",
       "name": "revoke_personal_token",
-      "description": "Revoke one of your personal access tokens and all its secret versions.",
+      "description": "Revoke one of your personal access tokens and all its secret versions. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "self",
       "toolset": "access",
       "annotations": {
@@ -1132,6 +1135,59 @@
           "200": {
             "body": "json",
             "schema": "AuditSearchPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.exceptions.approve",
+      "name": "approve_compliance_exception",
+      "description": "Approve an open compliance exception request for a rule. The enterprise may require personal confirmation.",
+      "permission": "workspace.compliance.approve",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "rule_id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/exceptions/{rule_id}/approve",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rule_id": "rule_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
           }
         }
       }
@@ -2807,6 +2863,67 @@
       }
     },
     {
+      "operation_id": "compliance.exceptions.reject",
+      "name": "reject_compliance_exception",
+      "description": "Reject an open request with a reason visible to its requester.",
+      "permission": "workspace.compliance.approve",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "rule_id",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/exceptions/{rule_id}/reject",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rule_id": "rule_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/reason": "reason"
+        },
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.policy_conflicts.reopen",
       "name": "reopen_enterprise_policy_conflict",
       "description": "Reopen a dismissed enterprise policy conflict for review.",
@@ -3252,6 +3369,60 @@
           "202": {
             "body": "json",
             "schema": "ComplianceEvaluation"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.exceptions.revoke",
+      "name": "revoke_compliance_exception",
+      "description": "Revoke an active exception so the rule is enforced again. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.compliance.approve",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "rule_id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/exceptions/{rule_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "rule_id": "rule_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
           }
         }
       }
@@ -3820,6 +3991,194 @@
       }
     },
     {
+      "operation_id": "compliance.exceptions.list",
+      "name": "list_compliance_exceptions",
+      "description": "List active exceptions and open requests for one workspace. Pass next_cursor to continue.",
+      "permission": "workspace.compliance.view",
+      "toolset": "core",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "rule_title": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "risk_acceptance",
+                    "not_applicable",
+                    "forced_fail"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "stale",
+                    "pending"
+                  ]
+                },
+                "justification": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requested_by": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "email"
+                  ],
+                  "additionalProperties": false
+                },
+                "request_number": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "rule_id",
+                "rule_title",
+                "type",
+                "state",
+                "justification",
+                "expires_at",
+                "requested_by",
+                "request_number",
+                "created_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/exceptions",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "ComplianceExceptionPage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.evaluations.findings",
       "name": "list_compliance_findings",
       "description": "Read findings, score and exceptions for an evaluation. Use latest for the most recent completed evaluation.",
@@ -4258,6 +4617,155 @@
           "200": {
             "body": "json",
             "schema": "SearchPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.exceptions.submit",
+      "name": "submit_compliance_exceptions",
+      "description": "Request an exception or grant one with approval authority. Supply the justification and a request ID chosen before the first attempt.",
+      "permission": "workspace.compliance.manage",
+      "toolset": "core",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "risk_acceptance",
+              "not_applicable"
+            ]
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "expires_in_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "default": "request",
+            "type": "string",
+            "enum": [
+              "request",
+              "grant"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "rule_id",
+          "type",
+          "justification",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "pending"
+            ]
+          },
+          "request_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_title",
+          "state",
+          "request_number"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/exceptions",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/rule_id": "rule_id",
+          "/type": "type",
+          "/justification": "justification",
+          "/expires_in_days": "expires_in_days",
+          "/branch": "branch",
+          "/evaluation_id": "evaluation_id",
+          "/mode": "mode"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "ComplianceExceptionSubmitResult"
+          },
+          "202": {
+            "body": "json",
+            "schema": "ComplianceExceptionSubmitResult"
           }
         }
       }
@@ -6893,7 +7401,8 @@
     {
       "operation_id": "webhooks.delete",
       "name": "delete_webhook_endpoint",
-      "description": "Delete a webhook endpoint and stop delivery to its URL.",
+      "description": "Delete a webhook endpoint and stop delivery to its URL. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
       "annotations": {
@@ -10147,7 +10656,8 @@
     {
       "operation_id": "context.files.delete",
       "name": "delete_workspace_context_file",
-      "description": "Remove a file from shared workspace Context.",
+      "description": "Remove a file from shared workspace Context. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "workspace.docs.manage",
       "toolset": "workspace_admin",
       "annotations": {
@@ -10201,7 +10711,8 @@
     {
       "operation_id": "context.links.delete",
       "name": "delete_workspace_context_link",
-      "description": "Remove a link from shared workspace Context.",
+      "description": "Remove a link from shared workspace Context. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "workspace.docs.manage",
       "toolset": "workspace_admin",
       "annotations": {
@@ -10255,7 +10766,8 @@
     {
       "operation_id": "workspace_groups.delete",
       "name": "delete_workspace_group",
-      "description": "Delete a workspace group. Its workspaces stay in the enterprise and become ungrouped.",
+      "description": "Delete a workspace group. Its workspaces stay in the enterprise and become ungrouped. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
       "permission": "enterprise.settings.update",
       "toolset": "workspace_admin",
       "annotations": {
@@ -12149,6 +12661,172 @@
     }
   ],
   "schemas": {
+    "ComplianceExceptionPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule_title": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "risk_acceptance",
+                  "not_applicable",
+                  "forced_fail"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "stale",
+                  "pending"
+                ]
+              },
+              "justification": {
+                "type": "string"
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requested_by": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email"
+                ],
+                "additionalProperties": false
+              },
+              "request_number": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "rule_id",
+              "rule_title",
+              "type",
+              "state",
+              "justification",
+              "expires_at",
+              "requested_by",
+              "request_number",
+              "created_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "ComplianceExceptionSubmitResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_title": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "active",
+            "pending"
+          ]
+        },
+        "request_number": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rule_id",
+        "rule_title",
+        "state",
+        "request_number"
+      ],
+      "additionalProperties": false
+    },
     "ContextFilePage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -17000,5 +17678,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "36ae2d2fdc5cad6713f68160b2a7cb771c296c77b09588d430836b9316a27eb6"
+  "content_hash": "74c8e9d0d6edde15c81ad51437c7dbde0749a0a647e060df2b9d7610a5c97b00"
 }

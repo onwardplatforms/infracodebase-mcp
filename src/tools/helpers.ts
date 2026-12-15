@@ -391,7 +391,7 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext,
     tool.name,
     {
       title: annotations.title,
-      description: TOOL_DESCRIPTIONS[tool.name],
+      description: TOOL_DESCRIPTIONS[tool.name] + (annotations.destructiveHint ? " Show the change to the user and obtain their explicit confirmation before calling this tool." : ""),
       inputSchema: requireRequestId ? {...TOOL_SHAPES[tool.name], request_id: TOOL_SHAPES.trigger_compliance_evaluation.request_id.unwrap()} : TOOL_SHAPES[tool.name],
       annotations,
     },

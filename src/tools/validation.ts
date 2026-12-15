@@ -338,11 +338,13 @@ export const TOOL_SHAPES = {
   },
 
   list_compliance_exceptions: {
+    limit:z.number().int().min(1).max(100).optional(),cursor:z.string().max(512).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ...enterpriseHint,
   },
 
   submit_compliance_exceptions: {
+    request_id:z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before submitting. Retry the same ordered batch with this ID to recover the original decisions."),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     exceptions: z
       .array(
