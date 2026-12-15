@@ -10267,6 +10267,142 @@
       }
     },
     {
+      "operation_id": "enterprise.secrets.create",
+      "name": "create_enterprise_secret",
+      "description": "Create a write-only enterprise secret. Its value is never returned.",
+      "permission": "enterprise.secrets.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,254}$"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 131072
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "key",
+          "value",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/secrets",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/key": "key",
+          "/value": "value",
+          "/description": "description",
+          "/expires_at": "expires_at"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "webhooks.create",
       "name": "create_webhook_endpoint",
       "description": "Register an HTTPS destination and its event types. Store the signing secret returned at creation.",
@@ -10416,6 +10552,80 @@
       }
     },
     {
+      "operation_id": "enterprise.secrets.delete",
+      "name": "delete_enterprise_secret",
+      "description": "Delete a enterprise secret after confirming with the user. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "enterprise.secrets.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "secret_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "DeletedSecret"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "webhooks.delete",
       "name": "delete_webhook_endpoint",
       "description": "Delete a webhook endpoint and stop delivery to its URL. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -10460,6 +10670,114 @@
         "success": {
           "204": {
             "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.secrets.get",
+      "name": "get_enterprise_secret",
+      "description": "Read enterprise secret metadata and its current ETag.",
+      "permission": "enterprise.secrets.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "secret_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretMetadata"
           }
         }
       }
@@ -10579,6 +10897,149 @@
           "200": {
             "body": "json",
             "schema": "WebhookEndpoint"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.secrets.list",
+      "name": "list_enterprise_secrets",
+      "description": "List enterprise secret names and metadata. Values are write-only.",
+      "permission": "enterprise.secrets.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "secret"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value_set": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "last_rotated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "key",
+                "description",
+                "value_set",
+                "created_at",
+                "updated_at",
+                "last_rotated_at",
+                "expires_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/secrets",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretPage"
           }
         }
       }
@@ -11085,6 +11546,139 @@
           "200": {
             "body": "json",
             "schema": "WebhookSigningSecret"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprise.secrets.update",
+      "name": "update_enterprise_secret",
+      "description": "Replace the enterprise secret value or edit its metadata using the version you reviewed.",
+      "permission": "enterprise.secrets.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 131072
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "secret_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/value": "value",
+          "/description": "description",
+          "/expires_at": "expires_at"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretMetadata"
           }
         }
       }
@@ -17780,6 +18374,148 @@
       }
     },
     {
+      "operation_id": "workspace.secrets.create",
+      "name": "create_workspace_secret",
+      "description": "Create a write-only workspace secret. Its value is never returned.",
+      "permission": "workspace.secrets.manage",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,254}$"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 131072
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "key",
+          "value",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/secrets",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/key": "key",
+          "/value": "value",
+          "/description": "description",
+          "/expires_at": "expires_at"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "context.files.delete",
       "name": "delete_workspace_context_file",
       "description": "Remove a file from shared workspace Context. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -17933,6 +18669,86 @@
         "success": {
           "204": {
             "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.secrets.delete",
+      "name": "delete_workspace_secret",
+      "description": "Delete a workspace secret after confirming with the user. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.secrets.manage",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "secret_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/workspaces/{wid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "DeletedSecret"
           }
         }
       }
@@ -18515,6 +19331,120 @@
       }
     },
     {
+      "operation_id": "workspace.secrets.get",
+      "name": "get_workspace_secret",
+      "description": "Read workspace secret metadata and its current ETag.",
+      "permission": "workspace.secrets.view",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "secret_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "context.files.list",
       "name": "list_workspace_context_files",
       "description": "List shared workspace Context files and their tags. Pass next_cursor to continue.",
@@ -18975,6 +19905,155 @@
           "200": {
             "body": "json",
             "schema": "WorkspaceGroupList"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.secrets.list",
+      "name": "list_workspace_secrets",
+      "description": "List workspace secret names and metadata. Values are write-only.",
+      "permission": "workspace.secrets.view",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "secret"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value_set": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "last_rotated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "key",
+                "description",
+                "value_set",
+                "created_at",
+                "updated_at",
+                "last_rotated_at",
+                "expires_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/secrets",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretPage"
           }
         }
       }
@@ -19581,6 +20660,145 @@
       }
     },
     {
+      "operation_id": "workspace.secrets.update",
+      "name": "update_workspace_secret",
+      "description": "Replace the workspace secret value or edit its metadata using the version you reviewed.",
+      "permission": "workspace.secrets.manage",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "secret_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 131072
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "secret_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value_set": {
+            "type": "boolean",
+            "const": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "last_rotated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "description",
+          "value_set",
+          "created_at",
+          "updated_at",
+          "last_rotated_at",
+          "expires_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/workspaces/{wid}/secrets/{id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "id": "secret_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/value": "value",
+          "/description": "description",
+          "/expires_at": "expires_at"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "context.files.create",
       "name": "upload_workspace_context_file",
       "description": "Upload a file to shared workspace Context. Supply the original filename, MIME type and base64-encoded bytes. Use the same request ID to recover the original receipt.",
@@ -19787,6 +21005,172 @@
     }
   ],
   "schemas": {
+    "SecretPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "secret"
+              },
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value_set": {
+                "type": "boolean",
+                "const": true
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "last_rotated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "etag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "key",
+              "description",
+              "value_set",
+              "created_at",
+              "updated_at",
+              "last_rotated_at",
+              "expires_at",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "SecretMetadata": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "secret"
+        },
+        "id": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value_set": {
+          "type": "boolean",
+          "const": true
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "last_rotated_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "key",
+        "description",
+        "value_set",
+        "created_at",
+        "updated_at",
+        "last_rotated_at",
+        "expires_at",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "DeletedSecret": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "deleted": {
+          "type": "boolean",
+          "const": true
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deleted",
+        "id"
+      ],
+      "additionalProperties": false
+    },
     "AgentPoolStatus": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -27670,5 +29054,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "66410f5ec53988aed016cfcbb3e39583888fef3e6ba4243c15c4f33d7e3923bd"
+  "content_hash": "e908c006d85ab3bd7890a8f60e6b0f99c1f739b61705649768990b8985664b21"
 }
