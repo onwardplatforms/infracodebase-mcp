@@ -45,6 +45,7 @@ try {
     {
       method: "PATCH",
       headers: {
+        "sec-fetch-site": "same-origin",
         "Content-Type": "application/json",
         "If-Match": originalTag,
       },

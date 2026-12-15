@@ -47709,11 +47709,18 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 255
           },
           "description": {
-            "type": "string",
-            "maxLength": 10000
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tags": {
             "type": "array",
@@ -96640,5 +96647,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "81116409642b72201356d723a1b314dd8333c4653b379f7e5375ba18a686ccc9"
+  "content_hash": "a9ec6f4f5bca1109e87dc1baa7a39035b02baa6e066449f15812772adc39e1ab"
 }
