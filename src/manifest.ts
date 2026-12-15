@@ -121,7 +121,8 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
     : undefined;
   async function execute(raw: Args) {
     const keyField=tool.binding.header_args["Idempotency-Key"];
-    const requestId=keyField?(raw[keyField]??randomUUID()):undefined;
+    const required=Array.isArray(tool.inputSchema.required)&&tool.inputSchema.required.includes(keyField);
+    const requestId=keyField?(raw[keyField]??(required?undefined:randomUUID())):undefined;
     try {
       const args = input.parse(keyField?{...raw,[keyField]:requestId}:raw) as Args;
       const { path, headers, body } = bind(tool, args);

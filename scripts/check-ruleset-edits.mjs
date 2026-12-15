@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -54,12 +55,12 @@ try {
   });
   assert(!enable.isError);
   const create=(extra={})=>client.callTool({name:"create_enterprise_ruleset",arguments:{enterprise_id,title:"Paired replay",...extra}});
-  const created=await create();
-  assert(!created.isError);
-  const requestId=created._meta.request_id;
-  assert.ok(requestId);
+  const requestId=randomUUID();
+  await create({request_id:requestId}); // The caller lost this response after the mutation committed.
   const replay=await create({request_id:requestId});
-  assert.equal(replay.structuredContent.id,created.structuredContent.id);
+  assert(!replay.isError);
+  assert.equal(replay._meta.request_id,requestId);
+  assert.equal(replay.structuredContent.title,"Paired replay");
   const mismatch=await create({request_id:requestId,title:"A different request"});
   assert.equal(mismatch.structuredContent.code,"idempotency_key_reused");
   const edit = (title, etag) =>
