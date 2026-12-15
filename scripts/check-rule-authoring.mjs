@@ -1,0 +1,18 @@
+import {Client} from "@modelcontextprotocol/sdk/client/index.js";
+import {StdioClientTransport} from "@modelcontextprotocol/sdk/client/stdio.js";
+import assert from "node:assert/strict";
+const client=new Client({name:"rule-authoring-acceptance",version:"1"});
+try {
+  await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js"],
+    env:{...process.env,INFRACODEBASE_TOOLSETS:"ruleset_authoring",INFRACODEBASE_MCP_ANALYTICS:"0",INFRACODEBASE_OTEL_ENABLED:"0"},stderr:"ignore"}));
+  const call=async(name,args)=>{const response=await client.callTool({name,arguments:args});assert(!response.isError,response.content[0]?.text);return response.structuredContent;};
+  const target={enterprise_id:process.env.TEST_EID,ruleset_id:process.env.TEST_RID};
+  const initial=(await call("list_enterprise_rules",target)).data[0];
+  const ref={...target,rule_id:initial.id};
+  const proposed=await call("update_enterprise_rule",{...ref,etag:initial.etag,title:"Policy change awaiting review"});
+  assert.equal(proposed.outcome,"submitted");assert(proposed.review_id);
+  const read=await call("get_enterprise_rule",ref);assert.notEqual(read.title,"Policy change awaiting review");assert.notEqual(read.etag,initial.etag);
+  const stale=await client.callTool({name:"update_enterprise_rule",arguments:{...ref,etag:initial.etag,title:"Outdated change"}});
+  assert(stale.isError);
+  const policy=await call("list_enterprise_rule_policies",ref);assert.equal(policy.rule_id,initial.id);
+} finally {await client.close();}
