@@ -34428,6 +34428,95 @@
       }
     },
     {
+      "operation_id": "work.tasks.publish",
+      "name": "publish_work_pull_request",
+      "description": "Open a draft pull request for a reviewed Work task. Publication requires a completed change and compliance evidence for this exact revision.",
+      "permission": "workspace.content.edit",
+      "toolset": "work",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "conversation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "conversation_id",
+          "task_id",
+          "expected_sha"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/work/conversations/{tid}/tasks/{task_id}/pull-request",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "tid": "conversation_id",
+          "task_id": "task_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/expected_sha": "expected_sha"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PublishedWorkChange"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "work.runs.retry",
       "name": "retry_work_run",
       "description": "Retry your stopped Work run in its original conversation.",
@@ -45876,7 +45965,7 @@
           "branch": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           }
         },
         "required": [
@@ -46318,7 +46407,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "type": "string",
@@ -46350,7 +46439,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "anyOf": [
@@ -47813,6 +47902,122 @@
           "200": {
             "body": "json",
             "schema": "WorkspaceGitDiff"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.git.remote",
+      "name": "get_workspace_git_remote",
+      "description": "Read the current remote branch and optional merge target from the connected provider. Keep the ETag and remote SHA before pushing, pulling or opening a pull request.",
+      "permission": "workspace.content.view",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "local_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch",
+          "local_sha",
+          "remote_sha",
+          "base_branch",
+          "base_sha",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/remote",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "base_branch": "base_branch"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitRemote"
           }
         }
       }
@@ -51448,6 +51653,136 @@
       }
     },
     {
+      "operation_id": "workspace.git.pull_request",
+      "name": "open_workspace_pull_request",
+      "description": "Open a pull request from the published checkout branch to the reviewed base. If the branch already has a matching open request, return it. Draft is the default.",
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 32000
+          },
+          "draft": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "title",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "head_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "draft": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "number",
+          "url",
+          "head_sha",
+          "head_branch",
+          "base_branch",
+          "draft"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/pull-requests",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/base_branch": "base_branch",
+          "/title": "title",
+          "/body": "body",
+          "/draft": "draft"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspacePullRequest"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspaces.properties.preview",
       "name": "preview_workspace_property_values",
       "description": "Preview which rulesets a workspace gains or loses before changing saved values.",
@@ -51646,6 +51981,232 @@
       }
     },
     {
+      "operation_id": "workspace.git.pull",
+      "name": "pull_workspace_git_branch",
+      "description": "Pull the reviewed remote commit into a clean checkout. Select the current branch or merge target. A divergent history requires the explicit merge strategy.",
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "source": {
+            "default": "branch",
+            "type": "string",
+            "enum": [
+              "branch",
+              "base"
+            ]
+          },
+          "strategy": {
+            "default": "fast_forward",
+            "type": "string",
+            "enum": [
+              "fast_forward",
+              "merge"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "commit_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "source_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "source_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch",
+          "commit_sha",
+          "source_branch",
+          "source_sha",
+          "changed",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/pull",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/base_branch": "base_branch",
+          "/source": "source",
+          "/strategy": "strategy"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitPull"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.git.push",
+      "name": "push_workspace_git_branch",
+      "description": "Push the reviewed local commit to its matching remote branch. Supply the original remote SHA, or null for a new branch. Divergent history is refused.",
+      "permission": "workspace.content.edit",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "etag": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "remote_sha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "remote_sha",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "commit_sha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          }
+        },
+        "required": [
+          "branch",
+          "commit_sha"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/git/push",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "idempotency_key"
+        },
+        "body_args": {
+          "/base_branch": "base_branch",
+          "/remote_sha": "remote_sha"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGitPush"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace.git.untag",
       "name": "remove_workspace_git_tag",
       "description": "Remove one local tag after reviewing its commit and the workspace status. Show the change to the user and obtain their explicit confirmation before calling this tool.",
@@ -51672,7 +52233,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "type": "string",
@@ -51704,7 +52265,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "anyOf": [
@@ -52390,7 +52951,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "type": "string",
@@ -52422,7 +52983,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 240
+            "maxLength": 1024
           },
           "commit_sha": {
             "anyOf": [
@@ -53896,6 +54457,171 @@
       ],
       "additionalProperties": false
     },
+    "WorkspaceGitRemote": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "local_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remote_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "base_branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "base_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "local_sha",
+        "remote_sha",
+        "base_branch",
+        "base_sha",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceGitPull": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "source_branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "source_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "commit_sha",
+        "source_branch",
+        "source_sha",
+        "changed",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceGitPush": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      },
+      "required": [
+        "branch",
+        "commit_sha"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspacePullRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "head_branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "base_branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "draft": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "number",
+        "url",
+        "head_sha",
+        "head_branch",
+        "base_branch",
+        "draft"
+      ],
+      "additionalProperties": false
+    },
     "WorkspaceGitChange": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -53963,7 +54689,7 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 240
+          "maxLength": 1024
         },
         "commit_sha": {
           "anyOf": [
@@ -65965,6 +66691,20 @@
       ],
       "additionalProperties": false
     },
+    "PublishedWorkChange": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
     "WorkGitHistory": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -71073,5 +71813,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "91603e7b9e578060297718e858cbbf6a9df75e7deff83f006e0ecb7f22ef7071"
+  "content_hash": "8ae6d2c9e4cc284f721e2590782d7771d177d22558002f71ad6917b05eb36455"
 }
