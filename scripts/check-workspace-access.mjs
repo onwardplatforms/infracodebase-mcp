@@ -10,6 +10,27 @@ for (const name of [
 ]) {
   assert(process.env[name], "Set " + name + " using the paired workspace fixture");
 }
+// Optional compatibility check against a pinned, separately installed release.
+if (process.env.PREVIOUS_MCP_BIN) {
+  const previous = new Client({ name: "published-package-acceptance", version: "1" });
+  try {
+    await previous.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [process.env.PREVIOUS_MCP_BIN],
+      env: { ...process.env, INFRACODEBASE_MCP_ANALYTICS: "0", INFRACODEBASE_OTEL_ENABLED: "0" },
+      stderr: "ignore",
+    }));
+    assert((await previous.listTools()).tools.some(tool => tool.name === "list_workspaces"));
+    const result = await previous.callTool({ name: "list_workspaces", arguments: { enterprise_id: process.env.TEST_EID } });
+    assert(!result.isError, result.content[0].text);
+    const page = JSON.parse(result.content[0].text);
+    assert.deepEqual(page.data.map(item => item.id).sort(), process.env.TEST_IDS.split(",").sort());
+    assert.equal(page.truncated, false);
+    console.log("Published package listed exactly the authorized workspaces.");
+  } finally {
+    await previous.close();
+  }
+}
 const client = new Client({ name: "paired-acceptance", version: "1" });
 try {
   await client.connect(
