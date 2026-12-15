@@ -21131,6 +21131,79 @@
       }
     },
     {
+      "operation_id": "connections.personal.connect",
+      "name": "connect_personal_tool",
+      "description": "Open the selected enterprise's tool in your Connections page to authorize it. OAuth consent takes place in your browser.",
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "browser_action"
+          },
+          "code": {
+            "type": "string",
+            "const": "user_action_required"
+          },
+          "action_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "object",
+          "code",
+          "action_url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/me/connections/connect",
+        "path_args": {},
+        "query_args": {
+          "enterprise_id": "enterprise_id"
+        },
+        "header_args": {},
+        "body_args": {
+          "/slug": "slug"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PersonalConnectionHandoff"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "vcs.providers.connect",
       "name": "connect_vcs_provider",
       "description": "Open the signed-in provider setup page for this enterprise. A person reviews credentials and provider consent in the browser.",
@@ -21934,6 +22007,83 @@
       }
     },
     {
+      "operation_id": "connections.personal.disconnect",
+      "name": "disconnect_personal_tool",
+      "description": "Disconnect one of your delegated tool accounts after confirmation. Use the ETag you reviewed. The external provider may retain its own authorization. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "disconnected_personal_connection"
+          },
+          "id": {
+            "type": "string"
+          },
+          "local_credential_removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "local_credential_removed"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/me/connections/{grant_id}",
+        "path_args": {
+          "grant_id": "grant_id"
+        },
+        "query_args": {
+          "enterprise_id": "enterprise_id"
+        },
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "DisconnectedPersonalConnection"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.secrets.get",
       "name": "get_enterprise_secret",
       "description": "Read enterprise secret metadata and its current ETag.",
@@ -22391,6 +22541,146 @@
           "200": {
             "body": "json",
             "schema": "SecretPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connections.personal.list",
+      "name": "list_personal_connections",
+      "description": "Page through your delegated tool accounts in the selected enterprise or your active enterprise. Includes your older unbound grants.",
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "personal_connection"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "account": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "ERROR"
+                  ]
+                },
+                "last_used_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "slug",
+                "name",
+                "provider",
+                "account",
+                "status",
+                "last_used_at",
+                "created_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/connections",
+        "path_args": {},
+        "query_args": {
+          "enterprise_id": "enterprise_id",
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PersonalConnectionPage"
           }
         }
       }
@@ -50937,6 +51227,139 @@
     }
   ],
   "schemas": {
+    "PersonalConnectionPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "personal_connection"
+              },
+              "id": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "ERROR"
+                ]
+              },
+              "last_used_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "etag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "slug",
+              "name",
+              "provider",
+              "account",
+              "status",
+              "last_used_at",
+              "created_at",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalConnectionHandoff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "browser_action"
+        },
+        "code": {
+          "type": "string",
+          "const": "user_action_required"
+        },
+        "action_url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "object",
+        "code",
+        "action_url"
+      ],
+      "additionalProperties": false
+    },
+    "DisconnectedPersonalConnection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "disconnected_personal_connection"
+        },
+        "id": {
+          "type": "string"
+        },
+        "local_credential_removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "local_credential_removed"
+      ],
+      "additionalProperties": false
+    },
     "VcsConnectionPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -67550,5 +67973,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "e3e0a3664959cf0e9f5eaaf7c7b9065f6cc6c1cbf31b580ce969dc6b60a051ce"
+  "content_hash": "b42f2227f397da84114385a6ca14b06a1b2a3a23e793b074c8ee2ad45549dcd9"
 }
