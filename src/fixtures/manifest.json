@@ -22550,6 +22550,122 @@
       }
     },
     {
+      "operation_id": "modules.import",
+      "name": "import_workspace_module",
+      "description": "Import a repository your connected account can read as an approved module. Repository files hydrate on first use.",
+      "permission": "enterprise.modules.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2048
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "path",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slug"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MODULE",
+              "TEMPLATE"
+            ]
+          },
+          "webhook_confirmed": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspace",
+          "kind",
+          "webhook_confirmed",
+          "warning"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/modules/import",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/connection_id": "connection_id",
+          "/path": "path",
+          "/name": "name"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "CatalogImport"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.secrets.list",
       "name": "list_enterprise_secrets",
       "description": "List enterprise secret names and metadata. Values are write-only.",
@@ -48755,6 +48871,122 @@
       }
     },
     {
+      "operation_id": "templates.import",
+      "name": "import_workspace_template",
+      "description": "Import a repository your connected account can read as a reusable workspace template. Repository files hydrate on first use.",
+      "permission": "enterprise.templates.manage",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2048
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "path",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slug"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MODULE",
+              "TEMPLATE"
+            ]
+          },
+          "webhook_confirmed": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspace",
+          "kind",
+          "webhook_confirmed",
+          "warning"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/templates/import",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/connection_id": "connection_id",
+          "/path": "path",
+          "/name": "name"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "CatalogImport"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace.repository.link",
       "name": "link_workspace_to_repo",
       "description": "Connect a repository. To replace a connection, send the ETag from the earlier repository review. Unpublished local work must be saved and pushed first.",
@@ -54197,6 +54429,51 @@
     }
   ],
   "schemas": {
+    "CatalogImport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "slug"
+          ],
+          "additionalProperties": false
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "MODULE",
+            "TEMPLATE"
+          ]
+        },
+        "webhook_confirmed": {
+          "type": "boolean"
+        },
+        "warning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "workspace",
+        "kind",
+        "webhook_confirmed",
+        "warning"
+      ],
+      "additionalProperties": false
+    },
     "PersonalVcsAccountPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -71813,5 +72090,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "8ae6d2c9e4cc284f721e2590782d7771d177d22558002f71ad6917b05eb36455"
+  "content_hash": "de4d5d6e74a45fbb2e68fcfe90790daa3c8a3c814a28461bbf9d60a9a8dc60d8"
 }
