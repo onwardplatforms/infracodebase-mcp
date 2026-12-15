@@ -595,6 +595,7 @@ export const TOOL_SHAPES = {
       .describe("Version-control connection ID from list_vcs_connections."),
     repo_path: repoPath(""),
     branch: branchToLink,
+    etag: z.string().optional().describe("ETag from the repository you reviewed. Required to replace an existing link."),
     ...enterpriseHint,
   },
 

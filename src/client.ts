@@ -583,13 +583,16 @@ export class InfracodebaseClient {
       connection_id: string;
       path: string;
       branch: string;
+      etag?: string;
     }
   ) {
+    const { etag, ...body } = params;
     return this.request<unknown>(
       "PUT",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/repository`,
       {
-        body: params,
+        body,
+        ...(etag && { headers: { "If-Match": etag } }),
       }
     );
   }

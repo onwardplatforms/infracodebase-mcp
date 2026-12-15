@@ -46567,6 +46567,61 @@
       }
     },
     {
+      "operation_id": "workspace.repository.unlink",
+      "name": "disconnect_workspace_repository",
+      "description": "Disconnect the reviewed repository after saving workspace edits and Git history. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "workspace.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/workspaces/{wid}/repository",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.properties.usage",
       "name": "get_enterprise_property_usage",
       "description": "Page through the workspaces or rulesets using a property. Results follow your workspace scope.",
@@ -47440,6 +47495,202 @@
       }
     },
     {
+      "operation_id": "workspace.repository.get",
+      "name": "get_workspace_repository",
+      "description": "Read a connected repository and the ETag for a reviewed change.",
+      "permission": "workspace.content.view",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warning": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "path",
+          "name",
+          "branch",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/repository",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "LinkedRepository"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.repository.state",
+      "name": "get_workspace_repository_state",
+      "description": "Review the current connection or unlinked state before connecting, replacing or disconnecting a repository.",
+      "permission": "workspace.content.view",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "repository": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "warning": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "path",
+                  "name",
+                  "branch"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disconnected": {
+            "type": "boolean"
+          },
+          "webhook_setup": {
+            "type": "string",
+            "enum": [
+              "not_linked",
+              "app_managed",
+              "registered",
+              "needs_repair"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "disconnected",
+          "webhook_setup",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/repository/state",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceRepositoryState"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace.secrets.get",
       "name": "get_workspace_secret",
       "description": "Read workspace secret metadata and its current ETag.",
@@ -47549,6 +47800,114 @@
           "200": {
             "body": "json",
             "schema": "SecretMetadata"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace.repository.link",
+      "name": "link_workspace_to_repo",
+      "description": "Connect a repository. To replace a connection, send the ETag from the earlier repository review. Unpublished local work must be saved and pushed first.",
+      "permission": "workspace.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "connection_id",
+          "path",
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warning": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "path",
+          "name",
+          "branch",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/workspaces/{wid}/repository",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/connection_id": "connection_id",
+          "/path": "path",
+          "/branch": "branch"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "LinkedRepository"
           }
         }
       }
@@ -51763,6 +52122,106 @@
         "object",
         "id",
         "local_credential_removed"
+      ],
+      "additionalProperties": false
+    },
+    "LinkedRepository": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "path",
+        "name",
+        "branch",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceRepositoryState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repository": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "warning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "path",
+                "name",
+                "branch"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disconnected": {
+          "type": "boolean"
+        },
+        "webhook_setup": {
+          "type": "string",
+          "enum": [
+            "not_linked",
+            "app_managed",
+            "registered",
+            "needs_repair"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "disconnected",
+        "webhook_setup",
+        "etag"
       ],
       "additionalProperties": false
     },
@@ -68379,5 +68838,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "cd053f360c34d4a9d4f14676adb35c431e7f7466e4063b53ca5bfaf7f288cccb"
+  "content_hash": "b85554ef2378f6e2a19a3b607757fc4c56980fdb60d88e6a1c329f8410995b38"
 }
