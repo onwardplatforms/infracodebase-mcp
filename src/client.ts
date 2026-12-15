@@ -319,12 +319,15 @@ export class InfracodebaseClient {
    * With `branch`, rows carry `evaluated_on_branch` from that branch's latest
    * visible check and the response adds a `branch` block naming the evaluation.
    */
-  async listWorkspaceRulesets(enterpriseId: string, workspaceId: string, branch?: string) {
-    return this.request<{ data: Array<unknown>; branch?: unknown }>(
-      "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/rulesets` +
-        (branch ? `?branch=${encodeURIComponent(branch)}` : "")
-    );
+  async listWorkspaceRulesets(enterpriseId: string, workspaceId: string, branch?: string, page?:{cursor?:string;limit?:number;tag?:string}) {
+    const query=new URLSearchParams();
+    if(branch)query.set("branch",branch);
+    if(page?.cursor)query.set("cursor",page.cursor);
+    if(page?.limit)query.set("limit",String(page.limit));
+    if(page?.tag)query.set("tag",page.tag);
+    return this.request<{data:unknown[]; branch?:unknown; next_cursor?:string|null}>("GET",
+      `/enterprises/${encodeURIComponent(enterpriseId)}/workspaces/${encodeURIComponent(workspaceId)}/rulesets`+(query.size?"?"+query:""));
+
   }
 
   // ---------------------------------------------------------------------------

@@ -220,6 +220,9 @@ export const TOOL_SHAPES = {
   },
 
   list_workspace_rulesets: {
+    cursor:z.string().min(1).optional(),
+    limit:z.number().int().min(1).max(100).optional(),
+    tag:z.string().optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     branch: z
       .string()

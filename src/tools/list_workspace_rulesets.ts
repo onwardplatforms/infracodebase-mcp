@@ -20,7 +20,8 @@ export const listWorkspaceRulesets: ToolDef = {
     const result = (await ctx.client.listWorkspaceRulesets(
       enterpriseId,
       a.workspace_id,
-      detected.branch ?? undefined
+      detected.branch ?? undefined,
+      ...(a.cursor || a.tag || a.limit ? [{cursor:a.cursor,tag:a.tag,limit:a.limit}] : [])
     )) as Record<string, unknown>;
     return { ...result, ...branchReport(detected) };
   },
