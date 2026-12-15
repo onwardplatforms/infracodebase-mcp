@@ -83,6 +83,7 @@ describe("manifest negotiation", () => {
       ),
     );
     const denial = await call();
+    expect(denial.content[0].text).toContain("https://example.test/run");
     expect(denial.structuredContent.remedy.kind).toBe("approve_in_product");
     s.client.callManifestResource.mockResolvedValue({ status: 204, data: undefined, etag: null });
     expect(await call()).toMatchObject({ content: [{ type: "text", text: "Completed." }] });

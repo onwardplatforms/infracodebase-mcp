@@ -14,5 +14,12 @@ try {
   const read=await call("get_enterprise_rule",ref);assert.notEqual(read.title,"Policy change awaiting review");assert.notEqual(read.etag,initial.etag);
   const stale=await client.callTool({name:"update_enterprise_rule",arguments:{...ref,etag:initial.etag,title:"Outdated change"}});
   assert(stale.isError);
+  const group={enterprise_id:target.enterprise_id,review_id:proposed.review_id};
+  const page=await call("list_enterprise_ruleset_reviews",{enterprise_id:target.enterprise_id});
+  assert(page.data.some(r=>r.id===group.review_id));
+  const review=await call("get_enterprise_ruleset_review",group);
+  assert.equal(review.changes[0].title,"Policy change awaiting review");
+  const pending=await client.callTool({name:"decide_enterprise_ruleset_review",arguments:{...group,etag:review.etag,decision:"approve",reason:"Paired MCP acceptance"}});
+  assert(pending.isError);assert.match(JSON.stringify(pending.content),/agent_proposal=/);
   const policy=await call("list_enterprise_rule_policies",ref);assert.equal(policy.rule_id,initial.id);
 } finally {await client.close();}

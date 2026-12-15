@@ -752,6 +752,15 @@ function hintFor(
   authKind: "oauth" | "legacy_token"
 ): string | null {
   const origin = instanceOrigin(baseUrl);
+  if (status === 403 && body.code === "approval_requires_person") {
+    const remedy = body.remedy;
+    if (remedy && typeof remedy === "object" && "kind" in remedy &&
+        remedy.kind === "approve_in_product" && "action_url" in remedy &&
+        typeof remedy.action_url === "string" && URL.canParse(remedy.action_url)) {
+      const url = new URL(remedy.action_url);
+      if (["https:", "http:"].includes(url.protocol)) return "Review the proposal at " + url.href;
+    }
+  }
   if (status === 401) {
     return authKind === "oauth"
       ? `Your login is no longer valid. Run \`infracodebase login --api-url ${baseUrl}\` to reconnect.`
