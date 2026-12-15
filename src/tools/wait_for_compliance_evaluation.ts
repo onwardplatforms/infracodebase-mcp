@@ -122,22 +122,23 @@ export function createWaitForComplianceEvaluation(options: WaitOptions = {}): To
       // From here on, ask for this run by id so a newer run on the branch
       // does not replace the one the user is waiting on.
       const ref = evaluation.id ?? a.ref;
+      const supportsWait=!!ref&&typeof evaluation.lifecycle==="string";
+      const enterpriseId=supportsWait?await ctx.getEnterpriseForWorkspace(a.workspace_id,a.enterprise_id):undefined;
       let polls = 0;
-      while (now() < deadline) {
-        await sleep(Math.min(intervalMs, deadline - now()), signal);
-        if (signal?.aborted) return withNext(evaluation, now() - started, CANCELLED_NEXT);
-        polls += 1;
-        const elapsed = Math.round((now() - started) / 1000);
-        await reportProgress(
-          extra,
-          polls,
-          `Compliance evaluation ${evaluation.status} after ${elapsed}s`
-        );
-        evaluation = (await getComplianceEvaluation.run(ctx, {
-          workspace_id: a.workspace_id,
-          ref,
-          enterprise_id: a.enterprise_id,
-        })) as Evaluation;
+      while(now()<deadline){
+        if(!supportsWait)await sleep(Math.min(intervalMs,deadline-now()),signal);
+        if(signal?.aborted)return withNext(evaluation,now()-started,CANCELLED_NEXT);
+        await reportProgress(extra,++polls,`Compliance evaluation ${evaluation.status} after ${Math.round((now()-started)/1000)}s`);
+        if(supportsWait&&enterpriseId&&ref){
+          const seconds=Math.min(30,Math.floor((deadline-now())/1000));
+          if(seconds<1)break;
+          const before=now();
+          try{evaluation=await ctx.client.getComplianceEvaluation(enterpriseId,a.workspace_id,ref,undefined,{seconds,signal}) as Evaluation;}
+          catch(error){if(signal?.aborted)return withNext(evaluation,now()-started,CANCELLED_NEXT);throw error;}
+          if(!isDone(evaluation)&&now()-before<500)await sleep(Math.min(500,deadline-now()),signal);
+        }else{
+          evaluation=await getComplianceEvaluation.run(ctx,{workspace_id:a.workspace_id,ref,enterprise_id:a.enterprise_id}) as Evaluation;
+        }
         if (isDone(evaluation)) return finished(evaluation, now() - started);
       }
       return withNext(evaluation, now() - started, CAP_NEXT);

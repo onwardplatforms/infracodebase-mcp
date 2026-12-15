@@ -809,6 +809,23 @@
             "type": "string",
             "minLength": 1
           },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "coverage_status": {
             "type": [
               "string",
@@ -963,6 +980,8 @@
         },
         "required": [
           "id",
+          "lifecycle",
+          "status_reason",
           "commit_sha",
           "branch",
           "trigger",
@@ -2930,6 +2949,23 @@
           "definition_digest": {
             "type": "string"
           },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -4135,6 +4171,8 @@
           "slug",
           "workflow_version",
           "definition_digest",
+          "lifecycle",
+          "status_reason",
           "status",
           "outcome",
           "sequence",
@@ -4333,6 +4371,23 @@
           "type": "string",
           "minLength": 1
         },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "coverage_status": {
           "type": [
             "string",
@@ -4487,6 +4542,8 @@
       },
       "required": [
         "id",
+        "lifecycle",
+        "status_reason",
         "commit_sha",
         "branch",
         "trigger",
@@ -5562,6 +5619,23 @@
         },
         "definition_digest": {
           "type": "string"
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
           "type": "string",
@@ -6768,6 +6842,8 @@
         "slug",
         "workflow_version",
         "definition_digest",
+        "lifecycle",
+        "status_reason",
         "status",
         "outcome",
         "sequence",
@@ -6849,5 +6925,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "7d0ab0d88de919c4cd2f5bfc94586192716088c8cb07316669ab83c13fe79f0b"
+  "content_hash": "60df91df05be021bf3895a5dbf46ddc7f45ca39db9e166d40ffc57a0660362d8"
 }

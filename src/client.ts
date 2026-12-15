@@ -90,6 +90,7 @@ export class InfracodebaseClient {
       capture?: (response:Response)=>void;
       /** The endpoint answers 204 with no body (approve, reject, revoke). */
       noContent?: boolean;
+      signal?:AbortSignal;
       /** Override the client's request timeout for this one call. */
       timeoutMs?: number;
     }
@@ -113,7 +114,7 @@ export class InfracodebaseClient {
               "User-Agent": `@infracodebase/mcp/${VERSION}`,
             },
             body: options?.body ? JSON.stringify(options.body) : undefined,
-            signal: AbortSignal.timeout(timeoutMs),
+            signal: options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs),
           });
         } catch (err) {
           if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
@@ -328,14 +329,16 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     ref?: string,
-    branch?: string
+    branch?: string,
+    wait?:{seconds:number;signal?:AbortSignal}
   ) {
+    const seconds=wait&&Math.min(30,Math.max(0,Math.floor((this.requestTimeoutMs-1000)/1000)),wait.seconds);
     const path = ref
-      ? `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/${ref}`
+      ? `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/${encodeURIComponent(ref)}`+(seconds?`?wait=${seconds}`:"")
       : `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/latest` +
         (branch ? `?branch=${encodeURIComponent(branch)}` : "");
 
-    return this.request<unknown>("GET", path);
+    return this.request<unknown>("GET", path, {signal:wait?.signal});
   }
 
   /**
