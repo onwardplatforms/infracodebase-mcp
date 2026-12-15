@@ -36,7 +36,7 @@ const variants = baseline
   : [["candidate", candidate]];
 const host = fork(join(app, "scripts/serve-agent-eval.ts"), [], {
   cwd: app,
-  execArgv: ["--env-file-if-exists=.env", "--require", "tsx/cjs"],
+  execArgv: ["--env-file-if-exists=.env", "--import", "tsx"],
   stdio: ["ignore", "ignore", "inherit", "ipc"],
 });
 let next = 0;
@@ -210,8 +210,10 @@ async function trial(plan, url) {
         /rate.limit|usage.limit|hit your limit|out of.*usage|quota|limit.*reset/i.test(diagnostic)
       )
         result.host_error = "rate_limit";
-      else if (/budget|max.turns/i.test(diagnostic)) result.host_error = "budget_or_turn_limit";
-      else if (
+      else if (/budget|max.turns/i.test(diagnostic)) {
+        delete result.host_error;
+        result.outcome = "budget_or_turn_limit";
+      } else if (
         /invalid.api.key|authentication|log in|not logged|unauthorized|sign in/i.test(diagnostic)
       )
         result.host_error = "authentication";
@@ -267,7 +269,18 @@ try {
       throw Error("Fixture host failed to start");
     }),
   ]);
-  const catalog = governanceTasks(await seed());
+  const probe = await seed();
+  const response = await fetch(
+    url + "/enterprises/" + probe.enterprise.id + "/workspaces/" + probe.workspaces[0].id,
+    {
+      headers: { Authorization: "Bearer " + probe.personas.owner.token },
+    },
+  );
+  assert(
+    response.ok && response.headers.get("etag"),
+    "The fixture API must return an authorized, versioned workspace before running model trials.",
+  );
+  const catalog = governanceTasks(probe);
   assert(
     catalog.length >= 50 &&
       catalog.length <= 100 &&

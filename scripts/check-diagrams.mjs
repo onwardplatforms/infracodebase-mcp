@@ -10,7 +10,12 @@ import assert from "node:assert/strict";
 const root = await mkdtemp(join(tmpdir(), "icb-diagram-"));
 const client = new Client(
   { name: "diagram-acceptance", version: "1" },
-  { capabilities: { roots: {} } },
+  {
+    capabilities: {
+      roots: {},
+      extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } },
+    },
+  },
 );
 client.setRequestHandler(ListRootsRequestSchema, async () => ({
   roots: [{ uri: pathToFileURL(root).href }],
@@ -97,6 +102,36 @@ try {
   const uri = tool._meta.ui.resourceUri;
   const resource = await client.readResource({ uri });
   assert(resource.contents[0].text.includes("ui/notifications/tool-result"));
+  const plain = new Client(
+    { name: "image-only-client", version: "1" },
+    { capabilities: { roots: {} } },
+  );
+  plain.setRequestHandler(ListRootsRequestSchema, async () => ({
+    roots: [{ uri: pathToFileURL(root).href }],
+  }));
+  try {
+    await plain.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ["dist/index.js"],
+        env: {
+          ...process.env,
+          INFRACODEBASE_TOOLSETS: "diagrams",
+          INFRACODEBASE_MCP_ANALYTICS: "0",
+          INFRACODEBASE_OTEL_ENABLED: "0",
+        },
+        stderr: "ignore",
+      }),
+    );
+    const list = await plain.listTools();
+    assert.equal(list.tools.find((t) => t.name === "show_local_diagram")._meta?.ui, undefined);
+    const fallback = await plain.callTool({ name: "show_local_diagram", arguments: target });
+    assert(!fallback.isError);
+    assert(fallback.content.some((c) => c.type === "image" && c.mimeType === "image/png"));
+    assert(fallback.structuredContent.web_url.endsWith("diagram=.infracodebase%2Fstorage.json"));
+  } finally {
+    await plain.close();
+  }
   console.log(
     "Created, rendered, revised and protected a local diagram through the stdio package.",
   );

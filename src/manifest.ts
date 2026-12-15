@@ -1,8 +1,12 @@
-import { registerDiagramView, registerLocalDiagrams } from "./local-diagrams.js";
+import {
+  diagramResourceUri,
+  registerDiagramView,
+  registerLocalDiagrams,
+} from "./local-diagrams.js";
 import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, withAgentSession,type InfracodebaseClient } from "./client.js";
+import { ApiError, withAgentSession, type InfracodebaseClient } from "./client.js";
 import snapshot from "./fixtures/manifest.json" with { type: "json" };
 import { VERSION } from "./version.js";
 
@@ -20,11 +24,12 @@ const manifestTool = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]*$/),
   description: z.string(),
   toolset: z.string().min(1),
+  view_id: z.string().optional(),
   inputSchema: z.record(z.string(), z.unknown()),
   outputSchema: z.record(z.string(), z.unknown()).optional(),
   annotations: z.object({
     readOnlyHint: z.boolean(),
-    openWorldHint:z.boolean().optional(),
+    openWorldHint: z.boolean().optional(),
     destructiveHint: z.boolean().optional(),
     idempotentHint: z.boolean().optional(),
   }),
@@ -140,8 +145,31 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       };
       if (success.body === "empty")
         return { content: [{ type: "text" as const, text: "Completed." }], _meta: meta };
-      const data = { ...result.data, ...(result.etag && { etag: result.etag }) };
+      const data: Record<string, unknown> = {
+        ...result.data,
+        ...(result.etag && { etag: result.etag }),
+      };
       output?.parse(data);
+      if (
+        tool.operation_id === "diagrams.render" &&
+        typeof data.data === "string" &&
+        (data.mime_type === "image/png" || data.mime_type === "image/svg+xml")
+      ) {
+        return {
+          structuredContent: { ...data, diagram: args.diagram, path: args.path },
+          content: [
+            {
+              type: "text" as const,
+              text:
+                typeof data.web_url === "string"
+                  ? "Open the rendered diagram: " + data.web_url
+                  : "Rendered the diagram.",
+            },
+            { type: "image" as const, mimeType: data.mime_type, data: data.data },
+          ],
+          _meta: meta,
+        };
+      }
       return {
         structuredContent: data,
         content: [{ type: "text" as const, text: JSON.stringify(data) }],
@@ -239,11 +267,42 @@ export async function registerManifestTools(
   const supportsDiagrams = ["diagrams.render", "diagrams.validate", "diagrams.layout"].every((id) =>
     operations.some((o) => o.tool.operation_id === id),
   );
-  if (supportsDiagrams) registerDiagramView(server);
+  const shipsView =
+    !usingSnapshot &&
+    supportsDiagrams &&
+    operations.some(
+      (o) => o.tool.operation_id === "diagrams.render" && o.tool.view_id === "architecture_diagram",
+    );
+  const views = new Set<ReturnType<McpServer["registerTool"]>>();
+  if (shipsView) {
+    registerDiagramView(server);
+    const previous = server.server?.oninitialized;
+    if (server.server)
+      server.server.oninitialized = () => {
+        previous?.();
+        attachViews();
+      };
+  }
+  function attachViews() {
+    const cap = server.server?.getClientCapabilities()?.extensions?.["io.modelcontextprotocol/ui"];
+    if (
+      !cap ||
+      !("mimeTypes" in cap) ||
+      !Array.isArray(cap.mimeTypes) ||
+      !cap.mimeTypes.includes("text/html;profile=mcp-app")
+    )
+      return;
+    for (const entry of views) entry.update({ _meta: { ui: { resourceUri: diagramResourceUri } } });
+    views.clear();
+  }
   const enabled = new Set([
     "core",
     ...(process.env.INFRACODEBASE_TOOLSETS ?? "").split(",").map((s) => s.trim()),
   ]);
+  // Curated tools supply the context, setup, compliance and workflow entries in
+  // the default catalog. These two generated tools complete it alongside the
+  // three discovery controls. Other core operations remain callable by ID.
+  const defaultThinTools = new Set(["search", "check_permissions"]);
   function loadTools() {
     curated.load(enabled, {
       known: new Set(snapshot.tools.map((t) => t.name)),
@@ -259,9 +318,14 @@ export async function registerManifestTools(
       ),
     });
     for (const { tool, input, wireOutput, execute } of operations) {
-      if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(tool.toolset)))
+      if (
+        registered.has(tool.name) ||
+        (!enabled.has("all") &&
+          (!enabled.has(tool.toolset) ||
+            (tool.toolset === "core" && !defaultThinTools.has(tool.name))))
+      )
         continue;
-      server.registerTool(
+      const entry = server.registerTool(
         tool.name,
         {
           description: tool.description,
@@ -269,15 +333,18 @@ export async function registerManifestTools(
           outputSchema: wireOutput,
           annotations: tool.annotations,
         },
-        (args,extra)=>withAgentSession(extra?._meta,()=>execute(args)),
+        (args, extra) => withAgentSession(extra?._meta, () => execute(args)),
       );
+      if (shipsView && tool.operation_id === "diagrams.render") views.add(entry);
       registered.add(tool.name);
     }
     if ((enabled.has("all") || enabled.has("diagrams")) && supportsDiagrams) {
-      registerLocalDiagrams(server, registered, listRoots, async (id, args) =>
+      const entries = registerLocalDiagrams(server, registered, listRoots, async (id, args) =>
         operations.find((o) => o.tool.operation_id === id)!.execute(args),
       );
+      if (shipsView) for (const entry of entries) views.add(entry);
     }
+    if (shipsView) attachViews();
   }
   loadTools();
   server.registerTool(
@@ -313,7 +380,7 @@ export async function registerManifestTools(
       description: "Call an operation by its ID and arguments from search_operations.",
       inputSchema: { operation_id: z.string(), arguments: z.record(z.string(), z.unknown()) },
     },
-    async ({ operation_id, arguments: args },extra) => {
+    async ({ operation_id, arguments: args }, extra) => {
       const operation = operations.find(({ tool }) => tool.operation_id === operation_id);
       if (!operation)
         return {
@@ -325,7 +392,7 @@ export async function registerManifestTools(
             },
           ],
         };
-      return withAgentSession(extra?._meta,()=>operation.execute(args));
+      return withAgentSession(extra?._meta, () => operation.execute(args));
     },
   );
   server.registerTool(

@@ -11924,6 +11924,340 @@
       }
     },
     {
+      "operation_id": "compliance.enterprise.latest",
+      "name": "list_enterprise_compliance_posture",
+      "description": "Page through the latest compliance result for each workspace. Set branch to default to follow each repository's default branch.",
+      "permission": "enterprise.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspace_id": {
+                  "type": "string"
+                },
+                "workspace_slug": {
+                  "type": "string"
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "default_branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "linked_repo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "latest_evaluation": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "lifecycle": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "running",
+                            "waiting",
+                            "succeeded",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "status_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "coverage_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "coverage": {},
+                        "commit_sha": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "branch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "trigger": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "pass",
+                                "fail"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error_message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "pass_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "fail_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "inconclusive_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "not_applicable_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "not_code_verifiable_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "total_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "duration_ms": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "skip_bypass": {
+                          "type": "boolean"
+                        },
+                        "skip_reasoning": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reused_evaluation_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "work_run": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "completed_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "deduped": {
+                          "type": "boolean"
+                        },
+                        "requested_scope": {
+                          "type": "string",
+                          "enum": [
+                            "full",
+                            "ruleset",
+                            "rule",
+                            "rules"
+                          ]
+                        },
+                        "effective_scope": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "lifecycle",
+                        "status_reason",
+                        "commit_sha",
+                        "branch",
+                        "trigger",
+                        "status",
+                        "result",
+                        "error_message",
+                        "score",
+                        "pass_count",
+                        "fail_count",
+                        "inconclusive_count",
+                        "not_applicable_count",
+                        "not_code_verifiable_count",
+                        "total_count",
+                        "duration_ms",
+                        "skip_bypass",
+                        "skip_reasoning",
+                        "reused_evaluation_id",
+                        "work_run",
+                        "created_at",
+                        "completed_at",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stale": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "workspace_id",
+                "workspace_slug",
+                "workspace_name",
+                "default_branch",
+                "linked_repo",
+                "latest_evaluation",
+                "stale"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor",
+          "has_more"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/compliance/latest",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "branch": "branch",
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseCompliancePage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.policy_conflicts.list",
       "name": "list_enterprise_policy_conflicts",
       "description": "List policy conflicts diagnosed on enterprise rulesets. Filter by status or rule, then use the conflict ID to propose a repair or change its review state.",
@@ -15004,7 +15338,7 @@
                   "slug"
                 ],
                 "additionalProperties": false,
-                "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+                "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
               },
               "linked_repository": {
                 "anyOf": [
@@ -18455,496 +18789,6 @@
       }
     },
     {
-      "operation_id": "compliance.enterprise.latest",
-      "name": "list_enterprise_compliance_posture",
-      "description": "Page through the latest compliance result for each workspace. Set branch to default to follow each repository's default branch.",
-      "permission": "enterprise.compliance.view",
-      "toolset": "core",
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "idempotentHint": true
-      },
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "limit": {
-            "default": 50,
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100
-          },
-          "enterprise_id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "branch": {
-            "type": "string"
-          },
-          "cursor": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2048
-          }
-        },
-        "required": [
-          "enterprise_id"
-        ],
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "workspace_id": {
-                  "type": "string"
-                },
-                "workspace_slug": {
-                  "type": "string"
-                },
-                "workspace_name": {
-                  "type": "string"
-                },
-                "default_branch": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "linked_repo": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "latest_evaluation": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "lifecycle": {
-                          "type": "string",
-                          "enum": [
-                            "queued",
-                            "running",
-                            "waiting",
-                            "succeeded",
-                            "failed",
-                            "cancelled"
-                          ]
-                        },
-                        "status_reason": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "coverage_status": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "coverage": {},
-                        "commit_sha": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "branch": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "trigger": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "result": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "pass",
-                                "fail"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "error_message": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "score": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "pass_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "fail_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "inconclusive_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "not_applicable_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "not_code_verifiable_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "total_count": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "duration_ms": {
-                          "anyOf": [
-                            {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "skip_bypass": {
-                          "type": "boolean"
-                        },
-                        "skip_reasoning": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reused_evaluation_id": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "work_run": {
-                          "type": "boolean"
-                        },
-                        "created_at": {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                        },
-                        "completed_at": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "format": "date-time",
-                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "url": {
-                          "type": "string"
-                        },
-                        "deduped": {
-                          "type": "boolean"
-                        },
-                        "requested_scope": {
-                          "type": "string",
-                          "enum": [
-                            "full",
-                            "ruleset",
-                            "rule",
-                            "rules"
-                          ]
-                        },
-                        "effective_scope": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "lifecycle",
-                        "status_reason",
-                        "commit_sha",
-                        "branch",
-                        "trigger",
-                        "status",
-                        "result",
-                        "error_message",
-                        "score",
-                        "pass_count",
-                        "fail_count",
-                        "inconclusive_count",
-                        "not_applicable_count",
-                        "not_code_verifiable_count",
-                        "total_count",
-                        "duration_ms",
-                        "skip_bypass",
-                        "skip_reasoning",
-                        "reused_evaluation_id",
-                        "work_run",
-                        "created_at",
-                        "completed_at",
-                        "url"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "stale": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "workspace_id",
-                "workspace_slug",
-                "workspace_name",
-                "default_branch",
-                "linked_repo",
-                "latest_evaluation",
-                "stale"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "has_more": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "data",
-          "next_cursor",
-          "has_more"
-        ],
-        "additionalProperties": false
-      },
-      "binding": {
-        "method": "GET",
-        "path": "/enterprises/{eid}/compliance/latest",
-        "path_args": {
-          "eid": "enterprise_id"
-        },
-        "query_args": {
-          "branch": "branch",
-          "limit": "limit",
-          "cursor": "cursor"
-        },
-        "header_args": {},
-        "body_args": {},
-        "success": {
-          "200": {
-            "body": "json",
-            "schema": "EnterpriseCompliancePage"
-          }
-        }
-      }
-    },
-    {
-      "operation_id": "enterprises.resources.list",
-      "name": "list_enterprise_resources",
-      "description": "Read the rulesets, tools and workflows available to attach to an enterprise workspace.",
-      "permission": "authenticated",
-      "toolset": "core",
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "openWorldHint": false,
-        "idempotentHint": true
-      },
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "enterprise_id": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "enterprise_id"
-        ],
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "rulesets": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "slug": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "required": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "slug",
-                "name",
-                "description",
-                "required"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "mcp_servers": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "slug": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "required": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "slug",
-                "name",
-                "description",
-                "required"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "workflows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "slug": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "required": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "slug",
-                "name",
-                "description",
-                "required"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "rulesets",
-          "mcp_servers",
-          "workflows"
-        ],
-        "additionalProperties": false
-      },
-      "binding": {
-        "method": "GET",
-        "path": "/enterprises/{eid}/resources",
-        "path_args": {
-          "eid": "enterprise_id"
-        },
-        "query_args": {},
-        "header_args": {},
-        "body_args": {},
-        "success": {
-          "200": {
-            "body": "json",
-            "schema": "EnterpriseResources"
-          }
-        }
-      }
-    },
-    {
       "operation_id": "enterprises.list",
       "name": "list_enterprises",
       "description": "List your enterprise memberships and roles. Follow next_cursor to continue.",
@@ -19905,6 +19749,10 @@
           "slug": {
             "type": "string"
           },
+          "include": {
+            "type": "string",
+            "const": "total_count"
+          },
           "kinds": {
             "type": "string"
           },
@@ -19971,7 +19819,7 @@
                     "slug"
                   ],
                   "additionalProperties": false,
-                  "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+                  "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
                 },
                 "linked_repository": {
                   "anyOf": [
@@ -20037,6 +19885,11 @@
           "archived": {
             "type": "boolean",
             "const": true
+          },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -20056,6 +19909,7 @@
           "limit": "limit",
           "cursor": "cursor",
           "slug": "slug",
+          "include": "include",
           "kinds": "kinds",
           "archived": "archived"
         },
@@ -23643,6 +23497,7 @@
     },
     {
       "operation_id": "diagrams.render",
+      "view_id": "architecture_diagram",
       "name": "render_diagram",
       "description": "Render the workspace diagram as a base64-encoded PNG or SVG.",
       "permission": "workspace.content.view",
@@ -58761,7 +58616,7 @@
               "slug"
             ],
             "additionalProperties": false,
-            "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+            "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
           },
           "linked_repository": {
             "anyOf": [
@@ -59205,7 +59060,7 @@
                   "slug"
                 ],
                 "additionalProperties": false,
-                "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+                "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
               },
               "linked_repository": {
                 "anyOf": [
@@ -60215,7 +60070,7 @@
     {
       "operation_id": "workspaces.get",
       "name": "get_workspace",
-      "description": "Read a workspace by its enterprise and workspace IDs. Returns its identity and linked repository.",
+      "description": "Read a workspace by its enterprise and workspace IDs. Include enterprise, latest_evaluation or repository for related details.",
       "permission": "workspace.content.view",
       "toolset": "workspace_admin",
       "annotations": {
@@ -60234,6 +60089,10 @@
           "workspace_id": {
             "type": "string",
             "minLength": 1
+          },
+          "include": {
+            "type": "string",
+            "maxLength": 128
           }
         },
         "required": [
@@ -60271,14 +60130,22 @@
               },
               "slug": {
                 "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "plan": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "slug"
             ],
-            "additionalProperties": false,
-            "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+            "additionalProperties": false
           },
           "linked_repository": {
             "anyOf": [
@@ -60342,6 +60209,269 @@
               "string",
               "null"
             ]
+          },
+          "object": {
+            "type": "string",
+            "const": "workspace"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "web_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "latest_evaluation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lifecycle": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "waiting",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ]
+                  },
+                  "status_reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "coverage_status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "coverage": {},
+                  "commit_sha": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trigger": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "result": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "pass",
+                          "fail"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "error_message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "score": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "pass_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "fail_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "inconclusive_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "not_applicable_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "not_code_verifiable_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "total_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "duration_ms": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "skip_bypass": {
+                    "type": "boolean"
+                  },
+                  "skip_reasoning": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reused_evaluation_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "work_run": {
+                    "type": "boolean"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "completed_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "deduped": {
+                    "type": "boolean"
+                  },
+                  "requested_scope": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "ruleset",
+                      "rule",
+                      "rules"
+                    ]
+                  },
+                  "effective_scope": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "lifecycle",
+                  "status_reason",
+                  "commit_sha",
+                  "branch",
+                  "trigger",
+                  "status",
+                  "result",
+                  "error_message",
+                  "score",
+                  "pass_count",
+                  "fail_count",
+                  "inconclusive_count",
+                  "not_applicable_count",
+                  "not_code_verifiable_count",
+                  "total_count",
+                  "duration_ms",
+                  "skip_bypass",
+                  "skip_reasoning",
+                  "reused_evaluation_id",
+                  "work_run",
+                  "created_at",
+                  "completed_at",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "warning": {
+                    "type": "string"
+                  },
+                  "etag": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "path",
+                  "name",
+                  "branch",
+                  "etag"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -60354,7 +60484,10 @@
           "created_at",
           "archived_at",
           "etag",
-          "merge_target_branch"
+          "merge_target_branch",
+          "object",
+          "enterprise_id",
+          "web_url"
         ],
         "additionalProperties": false
       },
@@ -60365,13 +60498,15 @@
           "eid": "enterprise_id",
           "wid": "workspace_id"
         },
-        "query_args": {},
+        "query_args": {
+          "include": "include"
+        },
         "header_args": {},
         "body_args": {},
         "success": {
           "200": {
             "body": "json",
-            "schema": "WorkspaceMetadata"
+            "schema": "WorkspaceRead"
           }
         }
       }
@@ -62148,6 +62283,162 @@
           "200": {
             "body": "json",
             "schema": "EnterprisePropertyCatalogPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "enterprises.resources.list",
+      "name": "list_enterprise_resources",
+      "description": "Read the rulesets, tools and workflows available to attach to an enterprise workspace.",
+      "permission": "authenticated",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "rulesets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "description",
+                "required"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mcp_servers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "description",
+                "required"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "description",
+                "required"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rulesets",
+          "mcp_servers",
+          "workflows"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/resources",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "EnterpriseResources"
           }
         }
       }
@@ -66398,7 +66689,7 @@
               "slug"
             ],
             "additionalProperties": false,
-            "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+            "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
           },
           "linked_repository": {
             "anyOf": [
@@ -67134,7 +67425,7 @@
               "slug"
             ],
             "additionalProperties": false,
-            "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+            "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
           },
           "linked_repository": {
             "anyOf": [
@@ -86358,6 +86649,396 @@
       ],
       "additionalProperties": false
     },
+    "WorkspaceRead": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enterprise": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "plan": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "slug"
+          ],
+          "additionalProperties": false
+        },
+        "linked_repository": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "owner": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "display_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "owner",
+                "name",
+                "host",
+                "display_path"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "archived_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "etag": {
+          "type": "string"
+        },
+        "merge_target_branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "object": {
+          "type": "string",
+          "const": "workspace"
+        },
+        "enterprise_id": {
+          "type": "string"
+        },
+        "web_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "latest_evaluation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lifecycle": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "waiting",
+                    "succeeded",
+                    "failed",
+                    "cancelled"
+                  ]
+                },
+                "status_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coverage_status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coverage": {},
+                "commit_sha": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "trigger": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "result": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "error_message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "pass_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "fail_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "inconclusive_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "not_applicable_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "not_code_verifiable_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "duration_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skip_bypass": {
+                  "type": "boolean"
+                },
+                "skip_reasoning": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reused_evaluation_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "work_run": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "completed_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "deduped": {
+                  "type": "boolean"
+                },
+                "requested_scope": {
+                  "type": "string",
+                  "enum": [
+                    "full",
+                    "ruleset",
+                    "rule",
+                    "rules"
+                  ]
+                },
+                "effective_scope": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lifecycle",
+                "status_reason",
+                "commit_sha",
+                "branch",
+                "trigger",
+                "status",
+                "result",
+                "error_message",
+                "score",
+                "pass_count",
+                "fail_count",
+                "inconclusive_count",
+                "not_applicable_count",
+                "not_code_verifiable_count",
+                "total_count",
+                "duration_ms",
+                "skip_bypass",
+                "skip_reasoning",
+                "reused_evaluation_id",
+                "work_run",
+                "created_at",
+                "completed_at",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "warning": {
+                  "type": "string"
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "path",
+                "name",
+                "branch",
+                "etag"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "description",
+        "enterprise",
+        "linked_repository",
+        "created_at",
+        "archived_at",
+        "etag",
+        "merge_target_branch",
+        "object",
+        "enterprise_id",
+        "web_url"
+      ],
+      "additionalProperties": false
+    },
     "WorkspaceMetadata": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -86394,7 +87075,7 @@
             "slug"
           ],
           "additionalProperties": false,
-          "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+          "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
         },
         "linked_repository": {
           "anyOf": [
@@ -89879,7 +90560,7 @@
                   "slug"
                 ],
                 "additionalProperties": false,
-                "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+                "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
               },
               "linked_repository": {
                 "anyOf": [
@@ -89945,6 +90626,11 @@
         "archived": {
           "type": "boolean",
           "const": true
+        },
+        "total_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -89993,7 +90679,7 @@
                 "slug"
               ],
               "additionalProperties": false,
-              "description": "Owning enterprise. Embedded as a ref; full object available via ?include=enterprise (not yet implemented)."
+              "description": "Owning enterprise. Request include=enterprise on the workspace detail route for its name and plan."
             },
             "linked_repository": {
               "anyOf": [
@@ -90143,5 +90829,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "cf52bdeb1f3b6886e3856491ac99911a61338cb0ac8bd68e3ab2d87008fd3f8e"
+  "content_hash": "ae8b4c1635e33545a8b147323fc72d8bd8027457ea62d478f0848c312d0af697"
 }

@@ -1,4 +1,4 @@
-import {withAgentSession} from "./client.js";
+import { withAgentSession } from "./client.js";
 import { lock } from "proper-lockfile";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -13,7 +13,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 const git = promisify(execFile);
 const digest = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
-const resourceUri = "ui://infracodebase/architecture/v1.html";
+export const diagramResourceUri = "ui://infracodebase/architecture/v1.html";
 const shape = {
   enterprise_id: z.string().min(1),
   workspace_id: z.string().min(1),
@@ -213,12 +213,12 @@ class DiagramDenial extends Error {
 export function registerDiagramView(server: McpServer) {
   server.registerResource(
     "Architecture diagram",
-    resourceUri,
+    diagramResourceUri,
     { mimeType: "text/html;profile=mcp-app" },
     async () => ({
       contents: [
         {
-          uri: resourceUri,
+          uri: diagramResourceUri,
           mimeType: "text/html;profile=mcp-app",
           text: await readFile(new URL("../views/diagram.html", import.meta.url), "utf8"),
           _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
@@ -233,10 +233,11 @@ export function registerLocalDiagrams(
   listRoots: () => Promise<string[]>,
   call: Call,
 ) {
-  if (registered.has(names[0])) return;
+  const tools: ReturnType<McpServer["registerTool"]>[] = [];
+  if (registered.has(names[0])) return tools;
 
   for (const name of names) {
-    server.registerTool(
+    const tool = server.registerTool(
       name,
       {
         description: descriptions[name],
@@ -248,11 +249,12 @@ export function registerLocalDiagrams(
           }),
         },
         annotations: { readOnlyHint: name === "show_local_diagram", openWorldHint: false },
-        _meta: { ui: { resourceUri } },
       },
-      async (args,extra) => {
+      async (args, extra) => {
         try {
-          return await withAgentSession(extra?._meta,async()=>localDiagram(name, args, await listRoots(), call));
+          return await withAgentSession(extra?._meta, async () =>
+            localDiagram(name, args, await listRoots(), call),
+          );
         } catch (error) {
           if (error instanceof DiagramDenial) return error.result;
           return {
@@ -268,5 +270,7 @@ export function registerLocalDiagrams(
       },
     );
     registered.add(name);
+    tools.push(tool);
   }
+  return tools;
 }

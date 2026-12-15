@@ -43,6 +43,18 @@ describe("manifest negotiation", () => {
     await expect(s.start()).rejects.toThrow();
     expect(s.handlers.size).toBe(0);
   });
+  it("keeps new core operations searchable without expanding the default tool list", async () => {
+    const entry = snapshot.tools.find((t) => t.name === "search")!;
+    const extra = { ...entry, name: "future_discovery", operation_id: "future.discovery" };
+    const s = setup({ ...snapshot, tools: [entry, extra] });
+    await s.start();
+    expect(s.handlers.has("search")).toBe(true);
+    expect(s.handlers.has(extra.name)).toBe(false);
+    const found = await s.handlers.get("search_operations")!({ query: "future.discovery" });
+    expect(JSON.parse(found.content[0].text)).toMatchObject([
+      { operation_id: extra.operation_id, loaded: false },
+    ]);
+  });
   it("rechecks the instance before a snapshot binding can execute", async () => {
     const s = setup(snapshot);
     s.client.getManifest.mockRejectedValueOnce(new TypeError("fetch failed"));
