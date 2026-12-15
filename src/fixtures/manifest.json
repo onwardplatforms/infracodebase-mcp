@@ -22852,6 +22852,99 @@
       }
     },
     {
+      "operation_id": "terraform.import",
+      "name": "import_terraform_registry_module",
+      "description": "Import the reviewed Terraform module, preserving any existing workspace and its members. Use the ETag from review and retry with the same request ID.",
+      "permission": "enterprise.modules.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "source",
+          "etag",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "terraform_module_import"
+          },
+          "source": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "source",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/integrations/terraform/{connection_id}/module-import",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag",
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/source": "source"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "TerraformModuleImport"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "modules.import",
       "name": "import_workspace_module",
       "description": "Import a repository your connected account can read as an approved module. Repository files hydrate on first use.",
@@ -23505,6 +23598,244 @@
           "200": {
             "body": "json",
             "schema": "SandboxNetworkRulePage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "terraform.organizations.list",
+      "name": "list_terraform_organizations",
+      "description": "List organizations visible to the saved Terraform connection, including before an organization is chosen. Follow next_cursor to continue.",
+      "permission": "enterprise.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/integrations/terraform/{connection_id}/organizations",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TerraformOrganizations"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "terraform.modules.list",
+      "name": "list_terraform_registry_modules",
+      "description": "Browse private modules and published versions from the configured Terraform organization. Follow next_cursor to continue.",
+      "permission": "enterprise.modules.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "namespace": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repository_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "latest_version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "namespace",
+                "name",
+                "provider",
+                "description",
+                "repository_url",
+                "versions",
+                "latest_version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/integrations/terraform/{connection_id}/modules",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TerraformRegistryModules"
           }
         }
       }
@@ -24171,6 +24502,103 @@
           "200": {
             "body": "json",
             "schema": "WebhookRetry"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "terraform.import_review",
+      "name": "review_terraform_module_import",
+      "description": "Review the published version and source repository, including whether import will convert an existing workspace. Save the ETag for import.",
+      "permission": "enterprise.modules.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "connection_id",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "terraform_import_review"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "repository_path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "existing_workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "source",
+          "version",
+          "repository_path",
+          "branch",
+          "existing_workspace_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/integrations/terraform/{connection_id}/module-import/review",
+        "path_args": {
+          "eid": "enterprise_id",
+          "connection_id": "connection_id"
+        },
+        "query_args": {
+          "source": "source"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "TerraformModuleImportReview"
           }
         }
       }
@@ -55649,6 +56077,183 @@
     }
   ],
   "schemas": {
+    "TerraformRegistryModules": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "latest_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "source",
+              "namespace",
+              "name",
+              "provider",
+              "description",
+              "repository_url",
+              "versions",
+              "latest_version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "TerraformOrganizations": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "TerraformModuleImport": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "terraform_module_import"
+        },
+        "source": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "source",
+        "workspace_id"
+      ],
+      "additionalProperties": false
+    },
+    "TerraformModuleImportReview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "terraform_import_review"
+        },
+        "source": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "repository_path": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "existing_workspace_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "source",
+        "version",
+        "repository_path",
+        "branch",
+        "existing_workspace_id",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "ModuleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -73931,5 +74536,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "269883ad91378bbdf8f87d495cc7b56ffa3081939dc7991847e107ab2389ed0f"
+  "content_hash": "50ba0fbe3da3395d9f0421631a7c8e5f67d312e372d2cb0e630a15fdbd70dada"
 }
