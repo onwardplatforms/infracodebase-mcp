@@ -152,6 +152,14 @@ export class InfracodebaseClient {
   // Identity
   // ---------------------------------------------------------------------------
 
+  async getManifest() {
+    return this.request<unknown>("GET", "/mcp/manifest", {timeoutMs:5000});
+  }
+
+  async readManifestResource(path: string) {
+    return this.request<Record<string,unknown>>("GET", path);
+  }
+
   async getMe() {
     return this.request<Identity>("GET", "/me");
   }

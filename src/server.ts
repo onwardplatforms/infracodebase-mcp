@@ -15,6 +15,7 @@ import { chosenEnterpriseResolver } from "./enterprise-choice.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
 import { enableTelemetry, observePreflight, ObservedStdioTransport } from "./telemetry.js";
 import { registerAllTools, TOOLS } from "./tools/index.js";
+import {registerManifestReads} from "./manifest.js";
 import { VERSION } from "./version.js";
 
 export interface ServerContext {
@@ -68,9 +69,16 @@ export async function createServer(config: Config, observe = false, fleet?: Flee
   // Register all tools with consolidated handlers
   await registerAllTools(server, context);
 
+  const registered = new Set<string>(TOOLS.map(tool => tool.name));
+  try {
+    await registerManifestReads(server, client, registered);
+  } catch (error) {
+    log(`Could not load generated tools: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
   // Create stdio transport
   const transport = observe || fleet
-    ? new ObservedStdioTransport(new Set(TOOLS.map((tool) => tool.name)), fleet)
+    ? new ObservedStdioTransport(registered, fleet)
     : new StdioServerTransport();
 
   return { server, transport, context };

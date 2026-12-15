@@ -1,0 +1,58 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import assert from "node:assert/strict";
+for (const name of [
+  "TEST_EID",
+  "TEST_IDS",
+  "TEST_HIDDEN",
+  "INFRACODEBASE_TOKEN",
+  "INFRACODEBASE_API_URL",
+]) {
+  assert(process.env[name], "Set " + name + " using the paired workspace fixture");
+}
+const client = new Client({ name: "paired-acceptance", version: "1" });
+try {
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["dist/index.js"],
+      env: { ...process.env, INFRACODEBASE_MCP_ANALYTICS: "0", INFRACODEBASE_OTEL_ENABLED: "0" },
+      stderr: "ignore",
+    }),
+  );
+  const { tools } = await client.listTools();
+  assert(tools.find((t) => t.name === "list_workspaces").inputSchema.properties.cursor);
+  let cursor,
+    ids = [];
+  do {
+    const r = await client.callTool({
+      name: "list_workspaces",
+      arguments: { enterprise_id: process.env.TEST_EID, limit: 1, ...(cursor ? { cursor } : {}) },
+    });
+    assert(!r.isError, r.content[0].text);
+    const p = JSON.parse(r.content[0].text);
+    ids.push(...p.data.map((x) => x.id));
+    cursor = p.next_cursor;
+    assert(ids.length <= 2);
+  } while (cursor);
+  assert.deepEqual(ids.sort(), process.env.TEST_IDS.split(",").sort());
+  assert(
+    tools.find((t) => t.name === "get_workspace"),
+    "missing generated read",
+  );
+  const get = (workspace_id) =>
+    client.callTool({
+      name: "get_workspace",
+      arguments: { enterprise_id: process.env.TEST_EID, workspace_id },
+    });
+  const got = await get(ids[0]);
+  assert.equal(got.structuredContent.id, ids[0]);
+  const denied = await get(process.env.TEST_HIDDEN);
+  assert(denied.isError);
+  assert.equal(denied.structuredContent.code, "workspace_out_of_token_scope");
+  console.log(
+    "stdio discovered cursor and returned exactly the two authorized workspaces across two pages",
+  );
+} finally {
+  await client.close();
+}
