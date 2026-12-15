@@ -1193,6 +1193,161 @@
       }
     },
     {
+      "operation_id": "compliance.disputes.approve",
+      "name": "approve_finding_dispute",
+      "description": "Approve the claim at the version you reviewed. This changes scoring for this evaluation.",
+      "permission": "workspace.compliance.disputes.decide",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dispute_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "evaluation_id",
+          "dispute_id",
+          "note",
+          "expected_etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dispute"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "corrected_status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable",
+              "inconclusive",
+              "not_code_verifiable"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "number",
+          "corrected_status",
+          "note",
+          "status",
+          "requested_by",
+          "reviewed_by",
+          "review_note",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations/{evaluation_id}/disputes/{dispute_id}/approve",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "evaluation_id": "evaluation_id",
+          "dispute_id": "dispute_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "expected_etag"
+        },
+        "body_args": {
+          "/note": "note"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "FindingDispute"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.evaluations.cancel",
       "name": "cancel_compliance_evaluation",
       "description": "Cancel a running workspace compliance evaluation. Returns its terminal status and preserves the cancellation in the audit log.",
@@ -2092,6 +2247,146 @@
       }
     },
     {
+      "operation_id": "compliance.disputes.get",
+      "name": "get_finding_dispute",
+      "description": "Read a finding dispute and its current review version.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dispute_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "evaluation_id",
+          "dispute_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dispute"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "corrected_status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable",
+              "inconclusive",
+              "not_code_verifiable"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "number",
+          "corrected_status",
+          "note",
+          "status",
+          "requested_by",
+          "reviewed_by",
+          "review_note",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations/{evaluation_id}/disputes/{dispute_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "evaluation_id": "evaluation_id",
+          "dispute_id": "dispute_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "FindingDispute"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.break_glass.list",
       "name": "list_break_glass_reviews",
       "description": "List break-glass reviews visible in this workspace and optionally filter by disposition.",
@@ -2739,6 +3034,182 @@
       }
     },
     {
+      "operation_id": "compliance.disputes.list",
+      "name": "list_finding_disputes",
+      "description": "List current and resolved finding disputes for a compliance evaluation.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "evaluation_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "dispute"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "evaluation_id": {
+                  "type": "string"
+                },
+                "rule_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "corrected_status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not_applicable",
+                    "inconclusive",
+                    "not_code_verifiable"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "approved",
+                    "rejected",
+                    "superseded"
+                  ]
+                },
+                "requested_by": {
+                  "type": "string"
+                },
+                "reviewed_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "review_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "evaluation_id",
+                "rule_id",
+                "number",
+                "corrected_status",
+                "note",
+                "status",
+                "requested_by",
+                "reviewed_by",
+                "review_note",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations/{evaluation_id}/disputes",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "evaluation_id": "evaluation_id"
+        },
+        "query_args": {
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "FindingDisputePage"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace.policy_conflicts.list",
       "name": "list_workspace_policy_conflicts",
       "description": "List policy conflicts diagnosed on workspace rulesets. Filter by status or rule, then use the conflict ID to propose a repair or change its review state.",
@@ -2920,6 +3391,175 @@
           "200": {
             "body": "json",
             "schema": "PolicyConflictList"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.disputes.open",
+      "name": "open_finding_dispute",
+      "description": "File a correction for independent review. The recorded finding stays in force until approval.",
+      "permission": "workspace.compliance.manage",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "corrected_status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable",
+              "inconclusive",
+              "not_code_verifiable"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "evaluation_id",
+          "rule_id",
+          "corrected_status",
+          "note",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dispute"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "corrected_status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable",
+              "inconclusive",
+              "not_code_verifiable"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "number",
+          "corrected_status",
+          "note",
+          "status",
+          "requested_by",
+          "reviewed_by",
+          "review_note",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations/{evaluation_id}/disputes",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "evaluation_id": "evaluation_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/rule_id": "rule_id",
+          "/corrected_status": "corrected_status",
+          "/note": "note"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "FindingDispute"
           }
         }
       }
@@ -3203,6 +3843,161 @@
         "success": {
           "204": {
             "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "compliance.disputes.reject",
+      "name": "reject_finding_dispute",
+      "description": "Reject the claim at the version you reviewed. The recorded finding remains in force.",
+      "permission": "workspace.compliance.disputes.decide",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evaluation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dispute_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_etag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "evaluation_id",
+          "dispute_id",
+          "note",
+          "expected_etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dispute"
+          },
+          "id": {
+            "type": "string"
+          },
+          "evaluation_id": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "corrected_status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_applicable",
+              "inconclusive",
+              "not_code_verifiable"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "approved",
+              "rejected",
+              "superseded"
+            ]
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "evaluation_id",
+          "rule_id",
+          "number",
+          "corrected_status",
+          "note",
+          "status",
+          "requested_by",
+          "reviewed_by",
+          "review_note",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/compliance/evaluations/{evaluation_id}/disputes/{dispute_id}/reject",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "evaluation_id": "evaluation_id",
+          "dispute_id": "dispute_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "expected_etag"
+        },
+        "body_args": {
+          "/note": "note"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "FindingDispute"
           }
         }
       }
@@ -13082,6 +13877,194 @@
     }
   ],
   "schemas": {
+    "FindingDisputePage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "dispute"
+              },
+              "id": {
+                "type": "string"
+              },
+              "evaluation_id": {
+                "type": "string"
+              },
+              "rule_id": {
+                "type": "string"
+              },
+              "number": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "corrected_status": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not_applicable",
+                  "inconclusive",
+                  "not_code_verifiable"
+                ]
+              },
+              "note": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "approved",
+                  "rejected",
+                  "superseded"
+                ]
+              },
+              "requested_by": {
+                "type": "string"
+              },
+              "reviewed_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "review_note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "etag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "evaluation_id",
+              "rule_id",
+              "number",
+              "corrected_status",
+              "note",
+              "status",
+              "requested_by",
+              "reviewed_by",
+              "review_note",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "FindingDispute": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "dispute"
+        },
+        "id": {
+          "type": "string"
+        },
+        "evaluation_id": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "number": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "corrected_status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "not_applicable",
+            "inconclusive",
+            "not_code_verifiable"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "approved",
+            "rejected",
+            "superseded"
+          ]
+        },
+        "requested_by": {
+          "type": "string"
+        },
+        "reviewed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "evaluation_id",
+        "rule_id",
+        "number",
+        "corrected_status",
+        "note",
+        "status",
+        "requested_by",
+        "reviewed_by",
+        "review_note",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "BreakGlassReview": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -18257,5 +19240,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "aec4064dea29258a03838937f7e7e77000e1645aba8a27f0f704caaff1ca9502"
+  "content_hash": "e1bd194116067a59e42eca91f7d36c7f08ccdf4b9bded3e85284552a6c33cb9e"
 }
