@@ -14,7 +14,15 @@ try {
  assert((await call("list_enterprise_teams",{})).data.some(item=>item.id===team.id));
  const target={team_id:team.id};
  assert.equal((await call("get_enterprise_team",target)).etag,team.etag);
- const edited=await call("update_enterprise_team",{...target,etag:team.etag,name:"Platform engineering"});
+ const intent={...target,etag:team.etag,add_member_ids:[process.env.TEST_MEMBER],request_id:"team-access-1"};
+ const added=await call("update_enterprise_team_access",intent);
+ assert.equal(added.members_added,1);
+ assert.deepEqual(await call("update_enterprise_team_access",intent),added);
+ assert((await call("list_enterprise_team_members",target)).data.some(m=>m.id===process.env.TEST_MEMBER));
+ assert.deepEqual((await call("list_enterprise_team_directory_groups",target)).data,[]);
+ const removed=await call("update_enterprise_team_access",{...target,etag:added.etag,remove_member_ids:[process.env.TEST_MEMBER],request_id:"team-access-2"});
+ assert.equal(removed.members_removed,1);
+ const edited=await call("update_enterprise_team",{...target,etag:removed.etag,name:"Platform engineering"});
  assert.equal(edited.name,"Platform engineering");
  assert.equal((await tool("delete_enterprise_team",{...target,etag:team.etag})).structuredContent.code,"resource_changed");
  await call("delete_enterprise_team",{...target,etag:edited.etag});
