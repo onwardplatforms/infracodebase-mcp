@@ -637,7 +637,7 @@ export class InfracodebaseClient {
       workflow_run: Record<string, unknown>;
       warnings: string[];
     }>("POST", `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs`, {
-      body,
+      body,headers:{"Idempotency-Key":body.client_id},
     });
   }
 
@@ -659,7 +659,7 @@ export class InfracodebaseClient {
     }>(
       "POST",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}/rerun`,
-      { body }
+      { body,headers:{"Idempotency-Key":body.client_id} }
     );
   }
 
