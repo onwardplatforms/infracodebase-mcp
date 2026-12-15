@@ -21204,6 +21204,77 @@
       }
     },
     {
+      "operation_id": "connections.personal_vcs.connect",
+      "name": "connect_personal_vcs_account",
+      "description": "Open browser consent for your GitHub account or an Azure DevOps organization from your account list.",
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "browser_action"
+          },
+          "code": {
+            "type": "string",
+            "const": "user_action_required"
+          },
+          "action_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "object",
+          "code",
+          "action_url"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/me/connections/vcs/{account_id}/connect",
+        "path_args": {
+          "account_id": "account_id"
+        },
+        "query_args": {
+          "enterprise_id": "enterprise_id"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PersonalVcsHandoff"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "vcs.providers.connect",
       "name": "connect_vcs_provider",
       "description": "Open the signed-in provider setup page for this enterprise. A person reviews credentials and provider consent in the browser.",
@@ -22084,6 +22155,82 @@
       }
     },
     {
+      "operation_id": "connections.personal_vcs.disconnect",
+      "name": "disconnect_personal_vcs_account",
+      "description": "Disconnect the personal account you reviewed. GitHub sign-in is personal across enterprises. An Azure DevOps sign-in is shared across your connections to that organization. Show the change to the user and obtain their explicit confirmation before calling this tool.",
+      "requires_confirmation": true,
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "disconnected_personal_vcs_account"
+          },
+          "id": {
+            "type": "string"
+          },
+          "provider_revocation_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "provider_revocation_confirmed"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/me/connections/vcs/{account_id}",
+        "path_args": {
+          "account_id": "account_id"
+        },
+        "query_args": {
+          "enterprise_id": "enterprise_id"
+        },
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "DisconnectedPersonalVcsAccount"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.secrets.get",
       "name": "get_enterprise_secret",
       "description": "Read enterprise secret metadata and its current ETag.",
@@ -22681,6 +22828,138 @@
           "200": {
             "body": "json",
             "schema": "PersonalConnectionPage"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "connections.personal_vcs.list",
+      "name": "list_personal_vcs_accounts",
+      "description": "Check your GitHub workspace account and your Azure DevOps organization sign-ins in the selected enterprise. Returns display identity and sign-in state.",
+      "permission": "self",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "personal_vcs_account"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "github",
+                    "azure-devops"
+                  ]
+                },
+                "organization": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "account": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "expired",
+                    "needs_permissions",
+                    "connected"
+                  ]
+                },
+                "etag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "provider",
+                "organization",
+                "account",
+                "state",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/me/connections/vcs",
+        "path_args": {},
+        "query_args": {
+          "enterprise_id": "enterprise_id",
+          "limit": "limit",
+          "cursor": "cursor"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "PersonalVcsAccountPage"
           }
         }
       }
@@ -51227,6 +51506,133 @@
     }
   ],
   "schemas": {
+    "PersonalVcsAccountPage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "personal_vcs_account"
+              },
+              "id": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "github",
+                  "azure-devops"
+                ]
+              },
+              "organization": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "expired",
+                  "needs_permissions",
+                  "connected"
+                ]
+              },
+              "etag": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "provider",
+              "organization",
+              "account",
+              "state",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalVcsHandoff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "browser_action"
+        },
+        "code": {
+          "type": "string",
+          "const": "user_action_required"
+        },
+        "action_url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "object",
+        "code",
+        "action_url"
+      ],
+      "additionalProperties": false
+    },
+    "DisconnectedPersonalVcsAccount": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "disconnected_personal_vcs_account"
+        },
+        "id": {
+          "type": "string"
+        },
+        "provider_revocation_confirmed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "provider_revocation_confirmed"
+      ],
+      "additionalProperties": false
+    },
     "PersonalConnectionPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -67973,5 +68379,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "b42f2227f397da84114385a6ca14b06a1b2a3a23e793b074c8ee2ad45549dcd9"
+  "content_hash": "cd053f360c34d4a9d4f14676adb35c431e7f7466e4063b53ca5bfaf7f288cccb"
 }
