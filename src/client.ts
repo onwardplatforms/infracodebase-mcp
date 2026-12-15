@@ -106,6 +106,7 @@ export class InfracodebaseClient {
               ...traceHeaders,
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
+              "X-Infracodebase-Client": `mcp/${VERSION}`,
               "User-Agent": `@infracodebase/mcp/${VERSION}`,
             },
             body: options?.body ? JSON.stringify(options.body) : undefined,
@@ -244,20 +245,17 @@ export class InfracodebaseClient {
     return this.request<{ data: Array<unknown> }>("GET", "/enterprises");
   }
 
-  /**
-   * One page of an enterprise's workspaces. The API has no cursor yet: it
-   * returns at most `limit` rows (WORKSPACE_PAGE_LIMIT at most) and says
-   * nothing about the rest, so a full page may be a truncated list.
-   */
+  /** Older instances omit next_cursor. */
   async listWorkspaces(
     enterpriseId: string,
     kinds?: string[],
-    options?: { limit?: number; slug?: string }
+    options?: { limit?: number; slug?: string; cursor?: string }
   ) {
     const query = new URLSearchParams({ limit: String(options?.limit ?? WORKSPACE_PAGE_LIMIT) });
     if (kinds?.length) query.set("kinds", kinds.join(","));
     if (options?.slug) query.set("slug", options.slug);
-    return this.request<{ data: Array<unknown> }>(
+    if (options?.cursor) query.set("cursor", options.cursor);
+    return this.request<{ data: Array<unknown>; next_cursor?: string | null }>(
       "GET",
       `/enterprises/${enterpriseId}/workspaces?${query}`
     );
@@ -680,7 +678,7 @@ function formatDuration(ms: number): string {
 }
 
 /** The documented v1 error envelope (lib/api/v1/primitives.ts ErrorResponse). */
-interface ApiErrorBody {
+interface ApiErrorBody extends Record<string, unknown> {
   type?: string;
   code?: string;
   message?: string;
@@ -780,6 +778,7 @@ export function formatApiError(
 export class ApiError extends Error {
   /** True when the body was the API's JSON envelope (a `message` string), as opposed to a proxy page or plain text. */
   public envelope: boolean;
+  public errorResponse: ApiErrorBody | null;
   /** Stable machine-readable code from the envelope, when the body was one and it carried a code. */
   public code?: string;
   public requestId?: string;
@@ -795,6 +794,7 @@ export class ApiError extends Error {
     this.name = "ApiError";
     const parsed = parseErrorBody(body);
     this.envelope = parsed !== null;
+    this.errorResponse = parsed;
     this.code = parsed?.code;
     this.requestId = parsed?.request_id;
   }

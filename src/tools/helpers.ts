@@ -154,6 +154,7 @@ function asText(data: unknown): CallToolResult {
 function asError(err: unknown): CallToolResult {
   return {
     content: [{ type: "text", text: `Error: ${err instanceof Error ? err.message : String(err)}` }],
+    ...(err instanceof ApiError && err.errorResponse ? { structuredContent: err.errorResponse } : {}),
     isError: true,
   };
 }
