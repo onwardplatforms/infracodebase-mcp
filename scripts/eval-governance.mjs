@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:http";
+import { createServer, request as loopbackRequest } from "node:http";
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,7 +14,9 @@ import { governanceTasks } from "./governance-tasks.mjs";
 
 const app = resolve(process.env.APP_CHECKOUT ?? "../infracodebase");
 const baseline = process.env.BASELINE_MCP_ENTRY;
-const candidate = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+const candidate = process.env.EVAL_CANDIDATE_ENTRY
+  ? resolve(process.env.EVAL_CANDIDATE_ENTRY)
+  : fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const reportFile = process.env.EVAL_REPORT;
 const hosts = (process.env.EVAL_HOSTS ?? "claude,codex").split(",");
 const repetitions = Number(process.env.EVAL_REPETITIONS ?? 3);
@@ -67,7 +69,8 @@ async function trial(plan, url) {
   const requests = [];
   const proxyToken = "icb_pat_" + randomUUID();
   const base = new URL(url);
-  const proxy = createServer(async (req, res) => {
+  assert.equal(base.hostname, "127.0.0.1");
+  const proxy = createServer((req, res) => {
     try {
       const path = new URL(req.url, "http://localhost").pathname;
       if (!path.startsWith("/api/v1/")) {
@@ -97,27 +100,31 @@ async function trial(plan, url) {
       }
       if (provided)
         forwarded.set("Authorization", "Bearer " + fixture.personas[task.persona ?? "owner"].token);
-      const chunks = [];
-      for await (const c of req) chunks.push(c);
-      const response = await fetch(
-        new URL(path + new URL(req.url, "http://localhost").search, base.origin),
+      const upstream = loopbackRequest(
         {
+          hostname: "127.0.0.1",
+          port: Number(base.port),
           method: req.method,
-          headers: forwarded,
-          body: chunks.length ? Buffer.concat(chunks) : undefined,
-          redirect: "manual",
+          path: path + new URL(req.url, "http://localhost").search,
+          headers: Object.fromEntries(forwarded),
+        },
+        (response) => {
+          requests.push({
+            method: req.method,
+            path: path.slice("/api/v1".length),
+            status: response.statusCode,
+          });
+          res.writeHead(response.statusCode, response.headers);
+          response.on("error", () => res.destroy());
+          response.pipe(res);
         },
       );
-      requests.push({
-        method: req.method,
-        path: path.slice("/api/v1".length),
-        status: response.status,
+      upstream.on("error", () => {
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
       });
-      const headers = Object.fromEntries(response.headers);
-      delete headers["content-encoding"];
-      delete headers["content-length"];
-      res.writeHead(response.status, headers);
-      res.end(Buffer.from(await response.arrayBuffer()));
+      req.on("aborted", () => upstream.destroy());
+      req.pipe(upstream);
     } catch {
       res.writeHead(502).end();
     }
@@ -125,6 +132,7 @@ async function trial(plan, url) {
   const result = {
     host: plan.host,
     variant: plan.variant,
+    model: plan.host === "claude" ? (process.env.EVAL_CLAUDE_MODEL ?? "sonnet") : "codex-default",
     task: task.id,
     split: task.split,
     repeat: plan.repeat,

@@ -263,8 +263,28 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/build-rules?${query.toString()}`);
   }
 
-  async listEnterprises() {
-    return this.request<{ data: Array<unknown> }>("GET", "/enterprises");
+  async listEnterprises(options?:{limit?:number;cursor?:string}) {
+    type Page={data:unknown[];next_cursor?:string|null;has_more?:boolean};
+    const read=(cursor?:string)=>{
+      const query=new URLSearchParams();
+      if(options?.limit!==undefined)query.set("limit",String(options.limit));
+      if(cursor)query.set("cursor",cursor);
+      return this.request<Page>("GET","/enterprises"+(query.size?"?"+query:""));
+    };
+    const first=await read(options?.cursor);
+    // A tool call asks for one page. Discovery and enterprise selection must
+    // search the entire membership set, even when the desired name is on page two.
+    if(options || !first.next_cursor)return first;
+    const data=[...first.data],seen=new Set<string>();
+    let cursor=first.next_cursor;
+    while(cursor){
+      if(seen.has(cursor))throw new Error("The enterprise list returned a repeated cursor.");
+      seen.add(cursor);
+      const page=await read(cursor);
+      data.push(...page.data);
+      cursor=page.next_cursor??"";
+    }
+    return {data};
   }
 
   /** Older instances omit next_cursor. */

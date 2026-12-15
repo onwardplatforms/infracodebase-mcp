@@ -127,7 +127,7 @@ const branchToLink = z
 const workflowRequestId = z.string().uuid().describe("Generate a UUID before the first call. Keep it and reuse it for every retry of the same request.");
 
 export const TOOL_SHAPES = {
-  list_enterprises: {},
+  list_enterprises: {limit:z.number().int().min(1).max(100).optional(),cursor:z.string().min(1).optional().describe("Use next_cursor from the preceding membership page.")},
 
   list_workspaces: {
     archived:z.boolean().optional().describe("List archived workspaces instead of active ones."),

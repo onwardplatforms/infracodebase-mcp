@@ -86,6 +86,14 @@ describe("InfracodebaseClient — request plumbing", () => {
     });
   });
 
+  it("searches every membership page for discovery while returning one page to explicit callers",async()=>{
+    const fetchMock=stubFetch(jsonResponse({data:[]}));
+    fetchMock.mockImplementation(async(url)=> new URL(String(url)).searchParams.has("cursor") ? jsonResponse({data:["second"],next_cursor:null}):jsonResponse({data:["first"],next_cursor:"opaque"}));
+    const client=new InfracodebaseClient({baseUrl:"https://api.example.com",token:"test-token"});
+    expect((await client.listEnterprises()).data).toEqual(["first","second"]);
+    expect(await client.listEnterprises({limit:1})).toMatchObject({data:["first"],next_cursor:"opaque"});
+  });
+
   it("gets a fresh bearer token for each request", async () => {
     const fetchMock = stubFetch(jsonResponse({ data: [] }));
     fetchMock.mockImplementation(async () => jsonResponse({ data: [] }));

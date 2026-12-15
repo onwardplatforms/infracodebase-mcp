@@ -1,103 +1,25 @@
-name: Governance model evaluation
+name: Request paired governance evaluation
 on:
-  workflow_dispatch:
   pull_request:
     paths:
       - src/**
       - scripts/eval-*.mjs
       - scripts/governance-*
-      - .github/workflows/governance-eval.yml
 permissions:
   contents: read
 jobs:
-  compare:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+  request:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: governance-eval
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        host: [claude, codex]
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: local-eval
-          POSTGRES_DB: agent_eval
-        ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: candidate
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha || 'main' }}
-          path: baseline
-      - name: Read paired app revision
-        id: app
-        run: |
-          sha=$(cat candidate/scripts/governance-app-revision)
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          repository: onwardplatforms/infracodebase
-          ref: ${{ steps.app.outputs.sha }}
-          token: ${{ secrets.APP_REPO_READ_TOKEN || github.token }}
-          path: app
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: app/package.json
-      - name: Install and build both MCP revisions
-        run: |
-          (cd candidate && npm ci && npm run build)
-          (cd baseline && npm ci && npm run build)
-      - name: Migrate a disposable database
-        working-directory: app
+      - name: Request comparison in private app CI
         env:
-          DATABASE_URL: postgresql://postgres:local-eval@127.0.0.1:5432/agent_eval
+          GH_TOKEN: ${{ secrets.GOVERNANCE_DISPATCH_TOKEN }}
+          MCP_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          pnpm install --frozen-lockfile
-          pnpm exec prisma generate
-          pnpm exec prisma migrate deploy
-      - name: Install model host
-        run: |
-          if [ "${{ matrix.host }}" = claude ]; then
-            npm install --global @anthropic-ai/claude-code
-          else
-            npm install --global @openai/codex
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Paired app PRs run this check in the app repository. An MCP-only PR can start that workflow with the MCP commit." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-      - name: Run three comparisons per task
-        working-directory: candidate
-        env:
-          EVAL_HOSTS: ${{ matrix.host }}
-          EVAL_REPETITIONS: '3'
-          EVAL_CONCURRENCY: '3'
-          APP_CHECKOUT: ../app
-          BASELINE_MCP_ENTRY: ../baseline/dist/index.js
-          EVAL_REPORT: ${{ runner.temp }}/trials.jsonl
-          ANTHROPIC_API_KEY: ${{ matrix.host == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
-          OPENAI_API_KEY: ${{ matrix.host == 'codex' && secrets.OPENAI_API_KEY || '' }}
-          DATABASE_URL: postgresql://postgres:local-eval@127.0.0.1:5432/agent_eval
-          APP_URL: http://localhost:3000
-        run: |
-          export SECRET_ENCRYPTION_KEY=$(openssl rand -hex 32)
-          if [ "$EVAL_HOSTS" = codex ]; then
-            test -n "$OPENAI_API_KEY"
-            printenv OPENAI_API_KEY | codex login --with-api-key
-          else
-            test -n "$ANTHROPIC_API_KEY"
-          fi
-          node scripts/eval-governance.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: governance-${{ matrix.host }}
-          path: ${{ runner.temp }}/trials.jsonl
+          jq -n --arg sha "$MCP_SHA" '{event_type:"mcp-governance-eval",client_payload:{mcp_sha:$sha}}' |
+            gh api -X POST repos/onwardplatforms/infracodebase/dispatches --input -

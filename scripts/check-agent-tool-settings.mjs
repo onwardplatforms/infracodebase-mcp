@@ -22,5 +22,5 @@ try {
   const override=await call("set_workspace_publication_policy",{...target,etag:inherited.etag,automatic:true});
   assert.equal(override.effective_automatic,true);
   await call("set_enterprise_publication_policy",{etag:parent.etag,automatic:false,allow_workspace_override:false});
-  assert.equal((await invoke("set_workspace_publication_policy",{...target,etag:override.etag,automatic:null})).structuredContent.code,"insufficient_permissions");
+  assert.equal((await invoke("set_workspace_publication_policy",{...target,etag:override.etag,automatic:null})).structuredContent.code,"missing_permission");
 } finally {await client.close();}

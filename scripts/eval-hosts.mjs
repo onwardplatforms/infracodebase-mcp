@@ -28,7 +28,7 @@ export async function runClaude(prompt, cwd, env, entry) {
     "--output-format",
     "json",
     "--model",
-    "sonnet",
+    process.env.EVAL_CLAUDE_MODEL ?? "sonnet",
     "--max-turns",
     "8",
     "--max-budget-usd",

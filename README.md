@@ -308,4 +308,4 @@ APP_CHECKOUT=../infracodebase \
   node scripts/eval-governance.mjs
 ```
 
-For a short check, set `EVAL_TASKS=payments-east_release_evidence`, `EVAL_REPETITIONS=1` and `EVAL_HOSTS=claude` or `codex`. The full comparison runs both hosts three times per task on each revision. The CI job uses the protected `governance-eval` environment for model credentials and read access to the private app checkout. Trial reports contain counters, timings and outcomes. They omit prompts, answers and credentials.
+For a short check, set `EVAL_TASKS=payments-east_release_evidence`, `EVAL_REPETITIONS=1` and `EVAL_HOSTS=claude` or `codex`. The full comparison runs both hosts three times per task on each revision. The private app's paired PR pins the public MCP commit and runs the same comparison with Sonnet and Haiku. For an MCP-only change, the public workflow can dispatch the MCP commit to private CI with `GOVERNANCE_DISPATCH_TOKEN`. Without that credential, start the private workflow with its `mcp_sha` input. The public workflow never checks out the private app. Trial reports contain counters, timings and outcomes. They omit prompts, answers and credentials.
