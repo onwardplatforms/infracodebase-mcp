@@ -62452,8 +62452,7 @@
             ]
           },
           "previewToken": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
@@ -63668,8 +63667,7 @@
             }
           },
           "previewToken": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
@@ -64606,8 +64604,7 @@
             }
           },
           "previewToken": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
@@ -86488,5 +86485,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "dad19a700e311c9598f03f882d7b547b80a829ca2b0f7b3f36aff0087c6eaf34"
+  "content_hash": "0134c73fd27731ac16898f5bb105067fc9b72a4a470dd485ed84594a037c4d00"
 }
