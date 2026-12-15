@@ -6890,6 +6890,502 @@
       }
     },
     {
+      "operation_id": "coverage.plans.get",
+      "name": "get_coverage_plan_run",
+      "description": "Read the recorded commit, run status and coverage differences for this plan.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "run_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "computed_fresh": {
+            "type": "boolean"
+          },
+          "judged_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "attached": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "adds": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "removes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inconclusive": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "blocked": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "refusal": {
+                          "type": "string",
+                          "enum": [
+                            "contains_required_rule"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "refusal",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "kept_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "unjudged_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "basis": {
+                    "type": "object",
+                    "properties": {
+                      "tree_hash": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "branch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "candidate_fingerprint": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "tree_hash",
+                      "commit_sha",
+                      "branch",
+                      "candidate_fingerprint",
+                      "as_of"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "computed_fresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "adds",
+                  "removes",
+                  "inconclusive",
+                  "blocked",
+                  "kept_ruleset_ids",
+                  "unjudged_ruleset_ids",
+                  "basis",
+                  "computed_fresh"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "trigger",
+          "ref",
+          "branch",
+          "commit_sha",
+          "tree_hash",
+          "computed_fresh",
+          "judged_count",
+          "error_message",
+          "duration_ms",
+          "stale",
+          "created_at",
+          "completed_at",
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/coverage/plan/runs/{run_id}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "run_id": "run_id"
+        },
+        "query_args": {
+          "wait": "wait"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CoveragePlanRun"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "compliance.disputes.get",
       "name": "get_finding_dispute",
       "description": "Read a finding dispute and its current review version.",
@@ -7025,6 +7521,499 @@
           "200": {
             "body": "json",
             "schema": "FindingDispute"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "coverage.plans.latest",
+      "name": "get_latest_coverage_plan",
+      "description": "Read the latest completed coverage plan, optionally for a specific commit or branch.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "computed_fresh": {
+            "type": "boolean"
+          },
+          "judged_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "attached": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "adds": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "removes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inconclusive": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "blocked": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "refusal": {
+                          "type": "string",
+                          "enum": [
+                            "contains_required_rule"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "refusal",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "kept_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "unjudged_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "basis": {
+                    "type": "object",
+                    "properties": {
+                      "tree_hash": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "branch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "candidate_fingerprint": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "tree_hash",
+                      "commit_sha",
+                      "branch",
+                      "candidate_fingerprint",
+                      "as_of"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "computed_fresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "adds",
+                  "removes",
+                  "inconclusive",
+                  "blocked",
+                  "kept_ruleset_ids",
+                  "unjudged_ruleset_ids",
+                  "basis",
+                  "computed_fresh"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "trigger",
+          "ref",
+          "branch",
+          "commit_sha",
+          "tree_hash",
+          "computed_fresh",
+          "judged_count",
+          "error_message",
+          "duration_ms",
+          "stale",
+          "created_at",
+          "completed_at",
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/coverage/plan",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {
+          "branch": "branch",
+          "commit_sha": "commit_sha"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CoveragePlanRun"
           }
         }
       }
@@ -7318,6 +8307,75 @@
           "200": {
             "body": "json",
             "schema": "RulesetSyncDetail"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "coverage.settings.get",
+      "name": "get_workspace_coverage_settings",
+      "description": "Read the enterprise coverage mode used by this workspace and the ETag for its settings.",
+      "permission": "workspace.compliance.view",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "mode",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/coverage/settings",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CoverageSyncSettings"
           }
         }
       }
@@ -8762,6 +9820,501 @@
       }
     },
     {
+      "operation_id": "coverage.plans.start",
+      "name": "plan_workspace_coverage",
+      "description": "Compare a pinned workspace commit with candidate rulesets. Poll the returned run for its findings. This operation leaves rule enablement unchanged.",
+      "permission": "workspace.compliance.manage",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ref": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "status_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "computed_fresh": {
+            "type": "boolean"
+          },
+          "judged_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "attached": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "adds": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "removes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inconclusive": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "ruleset_slug": {
+                          "type": "string"
+                        },
+                        "ruleset_title": {
+                          "type": "string"
+                        },
+                        "ruleset_version_id": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "applicable",
+                            "not_applicable",
+                            "inconclusive"
+                          ]
+                        },
+                        "justification": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "lines": {
+                                "type": "string"
+                              },
+                              "snippet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "rule_slugs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "ruleset_slug",
+                        "ruleset_title",
+                        "ruleset_version_id",
+                        "verdict",
+                        "justification",
+                        "evidence",
+                        "rule_slugs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "blocked": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ruleset_id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "refusal": {
+                          "type": "string",
+                          "enum": [
+                            "contains_required_rule"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ruleset_id",
+                        "refusal",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "kept_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "unjudged_ruleset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "basis": {
+                    "type": "object",
+                    "properties": {
+                      "tree_hash": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "branch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "candidate_fingerprint": {
+                        "type": "string"
+                      },
+                      "as_of": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "tree_hash",
+                      "commit_sha",
+                      "branch",
+                      "candidate_fingerprint",
+                      "as_of"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "computed_fresh": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "adds",
+                  "removes",
+                  "inconclusive",
+                  "blocked",
+                  "kept_ruleset_ids",
+                  "unjudged_ruleset_ids",
+                  "basis",
+                  "computed_fresh"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lifecycle",
+          "status_reason",
+          "status",
+          "trigger",
+          "ref",
+          "branch",
+          "commit_sha",
+          "tree_hash",
+          "computed_fresh",
+          "judged_count",
+          "error_message",
+          "duration_ms",
+          "stale",
+          "created_at",
+          "completed_at",
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/coverage/plan",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/ref": "ref"
+        },
+        "success": {
+          "202": {
+            "body": "json",
+            "schema": "CoveragePlanRun"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "enterprise.policy_conflicts.promote",
       "name": "promote_enterprise_policy_conflict",
       "description": "Submit a diagnosed enterprise policy or rule-text repair to Pending Review. Choose a request ID before submitting. Approval is a separate action.",
@@ -9836,6 +11389,85 @@
         "success": {
           "204": {
             "body": "empty"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "coverage.settings.update",
+      "name": "set_enterprise_coverage_mode",
+      "description": "Set the enterprise's coverage mode for all workspaces using the reviewed settings ETag.",
+      "permission": "enterprise.compliance.manage",
+      "toolset": "compliance_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "automatic"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "mode",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "mode",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/coverage/settings",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/mode": "mode"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "CoverageSyncSettings"
           }
         }
       }
@@ -57518,6 +59150,463 @@
       ],
       "additionalProperties": false
     },
+    "CoverageSyncSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "mode",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "CoveragePlanRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "lifecycle": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "status_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "completed",
+            "failed"
+          ]
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tree_hash": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "computed_fresh": {
+          "type": "boolean"
+        },
+        "judged_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "error_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "attached": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "adds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ruleset_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ruleset_slug": {
+                        "type": "string"
+                      },
+                      "ruleset_title": {
+                        "type": "string"
+                      },
+                      "ruleset_version_id": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "type": "string",
+                        "enum": [
+                          "applicable",
+                          "not_applicable",
+                          "inconclusive"
+                        ]
+                      },
+                      "justification": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "file": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "type": "string"
+                            },
+                            "snippet": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "rule_slugs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "ruleset_id",
+                      "ruleset_slug",
+                      "ruleset_title",
+                      "ruleset_version_id",
+                      "verdict",
+                      "justification",
+                      "evidence",
+                      "rule_slugs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "removes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ruleset_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ruleset_slug": {
+                        "type": "string"
+                      },
+                      "ruleset_title": {
+                        "type": "string"
+                      },
+                      "ruleset_version_id": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "type": "string",
+                        "enum": [
+                          "applicable",
+                          "not_applicable",
+                          "inconclusive"
+                        ]
+                      },
+                      "justification": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "file": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "type": "string"
+                            },
+                            "snippet": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "rule_slugs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "ruleset_id",
+                      "ruleset_slug",
+                      "ruleset_title",
+                      "ruleset_version_id",
+                      "verdict",
+                      "justification",
+                      "evidence",
+                      "rule_slugs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "inconclusive": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ruleset_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "ruleset_slug": {
+                        "type": "string"
+                      },
+                      "ruleset_title": {
+                        "type": "string"
+                      },
+                      "ruleset_version_id": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "type": "string",
+                        "enum": [
+                          "applicable",
+                          "not_applicable",
+                          "inconclusive"
+                        ]
+                      },
+                      "justification": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "file": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "type": "string"
+                            },
+                            "snippet": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "rule_slugs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "ruleset_id",
+                      "ruleset_slug",
+                      "ruleset_title",
+                      "ruleset_version_id",
+                      "verdict",
+                      "justification",
+                      "evidence",
+                      "rule_slugs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "blocked": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ruleset_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "refusal": {
+                        "type": "string",
+                        "enum": [
+                          "contains_required_rule"
+                        ]
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ruleset_id",
+                      "refusal",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "kept_ruleset_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "unjudged_ruleset_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "basis": {
+                  "type": "object",
+                  "properties": {
+                    "tree_hash": {
+                      "type": "string"
+                    },
+                    "commit_sha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "branch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "candidate_fingerprint": {
+                      "type": "string"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "tree_hash",
+                    "commit_sha",
+                    "branch",
+                    "candidate_fingerprint",
+                    "as_of"
+                  ],
+                  "additionalProperties": false
+                },
+                "computed_fresh": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "adds",
+                "removes",
+                "inconclusive",
+                "blocked",
+                "kept_ruleset_ids",
+                "unjudged_ruleset_ids",
+                "basis",
+                "computed_fresh"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "lifecycle",
+        "status_reason",
+        "status",
+        "trigger",
+        "ref",
+        "branch",
+        "commit_sha",
+        "tree_hash",
+        "computed_fresh",
+        "judged_count",
+        "error_message",
+        "duration_ms",
+        "stale",
+        "created_at",
+        "completed_at",
+        "plan"
+      ],
+      "additionalProperties": false
+    },
     "WorkspaceDirectMemberPage": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -58836,5 +60925,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "f438c2a5d6e426a22ada92abcf59fe9b4ec307f8110b7cec2a8a03d5f9b43da3"
+  "content_hash": "d5ffd9038d350557f2dd15102988074fc0b5a1791e5485f3809c51ad345274b2"
 }
