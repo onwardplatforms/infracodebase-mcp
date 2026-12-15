@@ -6854,6 +6854,205 @@
       }
     },
     {
+      "operation_id": "workspace_groups.create",
+      "name": "create_workspace_group",
+      "description": "Create a workspace group for organizing workspaces. Choose a request ID before the first call and reuse it when retrying.",
+      "permission": "enterprise.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "[a-z0-9]"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "name",
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_group"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "workspace_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enterprise_id",
+          "name",
+          "slug",
+          "description",
+          "color",
+          "position",
+          "workspace_count",
+          "created_at",
+          "updated_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspace-groups",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/color": "color"
+        },
+        "success": {
+          "201": {
+            "body": "json",
+            "schema": "WorkspaceGroup"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_groups.delete",
+      "name": "delete_workspace_group",
+      "description": "Delete a workspace group. Its workspaces stay in the enterprise and become ungrouped.",
+      "permission": "enterprise.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "group_id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "DELETE",
+        "path": "/enterprises/{eid}/workspace-groups/{gid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "gid": "group_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "204": {
+            "body": "empty"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspaces.get",
       "name": "get_workspace",
       "description": "Read a workspace by its enterprise and workspace IDs. Returns its identity and linked repository.",
@@ -6992,9 +7191,803 @@
           }
         }
       }
+    },
+    {
+      "operation_id": "workspace_groups.get",
+      "name": "get_workspace_group",
+      "description": "Read a workspace group and its current ETag before editing its name, color, description or position.",
+      "permission": "authenticated",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "group_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_group"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "workspace_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enterprise_id",
+          "name",
+          "slug",
+          "description",
+          "color",
+          "position",
+          "workspace_count",
+          "created_at",
+          "updated_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspace-groups/{gid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "gid": "group_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGroup"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_groups.membership.get",
+      "name": "get_workspace_group_membership",
+      "description": "Read the group assigned to a workspace and the ETag for its membership.",
+      "permission": "authenticated",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_group_membership"
+          },
+          "id": {
+            "type": "string"
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "group_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/group",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGroupMembership"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_groups.list",
+      "name": "list_workspace_groups",
+      "description": "List this enterprise’s workspace groups and the number of workspaces you can see in each. Pass next_cursor to continue.",
+      "permission": "authenticated",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "enterprise_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "workspace_group"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "enterprise_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "workspace_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "etag": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "enterprise_id",
+                "name",
+                "slug",
+                "description",
+                "color",
+                "position",
+                "workspace_count",
+                "created_at",
+                "updated_at",
+                "etag"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspace-groups",
+        "path_args": {
+          "eid": "enterprise_id"
+        },
+        "query_args": {
+          "cursor": "cursor",
+          "limit": "limit"
+        },
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGroupList"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_groups.membership.set",
+      "name": "set_workspace_group_membership",
+      "description": "Assign a workspace to an enterprise group, or pass null to ungroup it. Use the membership ETag from the original read.",
+      "permission": "enterprise.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "workspace_id",
+          "group_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_group_membership"
+          },
+          "id": {
+            "type": "string"
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "group_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/workspaces/{wid}/group",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/group_id": "group_id"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGroupMembership"
+          }
+        }
+      }
+    },
+    {
+      "operation_id": "workspace_groups.update",
+      "name": "update_workspace_group",
+      "description": "Update a workspace group using the ETag from the version you reviewed.",
+      "permission": "enterprise.settings.update",
+      "toolset": "workspace_admin",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "[a-z0-9]"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enterprise_id",
+          "group_id",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_group"
+          },
+          "id": {
+            "type": "string"
+          },
+          "enterprise_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "workspace_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "etag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "enterprise_id",
+          "name",
+          "slug",
+          "description",
+          "color",
+          "position",
+          "workspace_count",
+          "created_at",
+          "updated_at",
+          "etag"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PATCH",
+        "path": "/enterprises/{eid}/workspace-groups/{gid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "gid": "group_id"
+        },
+        "query_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
+        "body_args": {
+          "/name": "name",
+          "/description": "description",
+          "/color": "color",
+          "/position": "position"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceGroup"
+          }
+        }
+      }
     }
   ],
   "schemas": {
+    "WorkspaceGroupList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "workspace_group"
+              },
+              "id": {
+                "type": "string"
+              },
+              "enterprise_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "workspace_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "etag": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "enterprise_id",
+              "name",
+              "slug",
+              "description",
+              "color",
+              "position",
+              "workspace_count",
+              "created_at",
+              "updated_at",
+              "etag"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "has_more",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceGroup": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "workspace_group"
+        },
+        "id": {
+          "type": "string"
+        },
+        "enterprise_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "workspace_count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "enterprise_id",
+        "name",
+        "slug",
+        "description",
+        "color",
+        "position",
+        "workspace_count",
+        "created_at",
+        "updated_at",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceGroupMembership": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "workspace_group_membership"
+        },
+        "id": {
+          "type": "string"
+        },
+        "group_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "etag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "group_id",
+        "etag"
+      ],
+      "additionalProperties": false
+    },
     "WorkGitHistory": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10451,5 +11444,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "56228e1ccfa7115ee8dd1b9972da713e96397df8dac7dc308fb5ac7cfee67bb2"
+  "content_hash": "30f0fbd22aa6e101771470d80f1c198d42993e72d36e1c39d9433fa57e760adf"
 }

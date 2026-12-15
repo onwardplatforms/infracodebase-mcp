@@ -73,6 +73,19 @@ try {
   const saved = await edit("Accepted fresh edit", current.structuredContent.etag);
   assert.equal(saved.structuredContent.title, "Accepted fresh edit");
   assert.notEqual(saved.structuredContent.etag, current.structuredContent.etag);
+  const enabledGroups = await client.callTool({ name: "enable_toolsets", arguments: { toolsets: ["workspace_admin"] } });
+  assert(!enabledGroups.isError, enabledGroups.content[0].text);
+  const callGroup = (name, args) => client.callTool({ name, arguments: { enterprise_id, ...args } });
+  const group = await callGroup("create_workspace_group", { name: "Paired group", request_id: randomUUID() });
+  assert(!group.isError, group.content[0].text);
+  const group_id = group.structuredContent.id;
+  const before = await callGroup("get_workspace_group", { group_id });
+  const changed = await callGroup("update_workspace_group", { group_id, etag: before.structuredContent.etag, name: "Updated paired group" });
+  assert.equal(changed.structuredContent.name, "Updated paired group");
+  const duplicate = await callGroup("update_workspace_group", { group_id, etag: before.structuredContent.etag, name: "Stale edit" });
+  assert.equal(duplicate.structuredContent.code, "resource_changed");
+  const removed = await callGroup("delete_workspace_group", { group_id });
+  assert(!removed.isError, removed.content[0]?.text);
 } finally {
   await client.close();
 }
