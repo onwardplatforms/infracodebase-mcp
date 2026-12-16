@@ -4908,8 +4908,9 @@
     {
       "operation_id": "tokens.rotate",
       "name": "rotate_current_token",
-      "description": "Rotate the personal or enterprise token used for this connection. Save the new secret before the old one expires. Use the signed-in person's own credential to access their records. Use search_operations to find the corresponding read or activity report and verify the outcome. The result is scoped to the current identity. Check the selected account if you cannot see an expected record.",
+      "description": "Replace the secret of the personal or enterprise token used for this connection. The expiry date does not move. The replaced secret stops working after the overlap (15 minutes by default, 0 to cut it off now), so save the new secret first. A token can be rotated once an hour. Use the signed-in person's own credential to access their records. Show the change to the user and obtain their explicit confirmation before calling this tool. Use search_operations to find the corresponding read or activity report and verify the outcome.",
       "next": "search_operations",
+      "requires_confirmation": true,
       "permission": "self",
       "toolset": "access",
       "annotations": {
@@ -4920,7 +4921,15 @@
       },
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "previous_secret_overlap_minutes": {
+            "default": 15,
+            "description": "Minutes the replaced secret keeps working. 0 cuts it off immediately, for a secret that may have leaked.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -4967,7 +4976,9 @@
         "path_args": {},
         "query_args": {},
         "header_args": {},
-        "body_args": {},
+        "body_args": {
+          "/previous_secret_overlap_minutes": "previous_secret_overlap_minutes"
+        },
         "success": {
           "200": {
             "body": "json",
@@ -6437,7 +6448,7 @@
           },
           "cursor": {
             "type": "string",
-            "pattern": "^seq:[0-9]{1,19}$"
+            "pattern": "^(?:seq:[0-9]{1,19}|tx:[0-9]{1,19}:[0-9]{1,19}(?::[0-9]{1,19}:[0-9]{1,19})?)$"
           },
           "since": {
             "type": "string",
@@ -8155,7 +8166,7 @@
     {
       "operation_id": "events.list",
       "name": "list_events",
-      "description": "Read changes in an enterprise in commit order, filtered to resources you can view. Sign in with a credential accepted by this instance. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
+      "description": "Read changes in an enterprise in commit order, filtered to resources you can view. To follow the log, pass each response's tail_cursor as the next cursor, with wait to hold the request up to 30 seconds until an event arrives. Use start=latest to begin from now. Sign in with a credential accepted by this instance. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
       "next": "search_operations",
       "permission": "authenticated",
       "toolset": "analytics",
@@ -8195,11 +8206,23 @@
             "type": "string",
             "maxLength": 1024
           },
+          "start": {
+            "type": "string",
+            "enum": [
+              "earliest",
+              "latest"
+            ]
+          },
           "limit": {
             "default": 50,
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "wait": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
           },
           "enterprise_id": {
             "type": "string",
@@ -8250,6 +8273,7 @@
                     "work_run.completed",
                     "workspace.created",
                     "workspace.archived",
+                    "workspace.deleted",
                     "member.added",
                     "member.removed"
                   ]
@@ -8299,12 +8323,16 @@
               "string",
               "null"
             ]
+          },
+          "tail_cursor": {
+            "type": "string"
           }
         },
         "required": [
           "object",
           "data",
-          "next_cursor"
+          "next_cursor",
+          "tail_cursor"
         ],
         "additionalProperties": false
       },
@@ -8320,7 +8348,9 @@
           "workspace_id": "workspace_id",
           "types": "types",
           "cursor": "cursor",
-          "limit": "limit"
+          "start": "start",
+          "limit": "limit",
+          "wait": "wait"
         },
         "header_args": {},
         "body_args": {},
@@ -9138,7 +9168,7 @@
     {
       "operation_id": "compliance.exceptions.approve",
       "name": "approve_compliance_exception",
-      "description": "Approve an open compliance exception request for a rule. The enterprise may require personal confirmation. Requires the workspace.compliance.approve permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Approve an open compliance exception request for a rule. Pass the request's etag so a request revised after you read it is not approved unseen. The enterprise may require personal confirmation. Requires the workspace.compliance.approve permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Pass the ETag from the version you reviewed. If it has changed, read it again before editing. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "search_operations",
       "permission": "workspace.compliance.approve",
       "toolset": "compliance_admin",
@@ -9146,7 +9176,7 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false,
-        "idempotentHint": false
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -9160,6 +9190,16 @@
             "minLength": 1
           },
           "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
+          },
+          "expected_etag": {
             "type": "string",
             "minLength": 1
           },
@@ -9192,7 +9232,10 @@
           "rule_id": "rule_id"
         },
         "query_args": {},
-        "header_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id",
+          "If-Match": "expected_etag"
+        },
         "body_args": {},
         "success": {
           "204": {
@@ -9204,7 +9247,7 @@
     {
       "operation_id": "compliance.disputes.approve",
       "name": "approve_finding_dispute",
-      "description": "Approve the claim at the version you reviewed. This changes scoring for this evaluation. Requires the workspace.compliance.disputes.decide permission on the target. Next, call get_finding_dispute to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
+      "description": "Approve the claim at the version you reviewed. This changes scoring for this evaluation. Requires the workspace.compliance.disputes.decide permission on the target. Next, call get_finding_dispute to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "get_finding_dispute",
       "permission": "workspace.compliance.disputes.decide",
       "toolset": "compliance_admin",
@@ -9212,7 +9255,7 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false,
-        "idempotentHint": false
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -9241,6 +9284,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
           },
           "enterprise_slug": {
             "type": "string",
@@ -9356,7 +9405,8 @@
         },
         "query_args": {},
         "header_args": {
-          "If-Match": "expected_etag"
+          "If-Match": "expected_etag",
+          "Idempotency-Key": "request_id"
         },
         "body_args": {
           "/note": "note"
@@ -14837,7 +14887,7 @@
     {
       "operation_id": "compliance.exceptions.reject",
       "name": "reject_compliance_exception",
-      "description": "Reject an open request with a reason visible to its requester. Requires the workspace.compliance.approve permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Reject an open request with a reason visible to its requester. Requires the workspace.compliance.approve permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "search_operations",
       "permission": "workspace.compliance.approve",
       "toolset": "compliance_admin",
@@ -14845,7 +14895,7 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false,
-        "idempotentHint": false
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -14861,6 +14911,12 @@
           "rule_id": {
             "type": "string",
             "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
           },
           "reason": {
             "type": "string",
@@ -14897,7 +14953,9 @@
           "rule_id": "rule_id"
         },
         "query_args": {},
-        "header_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
         "body_args": {
           "/reason": "reason"
         },
@@ -14911,7 +14969,7 @@
     {
       "operation_id": "compliance.disputes.reject",
       "name": "reject_finding_dispute",
-      "description": "Reject the claim at the version you reviewed. The recorded finding remains in force. Requires the workspace.compliance.disputes.decide permission on the target. Next, call get_finding_dispute to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
+      "description": "Reject the claim at the version you reviewed. The recorded finding remains in force. Requires the workspace.compliance.disputes.decide permission on the target. Next, call get_finding_dispute to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "get_finding_dispute",
       "permission": "workspace.compliance.disputes.decide",
       "toolset": "compliance_admin",
@@ -14919,7 +14977,7 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false,
-        "idempotentHint": false
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -14948,6 +15006,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
           },
           "enterprise_slug": {
             "type": "string",
@@ -15063,7 +15127,8 @@
         },
         "query_args": {},
         "header_args": {
-          "If-Match": "expected_etag"
+          "If-Match": "expected_etag",
+          "Idempotency-Key": "request_id"
         },
         "body_args": {
           "/note": "note"
@@ -15573,7 +15638,7 @@
     {
       "operation_id": "compliance.break_glass.review",
       "name": "review_break_glass",
-      "description": "Record an independent review of a break-glass decision and the reason for its disposition. The granter cannot close the review. Requires the workspace.compliance.break_glass.review permission on the target. Next, call get_break_glass_review to inspect the resulting state. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Record an independent review of a break-glass decision and the reason for its disposition. The granter cannot close the review. Requires the workspace.compliance.break_glass.review permission on the target. Next, call get_break_glass_review to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "get_break_glass_review",
       "permission": "workspace.compliance.break_glass.review",
       "toolset": "compliance_admin",
@@ -15581,7 +15646,7 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "openWorldHint": false,
-        "idempotentHint": false
+        "idempotentHint": true
       },
       "inputSchema": {
         "type": "object",
@@ -15610,6 +15675,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
           },
           "enterprise_slug": {
             "type": "string",
@@ -15708,7 +15779,9 @@
           "review_id": "review_id"
         },
         "query_args": {},
-        "header_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
         "body_args": {
           "/disposition": "disposition",
           "/note": "note"
@@ -15724,7 +15797,7 @@
     {
       "operation_id": "compliance.exceptions.revoke",
       "name": "revoke_compliance_exception",
-      "description": "Revoke an active exception so the rule is enforced again. Requires the workspace.compliance.approve permission on the target. Show the change to the user and obtain their explicit confirmation before calling this tool. Next, call list_compliance_exceptions to inspect the resulting state. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Revoke an active exception so the rule is enforced again. Requires the workspace.compliance.approve permission on the target. Show the change to the user and obtain their explicit confirmation before calling this tool. Next, call list_compliance_exceptions to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "list_compliance_exceptions",
       "requires_confirmation": true,
       "permission": "workspace.compliance.approve",
@@ -15749,6 +15822,12 @@
           "rule_id": {
             "type": "string",
             "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~]+$"
           },
           "enterprise_slug": {
             "type": "string",
@@ -15779,7 +15858,9 @@
           "rule_id": "rule_id"
         },
         "query_args": {},
-        "header_args": {},
+        "header_args": {
+          "Idempotency-Key": "request_id"
+        },
         "body_args": {},
         "success": {
           "204": {
@@ -16598,7 +16679,27 @@
               "null"
             ]
           },
-          "coverage": {},
+          "coverage": {
+            "anyOf": [
+              {},
+              {
+                "type": "object",
+                "properties": {
+                  "omitted": {
+                    "const": true
+                  },
+                  "detail": {
+                    "const": "full"
+                  }
+                },
+                "required": [
+                  "omitted",
+                  "detail"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "commit_sha": {
             "type": [
               "string",
@@ -16742,6 +16843,13 @@
           },
           "effective_scope": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -17424,6 +17532,13 @@
           },
           "etag": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -19582,6 +19697,12 @@
                     }
                   ]
                 },
+                "etag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time",
@@ -19597,6 +19718,7 @@
                 "expires_at",
                 "requested_by",
                 "request_number",
+                "etag",
                 "created_at"
               ],
               "additionalProperties": false
@@ -19795,7 +19917,27 @@
                   "x-untrusted": true
                 },
                 "evidence": {
-                  "x-untrusted": true
+                  "anyOf": [
+                    {
+                      "x-untrusted": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "omitted": {
+                          "const": true
+                        },
+                        "detail": {
+                          "const": "full"
+                        }
+                      },
+                      "required": [
+                        "omitted",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 },
                 "prior_verdict": {
                   "anyOf": [
@@ -19939,6 +20081,13 @@
               ],
               "additionalProperties": false
             }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -23832,7 +23981,27 @@
               "null"
             ]
           },
-          "coverage": {},
+          "coverage": {
+            "anyOf": [
+              {},
+              {
+                "type": "object",
+                "properties": {
+                  "omitted": {
+                    "const": true
+                  },
+                  "detail": {
+                    "const": "full"
+                  }
+                },
+                "required": [
+                  "omitted",
+                  "detail"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "commit_sha": {
             "type": [
               "string",
@@ -23976,6 +24145,13 @@
           },
           "effective_scope": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -27854,7 +28030,7 @@
           },
           "types": {
             "minItems": 1,
-            "maxItems": 13,
+            "maxItems": 14,
             "type": "array",
             "items": {
               "type": "string",
@@ -27870,6 +28046,7 @@
                 "work_run.completed",
                 "workspace.created",
                 "workspace.archived",
+                "workspace.deleted",
                 "member.added",
                 "member.removed"
               ]
@@ -27912,10 +28089,54 @@
           "paused": {
             "type": "boolean"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "delivery_failures",
+                  "owner_access"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "failures": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_deliveries": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "can_change_url": {
+            "type": "boolean"
+          },
+          "needs_owner": {
+            "type": "boolean"
+          },
+          "previous_secret_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string"
@@ -27956,7 +28177,14 @@
           "url",
           "types",
           "paused",
+          "pause_reason",
+          "paused_at",
           "failures",
+          "failing_since",
+          "pending_deliveries",
+          "can_change_url",
+          "needs_owner",
+          "previous_secret_expires_at",
           "created_at",
           "last_delivery",
           "signing_secret"
@@ -29981,7 +30209,7 @@
     {
       "operation_id": "webhooks.get",
       "name": "get_webhook_endpoint",
-      "description": "Read a webhook endpoint and its latest delivery state. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
+      "description": "Read a webhook endpoint, its latest delivery state, whether it is paused and why, and how many events are waiting. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
       "next": "search_operations",
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
@@ -30039,10 +30267,54 @@
           "paused": {
             "type": "boolean"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "delivery_failures",
+                  "owner_access"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "failures": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_deliveries": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "can_change_url": {
+            "type": "boolean"
+          },
+          "needs_owner": {
+            "type": "boolean"
+          },
+          "previous_secret_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string"
@@ -30080,7 +30352,14 @@
           "url",
           "types",
           "paused",
+          "pause_reason",
+          "paused_at",
           "failures",
+          "failing_since",
+          "pending_deliveries",
+          "can_change_url",
+          "needs_owner",
+          "previous_secret_expires_at",
           "created_at",
           "last_delivery"
         ],
@@ -32081,7 +32360,7 @@
     {
       "operation_id": "webhooks.list",
       "name": "list_webhook_endpoints",
-      "description": "List this enterprise’s webhook endpoints and their latest delivery state. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
+      "description": "List this enterprise’s webhook endpoints with their latest delivery state, whether each is paused and why, and how many events are waiting. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
       "next": "search_operations",
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
@@ -32152,10 +32431,54 @@
                 "paused": {
                   "type": "boolean"
                 },
+                "pause_reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "manual",
+                        "delivery_failures",
+                        "owner_access"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "paused_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "failures": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "failing_since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pending_deliveries": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "can_change_url": {
+                  "type": "boolean"
+                },
+                "needs_owner": {
+                  "type": "boolean"
+                },
+                "previous_secret_expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "created_at": {
                   "type": "string"
@@ -32193,7 +32516,14 @@
                 "url",
                 "types",
                 "paused",
+                "pause_reason",
+                "paused_at",
                 "failures",
+                "failing_since",
+                "pending_deliveries",
+                "can_change_url",
+                "needs_owner",
+                "previous_secret_expires_at",
                 "created_at",
                 "last_delivery"
               ],
@@ -32622,7 +32952,7 @@
     {
       "operation_id": "webhooks.deliveries.resend",
       "name": "resend_webhook_delivery",
-      "description": "Queue an event for redelivery after checking its endpoint. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
+      "description": "Queue an event for redelivery after checking its endpoint. A paused endpoint holds it until it resumes. Requires the enterprise.integrations.manage permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
       "next": "search_operations",
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
@@ -32807,7 +33137,7 @@
     {
       "operation_id": "webhooks.rotate_secret",
       "name": "rotate_webhook_secret",
-      "description": "Replace the endpoint signing secret and return its new value once. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
+      "description": "Replace the endpoint signing secret and return its new value once. For 24 hours each delivery carries a v1 signature for both the new and the replaced secret, so the receiver can switch without rejecting events. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
       "next": "get_webhook_endpoint",
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
@@ -32865,10 +33195,54 @@
           "paused": {
             "type": "boolean"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "delivery_failures",
+                  "owner_access"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "failures": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_deliveries": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "can_change_url": {
+            "type": "boolean"
+          },
+          "needs_owner": {
+            "type": "boolean"
+          },
+          "previous_secret_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string"
@@ -32909,7 +33283,14 @@
           "url",
           "types",
           "paused",
+          "pause_reason",
+          "paused_at",
           "failures",
+          "failing_since",
+          "pending_deliveries",
+          "can_change_url",
+          "needs_owner",
+          "previous_secret_expires_at",
           "created_at",
           "last_delivery",
           "signing_secret"
@@ -34611,6 +34992,187 @@
       }
     },
     {
+      "operation_id": "webhooks.take_ownership",
+      "name": "take_webhook_ownership",
+      "description": "Become the owner of a webhook endpoint. From then on it delivers only events you can view, held events included. The signing secret is replaced and returned once, and an endpoint paused because its creator lost access resumes. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
+      "next": "get_webhook_endpoint",
+      "permission": "enterprise.integrations.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "enterprise_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "enterprise_id",
+            "description": "Use the enterprise slug instead of enterprise_id."
+          }
+        },
+        "required": [
+          "endpoint_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "webhook_endpoint"
+          },
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "delivery_failures",
+                  "owner_access"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failures": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_deliveries": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "can_change_url": {
+            "type": "boolean"
+          },
+          "needs_owner": {
+            "type": "boolean"
+          },
+          "previous_secret_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "last_delivery": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "http_status": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "http_status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signing_secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "url",
+          "types",
+          "paused",
+          "pause_reason",
+          "paused_at",
+          "failures",
+          "failing_since",
+          "pending_deliveries",
+          "can_change_url",
+          "needs_owner",
+          "previous_secret_expires_at",
+          "created_at",
+          "last_delivery",
+          "signing_secret"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/webhook-endpoints/{id}/take-ownership",
+        "path_args": {
+          "eid": "enterprise_id",
+          "id": "endpoint_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WebhookSigningSecret"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "models.connection.test",
       "name": "test_saved_model_connection",
       "description": "Send a short provider request for each distinct model in the reviewed active configuration. Returns connection and model status without credential diagnostics. Requires the enterprise.models.manage permission on the target. Next, call get_model_settings to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
@@ -35674,7 +36236,7 @@
     {
       "operation_id": "webhooks.update",
       "name": "update_webhook_endpoint",
-      "description": "Update an endpoint URL or subscriptions, or pause and resume delivery. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
+      "description": "Update an endpoint's subscriptions, or pause and resume delivery. Events are kept while it is paused and sent on resume. Only the endpoint's owner can change its URL. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
       "next": "get_webhook_endpoint",
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
@@ -35703,7 +36265,7 @@
           },
           "types": {
             "minItems": 1,
-            "maxItems": 13,
+            "maxItems": 14,
             "type": "array",
             "items": {
               "type": "string",
@@ -35719,6 +36281,7 @@
                 "work_run.completed",
                 "workspace.created",
                 "workspace.archived",
+                "workspace.deleted",
                 "member.added",
                 "member.removed"
               ]
@@ -35763,10 +36326,54 @@
           "paused": {
             "type": "boolean"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "delivery_failures",
+                  "owner_access"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "failures": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "failing_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending_deliveries": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "can_change_url": {
+            "type": "boolean"
+          },
+          "needs_owner": {
+            "type": "boolean"
+          },
+          "previous_secret_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string"
@@ -35804,7 +36411,14 @@
           "url",
           "types",
           "paused",
+          "pause_reason",
+          "paused_at",
           "failures",
+          "failing_since",
+          "pending_deliveries",
+          "can_change_url",
+          "needs_owner",
+          "previous_secret_expires_at",
           "created_at",
           "last_delivery"
         ],
@@ -37738,7 +38352,8 @@
               "submitted",
               "approved",
               "rejected",
-              "partially_applied"
+              "partially_applied",
+              "closed"
             ]
           },
           "etag": {
@@ -38062,7 +38677,8 @@
               "submitted",
               "approved",
               "rejected",
-              "partially_applied"
+              "partially_applied",
+              "closed"
             ]
           },
           "etag": {
@@ -39798,7 +40414,8 @@
               "submitted",
               "approved",
               "rejected",
-              "partially_applied"
+              "partially_applied",
+              "closed"
             ]
           },
           "etag": {
@@ -40356,6 +40973,13 @@
           },
           "etag": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -40938,6 +41562,13 @@
           },
           "etag": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -41298,7 +41929,8 @@
               "submitted",
               "approved",
               "rejected",
-              "partially_applied"
+              "partially_applied",
+              "closed"
             ]
           },
           "etag": {
@@ -50645,6 +51277,13 @@
               ],
               "additionalProperties": false
             }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -55278,7 +55917,27 @@
                   ],
                   "additionalProperties": false
                 },
-                "data": {},
+                "data": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "object",
+                      "properties": {
+                        "omitted": {
+                          "const": true
+                        },
+                        "detail": {
+                          "const": "full"
+                        }
+                      },
+                      "required": [
+                        "omitted",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
                 "recorded_at": {
                   "type": "string",
                   "format": "date-time",
@@ -55307,6 +55966,13 @@
               ],
               "additionalProperties": false
             }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -55480,6 +56146,13 @@
               "string",
               "null"
             ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -71144,7 +71817,7 @@
     {
       "operation_id": "workspaces.delete",
       "name": "permanently_delete_workspace",
-      "description": "Permanently delete a workspace after confirming its identity. Archive it instead if its history must be retained. Requires the workspace.delete permission on the target. Show the change to the user and obtain their explicit confirmation before calling this tool. Next, call list_workspaces to inspect the resulting state.",
+      "description": "Permanently delete the reviewed workspace once its runs and evaluations have finished. Archive it instead if its history must be retained. Requires the workspace.delete permission on the target. Show the change to the user and obtain their explicit confirmation before calling this tool. Next, call list_workspaces to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
       "next": "list_workspaces",
       "requires_confirmation": true,
       "permission": "workspace.delete",
@@ -71166,6 +71839,9 @@
             "type": "string",
             "minLength": 1
           },
+          "etag": {
+            "type": "string"
+          },
           "enterprise_slug": {
             "type": "string",
             "minLength": 1,
@@ -71181,7 +71857,9 @@
             "description": "Use the workspace slug instead of workspace_id."
           }
         },
-        "required": [],
+        "required": [
+          "etag"
+        ],
         "additionalProperties": false
       },
       "binding": {
@@ -71192,7 +71870,9 @@
           "wid": "workspace_id"
         },
         "query_args": {},
-        "header_args": {},
+        "header_args": {
+          "If-Match": "etag"
+        },
         "body_args": {},
         "success": {
           "204": {
@@ -83151,7 +83831,8 @@
             "submitted",
             "approved",
             "rejected",
-            "partially_applied"
+            "partially_applied",
+            "closed"
           ]
         },
         "etag": {
@@ -87199,6 +87880,12 @@
                   }
                 ]
               },
+              "etag": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "created_at": {
                 "type": "string",
                 "format": "date-time",
@@ -87214,6 +87901,7 @@
               "expires_at",
               "requested_by",
               "request_number",
+              "etag",
               "created_at"
             ],
             "additionalProperties": false
@@ -90189,10 +90877,54 @@
               "paused": {
                 "type": "boolean"
               },
+              "pause_reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "delivery_failures",
+                      "owner_access"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "paused_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "failures": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "failing_since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pending_deliveries": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "can_change_url": {
+                "type": "boolean"
+              },
+              "needs_owner": {
+                "type": "boolean"
+              },
+              "previous_secret_expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "created_at": {
                 "type": "string"
@@ -90230,7 +90962,14 @@
               "url",
               "types",
               "paused",
+              "pause_reason",
+              "paused_at",
               "failures",
+              "failing_since",
+              "pending_deliveries",
+              "can_change_url",
+              "needs_owner",
+              "previous_secret_expires_at",
               "created_at",
               "last_delivery"
             ],
@@ -90274,10 +91013,54 @@
         "paused": {
           "type": "boolean"
         },
+        "pause_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "manual",
+                "delivery_failures",
+                "owner_access"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paused_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "failures": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "failing_since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pending_deliveries": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "can_change_url": {
+          "type": "boolean"
+        },
+        "needs_owner": {
+          "type": "boolean"
+        },
+        "previous_secret_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "created_at": {
           "type": "string"
@@ -90315,7 +91098,14 @@
         "url",
         "types",
         "paused",
+        "pause_reason",
+        "paused_at",
         "failures",
+        "failing_since",
+        "pending_deliveries",
+        "can_change_url",
+        "needs_owner",
+        "previous_secret_expires_at",
         "created_at",
         "last_delivery"
       ],
@@ -90344,10 +91134,54 @@
         "paused": {
           "type": "boolean"
         },
+        "pause_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "manual",
+                "delivery_failures",
+                "owner_access"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paused_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "failures": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "failing_since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pending_deliveries": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "can_change_url": {
+          "type": "boolean"
+        },
+        "needs_owner": {
+          "type": "boolean"
+        },
+        "previous_secret_expires_at": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "created_at": {
           "type": "string"
@@ -90388,7 +91222,14 @@
         "url",
         "types",
         "paused",
+        "pause_reason",
+        "paused_at",
         "failures",
+        "failing_since",
+        "pending_deliveries",
+        "can_change_url",
+        "needs_owner",
+        "previous_secret_expires_at",
         "created_at",
         "last_delivery",
         "signing_secret"
@@ -90543,6 +91384,7 @@
                   "work_run.completed",
                   "workspace.created",
                   "workspace.archived",
+                  "workspace.deleted",
                   "member.added",
                   "member.removed"
                 ]
@@ -90592,12 +91434,16 @@
             "string",
             "null"
           ]
+        },
+        "tail_cursor": {
+          "type": "string"
         }
       },
       "required": [
         "object",
         "data",
-        "next_cursor"
+        "next_cursor",
+        "tail_cursor"
       ],
       "additionalProperties": false
     },
@@ -96658,5 +97504,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "0ecfc4dbb77174c7903c500ce4c525e27553c078284c3a304b2e16d169758551"
+  "content_hash": "f4c18ae40f9a672060de7c6be19cb3cfb2eaaa12e7b5c0171f31a5c2e088f32e"
 }
