@@ -99,7 +99,14 @@ function bind(tool: Tool, args: Args) {
   const path = binding.path.replace(/\{(\w+)\}/g, (_, key: string) => {
     const value = args[binding.path_args[key]];
     if (typeof value !== "string" || !value || value === "." || value === "..")
-      throw new Error("Missing or invalid path argument: " + key);
+      throw new Error(
+        "Pass " + binding.path_args[key] + ": " + tool.name + " needs it" +
+          (binding.path_args[key] === "enterprise_id"
+            ? ". list_enterprises or get_workspace_context gives it."
+            : binding.path_args[key] === "workspace_id"
+              ? ". get_workspace_context or list_workspaces gives it."
+              : "."),
+      );
     return encodeURIComponent(value);
   });
   const query = new URLSearchParams();

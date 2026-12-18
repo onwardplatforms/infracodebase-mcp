@@ -446,16 +446,22 @@ export function registerGroupedCatalog(
       const words = term.split(/[\s._-]+/).filter(Boolean);
       const live = new Set(byId.keys());
       const candidates: { key: string; rank: number; row: Args }[] = [];
-      const score = (names: string, text: string) => {
+      const stem = (w: string) => w.replace(/s$/, "");
+      const asked = new Set(words.map(stem));
+      const score = (names: string, text: string, id = "") => {
         if (!words.every((w) => (names + " " + text).includes(w))) return 0;
-        return 1 + words.filter((w) => names.includes(w)).length;
+        // An operation whose ID is exactly the words asked for ("create
+        // workspace" for workspaces.create) outranks one that merely mentions them.
+        const parts = id.split(/[._]/).filter(Boolean).map(stem);
+        const exact = parts.length > 0 && parts.length === asked.size && parts.every((p) => asked.has(p));
+        return 1 + words.filter((w) => names.includes(w)).length + (exact ? 2 : 0);
       };
       for (const tool of [...grouped.values()]) {
         const rank = tool.name === term ? 100 : score(tool.name.toLowerCase() + " " + tool.title.toLowerCase(), tool.description.toLowerCase());
         if (rank) candidates.push({ key: "tool:" + tool.name, rank: rank + 1, row: { tool: tool.name, title: tool.title, toolset: tool.toolset, loaded: registered.has(tool.name), selectors: tool.selectors } });
       }
       for (const op of options.known) {
-        const rank = op.operation_id === term || op.name === term ? 100 : score([op.name, op.operation_id].join(" ").toLowerCase(), op.description.toLowerCase());
+        const rank = op.operation_id === term || op.name === term ? 100 : score([op.name, op.operation_id].join(" ").toLowerCase(), op.description.toLowerCase(), op.operation_id.toLowerCase());
         if (!rank) continue;
         const via = reachedBy.get(op.operation_id);
         const available = live.has(op.operation_id);

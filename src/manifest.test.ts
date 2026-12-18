@@ -255,3 +255,20 @@ describe("operations that return a one-time secret", () => {
     expect(listed).not.toContain("rotate_current_token");
   });
 });
+
+it("ranks the operation the words name ahead of ones that only mention them", async () => {
+  const s = setup(fullSnapshot);
+  await s.start();
+  const found = await s.handlers.get("search_operations")!({ query: "create workspace" });
+  expect(found.structuredContent.data.data[0]).toMatchObject({ operation_id: "workspaces.create" });
+});
+
+it("names the missing ID and where to get it", async () => {
+  const s = setup(fullSnapshot);
+  await s.start();
+  const result = await s.handlers.get("read_operation")!({ operation_id: "modules.list", arguments: {} });
+  expect(result.isError).toBe(true);
+  expect(result.content[0].text).toContain("Pass enterprise_id");
+  expect(result.content[0].text).toContain("list_enterprises");
+  expect(s.client.callManifestResource).not.toHaveBeenCalled();
+});
