@@ -1,6 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import assert from "node:assert/strict";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
 for (const name of [
   "TEST_EID",
   "TEST_IDS",

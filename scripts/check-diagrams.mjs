@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
 const root = await mkdtemp(join(tmpdir(), "icb-diagram-"));
 const client = new Client(
   { name: "diagram-acceptance", version: "1" },

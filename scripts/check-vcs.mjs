@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
 for (const token of [process.env.INFRACODEBASE_TOKEN,process.env.TEST_VIEWER]){
  const client=new Client({name:"vcs-acceptance",version:"1"});
  try{

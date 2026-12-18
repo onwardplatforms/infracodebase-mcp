@@ -2,6 +2,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
 
 const client=new Client({name:"context-acceptance",version:"1"});
 const target={enterprise_id:process.env.TEST_EID,workspace_id:process.env.TEST_WID};

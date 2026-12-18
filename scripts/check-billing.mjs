@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
 
 for (const token of [process.env.INFRACODEBASE_TOKEN,process.env.TEST_VIEWER]) {
   const client=new Client({name:"billing-acceptance",version:"1"});
@@ -8,7 +10,10 @@ for (const token of [process.env.INFRACODEBASE_TOKEN,process.env.TEST_VIEWER]) {
     await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js"],env:{...process.env,INFRACODEBASE_TOKEN:token,INFRACODEBASE_TOOLSETS:"analytics",INFRACODEBASE_MCP_ANALYTICS:"0",INFRACODEBASE_OTEL_ENABLED:"0"},stderr:"ignore"}));
     const tool=(name,args={})=>client.callTool({name,arguments:{enterprise_id:process.env.TEST_EID,...args}});
     if(token===process.env.TEST_VIEWER){
-      assert.equal((await tool("open_payment_method_settings")).structuredContent.code,"missing_permission");
+      // A role that can't manage payment methods isn't offered the tool at all (spec 3.7);
+      // the API still refuses the call, which the app test checks over HTTP.
+      const listed=(await client.listTools()).tools.map((t)=>t.name);
+      assert(!listed.includes("open_payment_method_settings"));
       continue;
     }
     const call=async(name,args)=>{const r=await tool(name,args);assert(!r.isError,r.content?.[0]?.text);return r.structuredContent;};

@@ -43,6 +43,18 @@ it("rechecks the instance before a grouped tool runs from the bundled snapshot",
   expect(s.client.callManifestResource).not.toHaveBeenCalled();
 });
 
+it("serves one tool per operation when INFRACODEBASE_CATALOG is operations", async () => {
+  vi.stubEnv("INFRACODEBASE_CATALOG", "operations");
+  try {
+    const s = setup(fullSnapshot);
+    await s.start();
+    expect(s.handlers.has("list_rulesets")).toBe(false);
+    expect(s.handlers.has("search")).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 describe("manifest negotiation", () => {
   it("uses only the legacy adapter set for a supported instance without a manifest", async () => {
     const s = setup(null);

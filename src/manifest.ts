@@ -435,7 +435,9 @@ export async function registerManifestTools(
       },
     };
   });
-  if (catalog.grouped_tools?.length) {
+  // INFRACODEBASE_CATALOG=operations keeps one tool per operation even when the
+  // instance publishes grouped tools, for scripts that check every operation.
+  if (catalog.grouped_tools?.length && process.env.INFRACODEBASE_CATALOG !== "operations") {
     registerGroupedCatalog(server, {
       catalog: {
         grouped_tools: catalog.grouped_tools,
