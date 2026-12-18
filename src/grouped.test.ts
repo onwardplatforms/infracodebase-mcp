@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client.js";
 import {
   computeNext,
+  argumentsError,
   confirmation,
   confirmDecision,
   withClientId,
@@ -213,6 +214,11 @@ describe("executeGrouped", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent.data).toMatchObject({ code: "invalid_arguments" });
     expect(result.structuredContent.summary).toContain("client_id: ");
+    expect(argumentsError(z.object({ a: z.string() }).strict().safeParse({ b: 1 }).error!, { properties: { a: {} }, required: ["a"] })).toMatchObject({
+      message: expect.stringContaining("Not an argument of this operation: b."),
+      accepts: ["a"],
+      required: ["a"],
+    });
     expect(result.structuredContent.summary).toContain("run.slug: ");
     expect(result.structuredContent.summary).not.toContain('"code"');
   });

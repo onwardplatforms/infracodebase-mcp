@@ -132,6 +132,30 @@ export function withClientId(
   return { ...args, client_id: requestId ? uuidFor(requestId) : randomUUID() };
 }
 
+/** Arguments that don't fit an operation: each field named in a sentence,
+ * not the raw issue list, plus the fields it takes when the schema is known,
+ * so the next call can be right. */
+export function argumentsError(
+  error: z.ZodError,
+  schema?: { properties?: Record<string, unknown>; required?: string[] },
+) {
+  const message = error.issues
+    .map((issue) => {
+      const field = issue.path.join(".");
+      if (issue.code === "unrecognized_keys") return "Not an argument of this operation: " + issue.keys.join(", ") + ".";
+      return (field || "arguments") + ": " + issue.message + ".";
+    })
+    .join(" ");
+  return {
+    code: "invalid_arguments",
+    message,
+    ...(schema?.properties && {
+      accepts: Object.keys(schema.properties),
+      required: schema.required ?? [],
+    }),
+  };
+}
+
 /** What a person's answer to the confirmation prompt means. Only an explicit
  * no is a refusal. A prompt dismissed with no answer, as a client that can't
  * show prompts (such as a headless run) reports it, is the same as a client
@@ -540,8 +564,7 @@ function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, r
     error instanceof ApiError
       ? ((error.errorResponse as Json | null) ?? { message: error.message })
       : error instanceof z.ZodError
-        ? // Arguments that don't fit the operation: name each field, not the raw issue list.
-          { code: "invalid_arguments", message: error.issues.map((i) => (i.path.join(".") || "arguments") + ": " + i.message).join("; ") }
+        ? argumentsError(error)
         : { message: error instanceof Error ? error.message : String(error) };
   const next: Json[] = [];
   if (error instanceof ApiError && error.status === 412) {

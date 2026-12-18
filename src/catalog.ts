@@ -10,6 +10,7 @@ import {
   confirmDecision,
   executeGrouped,
   type GroupedContext,
+  argumentsError,
   confirmation,
   withClientId,
   type GroupedTool,
@@ -227,7 +228,12 @@ export function registerGroupedCatalog(
         };
         return { structuredContent: layout, content: [{ type: "text", text: layout.summary + "\n" + JSON.stringify(layout) }] };
       }
-      const body = error instanceof ApiError ? (error.errorResponse ?? { message: error.message }) : { message: error instanceof Error ? error.message : String(error) };
+      const body =
+        error instanceof ApiError
+          ? (error.errorResponse ?? { message: error.message })
+          : error instanceof z.ZodError
+            ? argumentsError(error, op.tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] })
+            : { message: error instanceof Error ? error.message : String(error) };
       const layout = { summary: String((body as Args).message ?? "The call failed."), ids: {}, acted_on: {}, data: body, next: [] };
       return { isError: true, structuredContent: layout, content: [{ type: "text", text: layout.summary + "\n" + JSON.stringify(layout) }] };
     }
