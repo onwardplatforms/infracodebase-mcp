@@ -1,9 +1,11 @@
+import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client.js";
 import {
   computeNext,
   confirmation,
   confirmDecision,
+  withClientId,
   executeGrouped,
   inferScope,
   matchRoute,
@@ -204,6 +206,17 @@ describe("executeGrouped", () => {
     });
   });
 
+  it("names each argument that doesn't fit, not the raw validation issues", async () => {
+    const invalid = z.object({ client_id: z.string(), run: z.object({ slug: z.string() }) }).safeParse({ run: {} }).error!;
+    const { ctx } = context({ "enterprise.rulesets.changes.submit": [invalid] });
+    const result = await executeGrouped(ruleset, { enterprise_id: "ent-1", ruleset_id: "rs-1" }, ctx);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.data).toMatchObject({ code: "invalid_arguments" });
+    expect(result.structuredContent.summary).toContain("client_id: ");
+    expect(result.structuredContent.summary).toContain("run.slug: ");
+    expect(result.structuredContent.summary).not.toContain('"code"');
+  });
+
   it("reports the kernel's approval refusal as a proposal with the link, not an error", async () => {
     const refusal = new ApiError(
       403,
@@ -234,6 +247,16 @@ describe("computeNext", () => {
 
 describe("confirmDecision", () => {
   const decide = { ...ruleset, name: "decide" };
+  it("fills a required client_id from the request ID, the same on every retry", () => {
+    const schema = { required: ["client_id", "run"] };
+    const first = withClientId(schema, { run: {} }, "release-2026-12");
+    expect(first.client_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(withClientId(schema, { run: {} }, "release-2026-12").client_id).toBe(first.client_id);
+    expect(withClientId(schema, { run: {} }, "release-2026-13").client_id).not.toBe(first.client_id);
+    expect(withClientId(schema, { run: {}, client_id: "mine" }, "x").client_id).toBe("mine");
+    expect(withClientId({ required: ["run"] }, { run: {} }, "x")).not.toHaveProperty("client_id");
+  });
+
   it("refuses only on an explicit no, and sends a dismissed prompt to a person as a proposal", () => {
     expect(confirmation({ action: "accept", content: { confirm: true } })).toBe("accept");
     expect(confirmation({ action: "accept", content: { confirm: false } })).toBe("decline");

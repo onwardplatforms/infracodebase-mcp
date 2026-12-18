@@ -11,6 +11,7 @@ import {
   executeGrouped,
   type GroupedContext,
   confirmation,
+  withClientId,
   type GroupedTool,
   type LayoutResult,
   type RawResult,
@@ -196,7 +197,8 @@ export function registerGroupedCatalog(
   async function runById(op: Prepared, args: Args): Promise<LayoutResult> {
     try {
       const keyField = op.tool.binding.header_args["Idempotency-Key"];
-      const withKey = keyField && args[keyField] === undefined ? { ...args, [keyField]: crypto.randomUUID() } : args;
+      const keyed = keyField && args[keyField] === undefined ? { ...args, [keyField]: crypto.randomUUID() } : args;
+      const withKey = withClientId(op.tool.inputSchema as { required?: string[] }, keyed, keyField ? (keyed[keyField] as string) : undefined);
       const result = await invoke(op.tool.operation_id, withKey);
       const data = result.data ?? {};
       const ids: Record<string, string> = {};

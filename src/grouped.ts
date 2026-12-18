@@ -8,7 +8,7 @@
  * waits when asked, and returns the same result layout for every tool (4.6).
  */
 import { z } from "zod";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ApiError } from "./client.js";
 import { session } from "./session-context.js";
 
@@ -106,9 +106,31 @@ export type OperationInfo = {
   waitArg?: boolean;
 };
 export type Progress = (progress: number, total: number, message: string) => Promise<void>;
-/** Asks the person to confirm in their own client (spec 3.6). Returns false
- * when they decline, cancel, or the client cannot ask. */
+/** Asks the person to confirm in their own client (spec 3.6): accept, an
+ * explicit decline, or unsupported when no one answered or the client can't ask. */
 export type Confirm = (message: string) => Promise<"accept" | "decline" | "unsupported">;
+
+/** A name-based UUID (RFC 9562 version 5 layout) for a request ID, so a retry
+ * with the same request ID sends the same UUID. */
+export function uuidFor(requestId: string) {
+  const hex = createHash("sha1").update("infracodebase-client-id:" + requestId).digest("hex").slice(0, 32).split("");
+  hex[12] = "5";
+  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const h = hex.join("");
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
+
+/** Some operations also take the client's own `client_id` UUID for the same
+ * attempt (workflow runs, as 2.17.2's start_workflow sent it). Agents are
+ * never asked for it: it follows the request ID, so retries stay one attempt. */
+export function withClientId(
+  schema: { properties?: Record<string, unknown>; required?: string[] } | undefined,
+  args: Args,
+  requestId: string | undefined,
+) {
+  if (!schema?.required?.includes("client_id") || args.client_id !== undefined) return args;
+  return { ...args, client_id: requestId ? uuidFor(requestId) : randomUUID() };
+}
 
 /** What a person's answer to the confirmation prompt means. Only an explicit
  * no is a refusal. A prompt dismissed with no answer, as a client that can't
@@ -395,6 +417,7 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
     args[info.idempotencyArg] = generated;
   }
   const requestId = (info?.idempotencyArg && (args[info.idempotencyArg] as string)) || undefined;
+  Object.assign(args, withClientId(info?.inputSchema, args, requestId));
   const waitFor = tool.wait ? Math.min(600, Math.max(0, Number(input.wait ?? 0))) : 0;
   if (tool.wait) delete args.wait;
   if (waitFor && info?.waitArg) args.wait = Math.min(30, waitFor);
@@ -514,7 +537,12 @@ function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, r
     });
   }
   const body: Json =
-    error instanceof ApiError ? ((error.errorResponse as Json | null) ?? { message: error.message }) : { message: error instanceof Error ? error.message : String(error) };
+    error instanceof ApiError
+      ? ((error.errorResponse as Json | null) ?? { message: error.message })
+      : error instanceof z.ZodError
+        ? // Arguments that don't fit the operation: name each field, not the raw issue list.
+          { code: "invalid_arguments", message: error.issues.map((i) => (i.path.join(".") || "arguments") + ": " + i.message).join("; ") }
+        : { message: error instanceof Error ? error.message : String(error) };
   const next: Json[] = [];
   if (error instanceof ApiError && error.status === 412) {
     // Spec 3.3: a lost race names the read that returns the current version.
