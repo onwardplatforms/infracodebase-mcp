@@ -19580,7 +19580,7 @@
             "minLength": 1
           },
           "limit": {
-            "default": 50,
+            "description": "Page size, 1 to 100. Leave it out to receive the whole list, up to 1000 rows, in one response.",
             "type": "integer",
             "minimum": 1,
             "maximum": 100
@@ -20572,7 +20572,7 @@
             "minLength": 1
           },
           "limit": {
-            "default": 50,
+            "description": "Page size, 1 to 100. Leave it out to receive the whole list, up to 1000 rows, in one response.",
             "type": "integer",
             "minimum": 1,
             "maximum": 100
@@ -97521,5 +97521,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "4bdc5b14001c5806f46523732b93532bb518bfd6264b22505464d28c49fd2b63"
+  "content_hash": "3f7e6321a1d86970ca6b0e3e04b369edb420fe6c3becbc484ef6edadf73c1633"
 }
