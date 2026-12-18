@@ -1,4 +1,4 @@
-import { rememberContext } from "../session-context.js";
+import { forgetContext, rememberContext } from "../session-context.js";
 import { ApiError } from "../client.js";
 import {
   parseRemoteRef,
@@ -118,17 +118,21 @@ export const getWorkspaceContext: ToolDef = {
   },
 };
 
-/** Spec 3.3: later grouped calls default to this enterprise and workspace. */
-function remember(result: unknown) {
+/** Spec 3.3: later grouped calls default to this enterprise and workspace. An
+ * unlinked repository still names the enterprise it drafted against, so calls
+ * that leave enterprise_id out use that one. */
+export function remember(result: unknown) {
   if (!result || typeof result !== "object") return;
   const r = result as Json;
-  if (r.status !== "linked") return;
+  if (r.status !== "linked" && r.status !== "unlinked") return;
   const ws = r.workspace as Json | undefined;
   const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
   const named = (v: Json | undefined) =>
     v && typeof v.id === "string"
       ? { id: v.id, name: String(v.name ?? v.slug ?? v.id), ...(typeof v.slug === "string" && { slug: v.slug }) }
       : undefined;
+  // A repository no workspace governs leaves no workspace to default to.
+  if (r.status === "unlinked") forgetContext();
   rememberContext({ workspace: named(ws), enterprise: named(ent) });
 }
 

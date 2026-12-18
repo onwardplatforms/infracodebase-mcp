@@ -416,3 +416,34 @@ describe("setup_workspace — a created repository is never lost", () => {
     expect(result.next).not.toContain("push an initial commit");
   });
 });
+
+describe("setup_workspace — no repository yet", () => {
+  it("creates the workspace alone and says how to link it later", async () => {
+    const client = mockClient({
+      createWorkspace: vi.fn().mockResolvedValue({ workspace: { id: "ws_new", name: "infra" } }),
+    });
+
+    const result = (await setupWorkspace.run(mockContext({ client }), {
+      enterprise_id: "ent_1",
+      workspace_name: "infra",
+      ruleset_ids: ["rs_req"],
+      request_id: "create-infra-1",
+    })) as any;
+
+    expect(client.createWorkspace).toHaveBeenCalledWith(
+      "ent_1",
+      { name: "infra", description: undefined, ruleset_ids: ["rs_req"] },
+      "create-infra-1",
+    );
+    expect(result).toMatchObject({ status: "created_without_repository", workspace_id: "ws_new" });
+    expect(result.next).toContain("plan_workspace_setup");
+  });
+
+  it("still refuses a repository link without a connection", async () => {
+    const client = mockClient({ createWorkspace: vi.fn() });
+    await expect(
+      setupWorkspace.run(mockContext({ client }), { enterprise_id: "ent_1", repo_path: "acme/infra", branch: "main" }),
+    ).rejects.toThrow(/plan_id/);
+    expect(client.createWorkspace).not.toHaveBeenCalled();
+  });
+});

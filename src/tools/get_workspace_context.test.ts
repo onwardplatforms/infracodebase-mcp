@@ -698,3 +698,23 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     });
   });
 });
+
+describe("get_workspace_context — session defaults", () => {
+  it("remembers the enterprise an unlinked repository drafted against, and no workspace", async () => {
+    const { remember } = await import("./get_workspace_context.js");
+    const { session, forgetContext } = await import("../session-context.js");
+    forgetContext();
+    remember({ status: "linked", workspace: { id: "w1", name: "old", enterprise: { id: "e0", name: "Old" } } });
+    remember({ status: "unlinked", workspace: null, enterprise: { id: "e1", name: "Acme", slug: "acme" } });
+    expect(session.enterprise).toEqual({ id: "e1", name: "Acme", slug: "acme" });
+    expect(session.workspace).toBeUndefined();
+  });
+
+  it("keeps nothing for a result that names no enterprise", async () => {
+    const { remember } = await import("./get_workspace_context.js");
+    const { session, forgetContext } = await import("../session-context.js");
+    forgetContext();
+    remember({ status: "needs_enterprise", workspace: null, enterprise: null });
+    expect(session.enterprise).toBeUndefined();
+  });
+});
