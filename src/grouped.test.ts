@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client.js";
 import {
   computeNext,
+  confirmation,
   confirmDecision,
   executeGrouped,
   inferScope,
@@ -233,6 +234,13 @@ describe("computeNext", () => {
 
 describe("confirmDecision", () => {
   const decide = { ...ruleset, name: "decide" };
+  it("refuses only on an explicit no, and sends a dismissed prompt to a person as a proposal", () => {
+    expect(confirmation({ action: "accept", content: { confirm: true } })).toBe("accept");
+    expect(confirmation({ action: "accept", content: { confirm: false } })).toBe("decline");
+    expect(confirmation({ action: "decline" })).toBe("decline");
+    expect(confirmation({ action: "cancel" })).toBe("unsupported");
+  });
+
   it("sends nothing when the person declines", async () => {
     const result = await confirmDecision(decide, { kind: "exception", id: "r-1", decision: "approve" }, async () => "decline");
     expect(result?.structuredContent.outcome).toBe("refused");

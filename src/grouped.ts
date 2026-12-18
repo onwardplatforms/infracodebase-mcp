@@ -110,6 +110,15 @@ export type Progress = (progress: number, total: number, message: string) => Pro
  * when they decline, cancel, or the client cannot ask. */
 export type Confirm = (message: string) => Promise<"accept" | "decline" | "unsupported">;
 
+/** What a person's answer to the confirmation prompt means. Only an explicit
+ * no is a refusal. A prompt dismissed with no answer, as a client that can't
+ * show prompts (such as a headless run) reports it, is the same as a client
+ * that can't ask: the change goes to a person as a proposal. */
+export function confirmation(answer: { action: string; content?: Record<string, unknown> }) {
+  if (answer.action === "accept") return answer.content?.confirm === true ? "accept" : "decline";
+  return answer.action === "decline" ? "decline" : "unsupported";
+}
+
 // Paths: "a.b.0.c".
 export function readPath(value: unknown, path: string): unknown {
   let current = value;

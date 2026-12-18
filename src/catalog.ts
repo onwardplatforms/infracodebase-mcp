@@ -10,6 +10,7 @@ import {
   confirmDecision,
   executeGrouped,
   type GroupedContext,
+  confirmation,
   type GroupedTool,
   type LayoutResult,
   type RawResult,
@@ -129,7 +130,7 @@ export function registerGroupedCatalog(
           required: ["confirm"],
         },
       });
-      return answer.action === "accept" && answer.content?.confirm === true ? "accept" : "decline";
+      return confirmation(answer);
     } catch {
       return "unsupported";
     }
