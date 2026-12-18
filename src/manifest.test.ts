@@ -2,7 +2,14 @@ import { describe, it, expect, vi } from "vitest";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiError, type InfracodebaseClient } from "./client.js";
 import { registerManifestTools } from "./manifest.js";
-import snapshot from "./fixtures/manifest.json" with { type: "json" };
+import fullSnapshot from "./fixtures/manifest.json" with { type: "json" };
+
+// These tests cover the per-operation catalog a server from before grouped
+// tools serves: the same manifest without the grouped keys.
+const groupedKeys = ["grouped_tools", "hand_written_tools", "by_id", "legacy_aliases", "toolsets", "server_instructions"];
+const snapshot = Object.fromEntries(
+  Object.entries(fullSnapshot).filter(([key]) => !groupedKeys.includes(key)),
+) as unknown as typeof fullSnapshot;
 
 function setup(payload: unknown) {
   const handlers = new Map<string, (input: Record<string, unknown>) => Promise<any>>();
@@ -26,6 +33,16 @@ function setup(payload: unknown) {
     );
   return { start, client, handlers, registered, load };
 }
+it("rechecks the instance before a grouped tool runs from the bundled snapshot", async () => {
+  const s = setup(fullSnapshot);
+  s.client.getManifest.mockRejectedValueOnce(new TypeError("fetch failed"));
+  await s.start();
+  s.client.getManifest.mockResolvedValue({ ...fullSnapshot, tools: [] });
+  const result = await s.handlers.get("list_rulesets")!({ enterprise_id: "ent" });
+  expect(result.isError).toBe(true);
+  expect(s.client.callManifestResource).not.toHaveBeenCalled();
+});
+
 describe("manifest negotiation", () => {
   it("uses only the legacy adapter set for a supported instance without a manifest", async () => {
     const s = setup(null);

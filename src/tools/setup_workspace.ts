@@ -1,3 +1,5 @@
+import { fingerprint, loadPlan, recordProgress, setupArguments } from "../setup-plans.js";
+import { replan } from "./plan_workspace_setup.js";
 import type { CreatedVcsRepository } from "../client.js";
 import type { ToolDef } from "./helpers.js";
 
@@ -92,6 +94,11 @@ function finish(connectionId: string, outcome: Outcome) {
 
 /** Check every argument before anything is created. */
 function validateArgs(a: Record<string, unknown>) {
+  if (!a.enterprise_id || !a.connection_id) {
+    throw new Error(
+      "Pass the plan_id from plan_workspace_setup, or enterprise_id and connection_id from a plan."
+    );
+  }
   if (!a.workspace_name && !a.existing_workspace_id) {
     throw new Error(
       "Pass workspace_name to create a new workspace, or existing_workspace_id to link an existing one."
@@ -126,6 +133,58 @@ function validateArgs(a: Record<string, unknown>) {
 export const setupWorkspace: ToolDef = {
   name: "setup_workspace",
   async run(ctx, a) {
+    if (!a.plan_id) return setup(ctx, a);
+    const plan = loadPlan(a.plan_id);
+    if (!plan)
+      return {
+        status: "plan_not_found",
+        outcome: "refused",
+        summary: "That plan is unknown or expired, so nothing was created.",
+        next: "Call plan_workspace_setup again, show the person the new plan, then call setup_workspace with its plan_id.",
+      };
+    // Spec 3.8: refuse if anything the plan relied on changed since the person approved it.
+    // A plan that already created something is past this check: its own steps changed the answer.
+    if (!plan.progress.repository && !plan.progress.workspace_id) {
+      const current = await replan(ctx, plan.planInput);
+      if (fingerprint(current) !== plan.fingerprint)
+        return {
+          status: "plan_out_of_date",
+          outcome: "refused",
+          summary: "Plan out of date, plan again: something the plan relied on changed, so nothing was created.",
+          next: "Call plan_workspace_setup again, show the person what changed, then call setup_workspace with the new plan_id.",
+        };
+    }
+    const result = (await setup(ctx, setupArguments(plan, (a.changes ?? {}) as Record<string, unknown>))) as Record<string, unknown>;
+    recordProgress(plan, result);
+    const done = result.status === "linked" || result.status === "linked_with_warning";
+    return {
+      ...result,
+      plan_id: plan.id,
+      outcome: done ? "applied" : "refused",
+      summary: done
+        ? "Created and linked the workspace." + (result.warning ? " Relay the warning to the person." : "")
+        : "Setup stopped partway. finished lists what exists now; call setup_workspace again with the same plan_id once the cause is fixed, and it continues from there.",
+      finished: {
+        ...(plan.progress.repository && { repository: plan.progress.repository }),
+        ...(plan.progress.workspace_id && { workspace_id: plan.progress.workspace_id }),
+      },
+      ...(!done && {
+        next:
+          "Tell the person what failed: " +
+          String(result.repository_error ?? result.error ?? "see the result") +
+          (plan.progress.repository?.clone_url
+            ? " The repository exists: point the local checkout at " + plan.progress.repository.clone_url + "."
+            : "") +
+          " Fix the cause, then call setup_workspace again with plan_id " +
+          plan.id +
+          "; it links what already exists instead of creating it again.",
+      }),
+    };
+  },
+};
+
+async function setup(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  {
     const { client } = ctx;
     validateArgs(a);
 
@@ -205,5 +264,5 @@ export const setupWorkspace: ToolDef = {
           `${message} Tell the user. ${linkInstead(link.connection_id, createdRepo)}`,
       };
     }
-  },
-};
+  }
+}

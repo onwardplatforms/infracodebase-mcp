@@ -389,7 +389,7 @@ function messageOf(err: unknown): string {
  * description, and annotations (from validation.ts) and wrap the handler with
  * the shared try/catch + JSON formatting.
  */
-export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext, requireRequestId=false, manifestTool?: CuratedManifestTool, negotiated=false): void {
+export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext, requireRequestId=false, manifestTool?: CuratedManifestTool, negotiated=false, description?: string): void {
   const annotations = TOOL_ANNOTATIONS[tool.name];
   const shape: Record<string,z.ZodType> = {...TOOL_SHAPES[tool.name]};
   if (requireRequestId) shape.request_id = TOOL_SHAPES.trigger_compliance_evaluation.request_id.unwrap();
@@ -405,7 +405,7 @@ export function registerTool(server: McpServer, tool: ToolDef, ctx: ToolContext,
     tool.name,
     {
       title: annotations.title,
-      description: (negotiated && negotiatedDescription(tool.name, manifestTool?.description)) || TOOL_DESCRIPTIONS[tool.name] + (annotations.destructiveHint ? " Show the change to the user and obtain their explicit confirmation before calling this tool." : ""),
+      description: description || (negotiated && negotiatedDescription(tool.name, manifestTool?.description)) || TOOL_DESCRIPTIONS[tool.name] + (annotations.destructiveHint ? " Show the change to the user and obtain their explicit confirmation before calling this tool." : ""),
       inputSchema: examples ? input.meta({examples}) : shape,
       annotations,
     },

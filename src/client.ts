@@ -314,6 +314,15 @@ export class InfracodebaseClient {
   }
 
   /** Older instances omit next_cursor. */
+  /** Accessible resources ranked by name match (GET /me/search). */
+  async searchResources(params: { q: string; types?: string; limit?: number; enterpriseId?: string }) {
+    const query = new URLSearchParams({ q: params.q });
+    if (params.types) query.set("types", params.types);
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.enterpriseId) query.set("enterprise_id", params.enterpriseId);
+    return this.request<Record<string, unknown>>("GET", "/me/search?" + query);
+  }
+
   async listWorkspaces(
     enterpriseId: string,
     kinds?: string[],
@@ -781,7 +790,7 @@ function formatDuration(ms: number): string {
 }
 
 /** The documented v1 error envelope (lib/api/v1/primitives.ts ErrorResponse). */
-interface ApiErrorBody extends Record<string, unknown> {
+export interface ApiErrorBody extends Record<string, unknown> {
   type?: string;
   code?: string;
   message?: string;

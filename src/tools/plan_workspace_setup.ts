@@ -1,3 +1,4 @@
+import { savePlan } from "../setup-plans.js";
 import { ApiError, type InfracodebaseClient } from "../client.js";
 import { NoRemoteError } from "../repo-detect.js";
 import type { ToolDef } from "./helpers.js";
@@ -475,6 +476,30 @@ async function missingRepoPlan(
 export const planWorkspaceSetup: ToolDef = {
   name: "plan_workspace_setup",
   async run(ctx, a) {
+    const plan = (await makePlan(ctx, a)) as Record<string, unknown>;
+    const plan_id = savePlan({ ...a }, plan);
+    if (!plan_id) return plan;
+    return {
+      ...plan,
+      plan_id,
+      next:
+        "Show the person this plan and ask them to answer each item in decisions_needed. Do not call " +
+        "setup_workspace until they have. Then call setup_workspace with plan_id " + plan_id + " and changes " +
+        "holding only their answers (workspace_name, ruleset_ids, existing_workspace_id, repo_name, " +
+        "visibility, project or branch). The plan supplies everything else. Without a plan_id, the " +
+        "equivalent arguments are: " +
+        String(plan.next ?? "").replace(/^.*?Then call setup_workspace with /s, ""),
+    };
+  },
+};
+
+/** Plan again with the same input, for setup_workspace to check the plan is current. */
+export async function replan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  return (await makePlan(ctx, a)) as Record<string, unknown>;
+}
+
+async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  {
     const { client } = ctx;
 
     // The enterprises and connections in scope: needed to find an existing
@@ -714,5 +739,5 @@ export const planWorkspaceSetup: ToolDef = {
         `connection_id ${match.connection.id}, repo_path "${match.repo.path}", branch "${branch}", and either ` +
         "workspace_name + ruleset_ids or existing_workspace_id.",
     };
-  },
-};
+  }
+}

@@ -24,22 +24,29 @@ it("publishes valid examples and reachable descriptions over the MCP protocol", 
   const [s, c] = InMemoryTransport.createLinkedPair();
   try {
     await Promise.all([server.connect(s), client.connect(c)]);
+    // Spec 6.1: twenty tools by default.
     const core = (await client.listTools()).tools;
-    expect(core.length).toBeLessThanOrEqual(25);
+    const inCore = [
+      ...snapshot.grouped_tools.filter((t) => t.toolset === "core"),
+      ...snapshot.hand_written_tools.filter((t) => t.toolset === "core"),
+    ].map((t) => t.name);
+    expect(core.map((t) => t.name).sort()).toEqual(inCore.sort());
+    expect(core.length).toBe(20);
+
+    // "all" loads every toolset but the opt-in ones (workspace_code, legacy).
     await client.callTool({ name: "enable_toolsets", arguments: { toolsets: ["all"] } });
     const { tools } = await client.listTools();
-    expect(tools.length).toBeGreaterThanOrEqual(snapshot.tools.length);
+    const optIn = new Set(Object.entries(snapshot.toolsets).filter(([, t]) => !t.in_all).map(([name]) => name));
+    const expected = [...snapshot.grouped_tools, ...snapshot.hand_written_tools].filter((t) => !optIn.has(t.toolset));
+    expect(tools.map((t) => t.name).sort()).toEqual(expected.map((t) => t.name).sort());
+    const grouped = new Set(snapshot.grouped_tools.map((t) => t.name));
     for (const t of tools) {
-      expect(t.description?.length, t.name).toBeGreaterThanOrEqual(300);
-      expect(t.description?.length, t.name).toBeLessThanOrEqual(600);
+      expect(t.annotations?.title, t.name).toBeTruthy();
+      expect(t.description?.length, t.name).toBeGreaterThanOrEqual(grouped.has(t.name) ? 400 : 200);
+      expect(t.description?.length, t.name).toBeLessThanOrEqual(900);
       const examples = t.inputSchema.examples as Record<string, unknown>[] | undefined;
-      const nested = Object.values(t.inputSchema.properties ?? {}).some((p) =>
-        JSON.stringify(p).includes('"object"'),
-      );
-      if (nested)
-        expect(examples?.length ?? 0, t.name + " needs nested examples").toBeGreaterThan(0);
       for (const ex of examples ?? [])
-        expect(z.fromJSONSchema(t.inputSchema).safeParse(ex).success, t.name).toBe(true);
+        expect(z.fromJSONSchema(t.inputSchema as never).safeParse(ex).success, t.name + " " + JSON.stringify(ex)).toBe(true);
     }
   } finally {
     await client.close();

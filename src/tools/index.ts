@@ -110,12 +110,13 @@ export function curatedToolLoader(
 ) {
   const ctx = createToolContext(context);
   const known = new Set(["core", ...Object.values(optionalToolsets)]);
-  function load(enabled: Set<string>, live?:{known:Set<string>;available:Set<string>; requiredKeys:Set<string>; schemas:Map<string,CuratedManifestTool>}) {
+  function load(enabled: Set<string>, live?:{known:Set<string>;available:Set<string>; requiredKeys:Set<string>; schemas:Map<string,CuratedManifestTool>}, only?: Set<string>, descriptions?: Record<string, string>) {
     for (const tool of TOOLS) {
+      if (only && !only.has(tool.name)) continue;
       if(live?.known.has(tool.name) && !live.available.has(tool.name)) continue;
-      const toolset = optionalToolsets[tool.name] ?? "core";
+      const toolset = only ? "core" : (optionalToolsets[tool.name] ?? "core");
       if (registered.has(tool.name) || (!enabled.has("all") && !enabled.has(toolset))) continue;
-      registerTool(server, tool, ctx, live?.requiredKeys.has(tool.name), live?.schemas.get(tool.name), !!live);
+      registerTool(server, tool, ctx, live?.requiredKeys.has(tool.name), live?.schemas.get(tool.name), !!live, descriptions?.[tool.name]);
       registered.add(tool.name);
     }
   }

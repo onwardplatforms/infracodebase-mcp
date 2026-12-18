@@ -7,12 +7,39 @@ import { ApiError, withAgentSession, type InfracodebaseClient } from "./client.j
 import snapshot from "./fixtures/manifest.json" with { type: "json" };
 import { renderResult } from "./result-content.js";
 import { VERSION } from "./version.js";
+import { groupedToolSchema } from "./grouped.js";
+import { registerGroupedCatalog } from "./catalog.js";
 
 const manifestHeader = z.object({
   schema_version: z.literal(1),
   min_package_version: z.string(),
   tools: z.array(z.unknown()),
   toolset_instructions: z.record(z.string(), z.string()).optional(),
+  server_instructions: z.string().optional(),
+  toolsets: z.record(z.string(), z.object({ label: z.string(), in_all: z.boolean() })).optional(),
+  grouped_tools: z.array(groupedToolSchema).optional(),
+  hand_written_tools: z
+    .array(
+      z.object({
+        name: z.string(),
+        title: z.string(),
+        toolset: z.string(),
+        effect: z.enum(["read", "write"]),
+        openWorld: z.boolean().optional(),
+        operations: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  by_id: z.array(z.string()).optional(),
+  legacy_aliases: z
+    .array(
+      z.object({
+        name: z.string(),
+        replaced_by: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .optional(),
   content_hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
@@ -64,7 +91,7 @@ function supportsVersion(minimum: string) {
   return difference === undefined || difference > 0;
 }
 
-type Tool = z.infer<typeof manifestTool>;
+export type Tool = z.infer<typeof manifestTool>;
 type Args = Record<string, unknown>;
 
 function bind(tool: Tool, args: Args) {
@@ -130,7 +157,7 @@ function secretRefusal(tool: Tool) {
   };
 }
 
-function prepare(tool: Tool, client: InfracodebaseClient) {
+export function prepare(tool: Tool, client: InfracodebaseClient) {
   const decoded = z.fromJSONSchema(tool.inputSchema);
   const input = tool.examples ? decoded.meta({ examples: tool.examples }) : decoded;
   const output = tool.outputSchema && z.fromJSONSchema(tool.outputSchema);
@@ -161,6 +188,29 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
         ],
       })
     : undefined;
+  /** Validate, bind and call the operation, returning its raw response.
+   * Grouped tools build their own result from this. Errors throw. */
+  async function invoke(
+    raw: Args,
+    options: { mcpResult?: boolean; headers?: Record<string, string> } = {},
+  ) {
+    // Grouped tools call here too, so they refuse a one-time secret the same way.
+    if (tool.returns_secret) throw new Error(SECRET_REFUSAL_MESSAGE);
+    const keyField = tool.binding.header_args["Idempotency-Key"];
+    const args = input.parse(raw) as Args;
+    const resolved = await resolveReferences(
+      args,
+      tool.inputSchema.properties,
+      tool.binding.path,
+      client,
+    );
+    const { path, headers, body } = bind(tool, resolved);
+    Object.assign(headers, options.headers);
+    if (tool.binding.method === "GET" && options.mcpResult !== false)
+      headers.Accept = "application/vnd.infracodebase.mcp-result+json";
+    const result = await client.callManifestResource(tool.binding.method, path, headers, body);
+    return { ...result, requestId: keyField ? (args[keyField] as string | undefined) : undefined, args, headers };
+  }
   async function execute(raw: Args) {
     // Refused before any request, so the secret is never created where this host
     // could log it or keep it in the conversation.
@@ -172,17 +222,7 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       ? (raw[keyField] ?? (required ? undefined : randomUUID()))
       : undefined;
     try {
-      const args = input.parse(keyField ? { ...raw, [keyField]: requestId } : raw) as Args;
-      const resolved = await resolveReferences(
-        args,
-        tool.inputSchema.properties,
-        tool.binding.path,
-        client,
-      );
-      const { path, headers, body } = bind(tool, resolved);
-      if (tool.binding.method === "GET")
-        headers.Accept = "application/vnd.infracodebase.mcp-result+json";
-      const result = await client.callManifestResource(tool.binding.method, path, headers, body);
+      const { headers, args, ...result } = await invoke(keyField ? { ...raw, [keyField]: requestId } : raw);
       const success = tool.binding.success[String(result.status)];
       if (!success) throw new Error("Unexpected success status for " + tool.name);
       const meta = {
@@ -284,7 +324,7 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
         })
         .meta({ ...tool.inputSchema, examples: tool.examples })
     : input;
-  return { tool, input: advertisedInput, wireOutput, execute };
+  return { tool, input: advertisedInput, wireOutput, execute, invoke };
 }
 
 function decodeManifest(payload: unknown) {
@@ -349,6 +389,7 @@ export async function registerManifestTools(
         requiredKeys: Set<string>;
         schemas: Map<string, CuratedManifestTool>;
       },
+      only?: Set<string>,
     ) => void;
   },
   listRoots: () => Promise<string[]> = async () => [],
@@ -360,18 +401,26 @@ export async function registerManifestTools(
     return;
   }
   const { catalog, usingSnapshot } = negotiated;
+  // A bundled snapshot only shows the tools. Each call first finds the
+  // operation in the live instance's manifest and runs that binding.
+  const liveBinding = async (operationId: string) => {
+    const live = decodeManifest(await client.getManifest()).tools.find(
+      (tool) => tool.operation_id === operationId,
+    );
+    if (!live) throw new Error("This operation is unavailable on the connected instance.");
+    return prepare(live, client);
+  };
   const operations = catalog.tools.map((entry) => {
     const op = prepare(entry, client);
     if (!usingSnapshot) return op;
     return {
       ...op,
+      async invoke(args: Args, options?: Parameters<typeof op.invoke>[1]) {
+        return (await liveBinding(entry.operation_id)).invoke(args, options);
+      },
       async execute(args: Args) {
         try {
-          const live = decodeManifest(await client.getManifest()).tools.find(
-            (tool) => tool.operation_id === entry.operation_id,
-          );
-          if (!live) throw new Error("This operation is unavailable on the connected instance.");
-          return prepare(live, client).execute(args);
+          return (await liveBinding(entry.operation_id)).execute(args);
         } catch (error) {
           return {
             isError: true,
@@ -386,6 +435,25 @@ export async function registerManifestTools(
       },
     };
   });
+  if (catalog.grouped_tools?.length) {
+    registerGroupedCatalog(server, {
+      catalog: {
+        grouped_tools: catalog.grouped_tools,
+        hand_written_tools: catalog.hand_written_tools ?? [],
+        by_id: catalog.by_id ?? [],
+        legacy_aliases: catalog.legacy_aliases ?? [],
+        toolsets: catalog.toolsets ?? {},
+        toolset_instructions: catalog.toolset_instructions ?? {},
+      },
+      operations,
+      known: snapshot.tools as unknown as Tool[],
+      registered,
+      curated,
+      listRoots,
+      enabled: initialToolsets(),
+    });
+    return;
+  }
   const supportsDiagrams = ["diagrams.render", "diagrams.validate", "diagrams.layout"].every((id) =>
     operations.some((o) => o.tool.operation_id === id),
   );

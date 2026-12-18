@@ -1,3 +1,4 @@
+import { rememberContext } from "../session-context.js";
 import { ApiError } from "../client.js";
 import {
   parseRemoteRef,
@@ -101,6 +102,54 @@ interface DraftingSelectors {
 export const getWorkspaceContext: ToolDef = {
   name: "get_workspace_context",
   async run(ctx, a) {
+    const result = await resolveContext(ctx, a);
+    remember(result);
+    const r = result as Json;
+    const ws = r.workspace as Json | undefined;
+    const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
+    if (a.include?.includes("eval_spec") && r.status === "linked" && ws?.id && ent?.id) {
+      try {
+        r.eval_spec = await ctx.client.getComplianceEvalSpec(String(ent.id), String(ws.id));
+      } catch (error) {
+        r.eval_spec = { error: messageOf(error) };
+      }
+    }
+    return r;
+  },
+};
+
+/** Spec 3.3: later grouped calls default to this enterprise and workspace. */
+function remember(result: unknown) {
+  if (!result || typeof result !== "object") return;
+  const r = result as Json;
+  if (r.status !== "linked") return;
+  const ws = r.workspace as Json | undefined;
+  const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
+  const named = (v: Json | undefined) =>
+    v && typeof v.id === "string"
+      ? { id: v.id, name: String(v.name ?? v.slug ?? v.id), ...(typeof v.slug === "string" && { slug: v.slug }) }
+      : undefined;
+  rememberContext({ workspace: named(ws), enterprise: named(ent) });
+}
+
+async function resolveContext(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  {
+    // Spec 7.7: with no repository, a workspace can be named instead of identified.
+    if (!a.workspace_id && a.workspace) {
+      const found = (await ctx.client.searchResources({ q: String(a.workspace), types: "workspace", limit: 5 })) as Json;
+      const rows = ((found.data as Json[] | undefined) ?? []).filter((row) => row.object === "workspace");
+      const exact = rows.filter((row) => String(row.name).toLowerCase() === String(a.workspace).toLowerCase());
+      const pick = exact.length === 1 ? exact[0] : rows.length === 1 ? rows[0] : undefined;
+      if (!pick)
+        return {
+          status: rows.length ? "ambiguous" : "no_access",
+          message: rows.length
+            ? "Several workspaces match. Ask the person which one, then pass its workspace_id."
+            : "No workspace you can see matches that name. Use search to find it.",
+          candidates: rows.map((row) => ({ workspace_id: row.id, name: row.name })),
+        };
+      a = { ...a, workspace_id: String(pick.id) };
+    }
     if (a.workspace_id) {
       const detected = await detectWorkspaceBranch(ctx, a.workspace_id, {
         branch: a.branch,
@@ -159,8 +208,8 @@ export const getWorkspaceContext: ToolDef = {
       branch: detected.branch ?? undefined,
     });
     return drafting ? mergeDrafting(reported, drafting) : reported;
-  },
-};
+  }
+}
 
 /**
  * The drafting context for an unlinked repo, or null when the server predates

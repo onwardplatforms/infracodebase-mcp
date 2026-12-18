@@ -164,8 +164,20 @@ export const TOOL_SHAPES = {
     workspace_id: z
       .string()
       .min(1)
-      .describe("Workspace ID, if already known (from list_workspaces or a setup result).")
+      .describe("Workspace ID, if already known (from search or a setup result).")
       .optional(),
+    workspace: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe(
+        "A workspace name, when there is no repository to detect and no workspace_id, as in a chat with no checkout."
+      )
+      .optional(),
+    include: z
+      .array(z.enum(["eval_spec"]))
+      .optional()
+      .describe("eval_spec adds the instructions for running compliance checks yourself."),
     repo_url: z
       .string()
       .min(1)
@@ -505,9 +517,28 @@ export const TOOL_SHAPES = {
   },
 
   setup_workspace: {
+    plan_id: z
+      .string()
+      .regex(/^plan_[0-9a-f-]{36}$/)
+      .optional()
+      .describe("The plan_id plan_workspace_setup returned. With it, pass only changes; the plan supplies the rest."),
+    changes: z
+      .object({
+        workspace_name: z.string().min(1).max(200).optional(),
+        description: z.string().optional(),
+        ruleset_ids: z.array(z.string().min(1)).optional(),
+        existing_workspace_id: z.string().min(1).optional(),
+        repo_name: z.string().min(1).optional(),
+        visibility: z.string().min(1).optional(),
+        project: z.string().min(1).optional(),
+        branch: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional()
+      .describe("The person's answers to the plan's decisions. Everything else comes from the plan."),
     request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before creating a workspace. Reuse it for the same workspace creation. It only covers the workspace, including linking an existing repository."),
-    enterprise_id: z.string().min(1).describe("Enterprise ID from the plan."),
-    connection_id: z.string().min(1).describe("Version-control connection ID from the plan."),
+    enterprise_id: z.string().min(1).optional().describe("Enterprise ID from the plan. Not needed with plan_id."),
+    connection_id: z.string().min(1).optional().describe("Version-control connection ID from the plan. Not needed with plan_id."),
     repo_path: repoPath(" from the plan (repo.path). Omit with create_repo").optional(),
     branch: z
       .string()
@@ -814,4 +845,15 @@ export const TOOL_ANNOTATIONS: Record<ToolName, ToolAnnotations> = {
   start_workflow: writes("Start workflow", { destructive: false, idempotent: true }),
   // Starts the next attempt; a retry with the same request ID is a no-op.
   rerun_workflow: writes("Re-run workflow", { destructive: false, idempotent: true }),
+};
+
+/** Descriptions in the grouped catalog (spec 4.1), where the tools they used to
+ * name are replaced. The catalog of an older server keeps the ones above. */
+export const GROUPED_DESCRIPTIONS: Record<string, string> = {
+  get_workspace_context:
+    "Use before writing or changing infrastructure code, on every turn that touches it. Returns whether infracodebase governs this repository and, if it does, the rulesets, coding guidelines, latest compliance state and approved modules that apply on this branch. With no arguments it detects the repository open in your client; pass workspace (a name) or workspace_id to read another. include eval_spec adds how evaluations judge the code. For a workspace's settings rather than what to write against, use get_workspace. status linked: write against the rulesets and guidelines. unlinked: drafting context only; offer plan_workspace_setup. needs_enterprise, no_access or ambiguous: follow message. Reads only.",
+  plan_workspace_setup:
+    "Use to bring a repository under governance, after get_workspace_context says it is unlinked. Works out everything setup needs in one read: the repository (detected when repo_url is left out), the enterprise and connection that can see it, a workspace that already owns it, unlinked workspaces it could join, and the rulesets with the required ones selected. status ready returns a plan with plan_id and decisions_needed; needs_decision asks which enterprise or connection; already_linked names the workspace; no_remote and repo_not_found list where the repository could be created. Show the person the plan and get their answers, then call setup_workspace with plan_id. Changes nothing.",
+  setup_workspace:
+    "Use to apply a plan from plan_workspace_setup once the person has answered its decisions. Pass plan_id and changes holding only their answers: the workspace name, rulesets, an existing workspace to join, or the new repository's name and visibility. It creates the repository when the plan says to, as the person through their own connected account, then creates or links the workspace, attaches the rulesets and returns the context to write against. It refuses a plan that is out of date. If a step fails, finished lists what exists, and a retry with the same plan_id continues from there. Always relay a warning or repository_error. Needs permission to create workspaces.",
 };
