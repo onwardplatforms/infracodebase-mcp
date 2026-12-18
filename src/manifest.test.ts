@@ -115,7 +115,10 @@ it("browses the credential's catalog without downloading every schema and pages 
   const catalog = await search({});
   expect(
     catalog.structuredContent.toolsets.flatMap((group: { tools: string[] }) => group.tools),
-  ).toHaveLength(snapshot.tools.length);
+  ).toHaveLength(
+    // Operations that return a one-time secret are never offered through MCP.
+    snapshot.tools.filter((t) => !(t as { returns_secret?: true }).returns_secret).length,
+  );
   expect(catalog.content[0].text).not.toContain("inputSchema");
   const first = await search({ query: "ruleset", limit: 1 });
   const second = await search({
@@ -156,4 +159,70 @@ it("returns a resource link for an oversized authenticated read without treating
     expect.objectContaining({ type: "resource_link", uri: "https://example.test/api/v1/file" }),
   );
   expect(result.structuredContent).toMatchObject({ object: "resource_link", size_bytes: 150000 });
+});
+
+describe("operations that return a one-time secret", () => {
+  const secretOperations = [
+    "tokens.rotate",
+    "webhooks.create",
+    "webhooks.rotate_secret",
+    "webhooks.take_ownership",
+  ];
+
+  it("are marked in the bundled manifest", () => {
+    const marked = snapshot.tools
+      .filter((t) => (t as { returns_secret?: true }).returns_secret)
+      .map((t) => t.operation_id)
+      .sort();
+    expect(marked).toEqual(secretOperations);
+  });
+
+  it("are never registered as tools, even with every toolset loaded", async () => {
+    vi.stubEnv("INFRACODEBASE_TOOLSETS", "all");
+    try {
+      const s = setup(snapshot);
+      await s.start();
+      expect(s.handlers.has("list_webhook_endpoints")).toBe(true);
+      for (const id of secretOperations) {
+        const name = snapshot.tools.find((t) => t.operation_id === id)!.name;
+        expect(s.handlers.has(name)).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("refuse through call_operation before any request, so no secret is created", async () => {
+    const s = setup(snapshot);
+    await s.start();
+    for (const id of secretOperations) {
+      const result = await s.handlers.get("call_operation")!({
+        operation_id: id,
+        arguments: { enterprise_id: "ent", endpoint_id: "ep", url: "https://example.com/hook" },
+      });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toEqual({
+        code: "secret_not_returned",
+        message: expect.stringContaining("Do this in Infracodebase instead."),
+        operation_id: id,
+      });
+      expect(JSON.stringify(result)).not.toMatch(/signing_secret|"token"/);
+    }
+    expect(s.client.callManifestResource).not.toHaveBeenCalled();
+  });
+
+  it("show as unavailable in search and are left out of the toolset list", async () => {
+    const s = setup(snapshot);
+    await s.start();
+    const found = await s.handlers.get("search_operations")!({ query: "webhooks.rotate_secret" });
+    expect(found.structuredContent.data[0]).toMatchObject({
+      operation_id: "webhooks.rotate_secret",
+      available: false,
+    });
+    const groups = await s.handlers.get("search_operations")!({});
+    const listed = groups.structuredContent.toolsets.flatMap((g: { tools: string[] }) => g.tools);
+    expect(listed).toContain("list_webhook_endpoints");
+    expect(listed).not.toContain("rotate_webhook_secret");
+    expect(listed).not.toContain("rotate_current_token");
+  });
 });

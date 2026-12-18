@@ -26,6 +26,8 @@ const manifestTool = z.object({
   examples: z.array(z.record(z.string(), z.unknown())).max(3).optional(),
   toolset: z.string().min(1),
   view_id: z.string().optional(),
+  /** The result carries a credential shown once, such as a token or signing secret. */
+  returns_secret: z.literal(true).optional(),
   inputSchema: z.record(z.string(), z.unknown()),
   outputSchema: z.record(z.string(), z.unknown()).optional(),
   annotations: z.object({
@@ -111,6 +113,23 @@ function bind(tool: Tool, args: Args) {
   };
 }
 
+/** The product shows these secrets once to a person. Through MCP the value would
+ * reach the host's structured output, logs and model context. */
+export const SECRET_REFUSAL_MESSAGE =
+  "This operation returns a secret that is shown only once, so it is not available through MCP, where the value could be logged or kept in the conversation. Do this in Infracodebase instead.";
+
+function secretRefusal(tool: Tool) {
+  return {
+    isError: true,
+    content: [{ type: "text" as const, text: SECRET_REFUSAL_MESSAGE }],
+    structuredContent: {
+      code: "secret_not_returned",
+      message: SECRET_REFUSAL_MESSAGE,
+      operation_id: tool.operation_id,
+    },
+  };
+}
+
 function prepare(tool: Tool, client: InfracodebaseClient) {
   const decoded = z.fromJSONSchema(tool.inputSchema);
   const input = tool.examples ? decoded.meta({ examples: tool.examples }) : decoded;
@@ -143,6 +162,9 @@ function prepare(tool: Tool, client: InfracodebaseClient) {
       })
     : undefined;
   async function execute(raw: Args) {
+    // Refused before any request, so the secret is never created where this host
+    // could log it or keep it in the conversation.
+    if (tool.returns_secret) return secretRefusal(tool);
     const keyField = tool.binding.header_args["Idempotency-Key"];
     const required =
       Array.isArray(tool.inputSchema.required) && tool.inputSchema.required.includes(keyField);
@@ -390,6 +412,7 @@ export async function registerManifestTools(
     for (const { tool, input, wireOutput, execute } of operations) {
       if (
         registered.has(tool.name) ||
+        tool.returns_secret ||
         (tool.toolset === "preview" && !enabled.has("preview")) ||
         (!enabled.has("all") &&
           (!enabled.has(tool.toolset) ||
@@ -432,6 +455,7 @@ export async function registerManifestTools(
       if (!term) {
         const toolsets = new Map<string, { toolset: string; enabled: boolean; tools: string[] }>();
         for (const { tool } of operations) {
+          if (tool.returns_secret) continue;
           const group = toolsets.get(tool.toolset) ?? {
             toolset: tool.toolset,
             enabled: enabled.has(tool.toolset) || enabled.has("all"),
@@ -470,7 +494,16 @@ export async function registerManifestTools(
         .slice(start, start + limit)
         .map(
           ({
-            tool: { name, operation_id, inputSchema, toolset, permission, description, examples },
+            tool: {
+              name,
+              operation_id,
+              inputSchema,
+              toolset,
+              permission,
+              description,
+              examples,
+              returns_secret,
+            },
           }) => ({
             name,
             operation_id,
@@ -480,6 +513,7 @@ export async function registerManifestTools(
             description,
             ...(examples && { examples }),
             loaded: registered.has(name),
+            ...(returns_secret && { available: false, reason: SECRET_REFUSAL_MESSAGE }),
           }),
         );
       const next = start + page.length < matches.length ? page.at(-1)?.operation_id : null;

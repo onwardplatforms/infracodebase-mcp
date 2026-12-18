@@ -4911,6 +4911,7 @@
       "description": "Replace the secret of the personal or enterprise token used for this connection. The expiry date does not move. The replaced secret stops working after the overlap (15 minutes by default, 0 to cut it off now), so save the new secret first. A token can be rotated once an hour. Use the signed-in person's own credential to access their records. Show the change to the user and obtain their explicit confirmation before calling this tool. Use search_operations to find the corresponding read or activity report and verify the outcome.",
       "next": "search_operations",
       "requires_confirmation": true,
+      "returns_secret": true,
       "permission": "self",
       "toolset": "access",
       "annotations": {
@@ -28008,6 +28009,7 @@
       "name": "create_webhook_endpoint",
       "description": "Register an HTTPS destination and its event types. Store the signing secret returned at creation. Requires the enterprise.integrations.manage permission on the target. Next, call list_webhook_endpoints to inspect the resulting state. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
       "next": "list_webhook_endpoints",
+      "returns_secret": true,
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
       "annotations": {
@@ -33139,6 +33141,7 @@
       "name": "rotate_webhook_secret",
       "description": "Replace the endpoint signing secret and return its new value once. For 24 hours each delivery carries a v1 signature for both the new and the replaced secret, so the receiver can switch without rejecting events. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
       "next": "get_webhook_endpoint",
+      "returns_secret": true,
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
       "annotations": {
@@ -34996,6 +34999,7 @@
       "name": "take_webhook_ownership",
       "description": "Become the owner of a webhook endpoint. From then on it delivers only events you can view, held events included. The signing secret is replaced and returned once, and an endpoint paused because its creator lost access resumes. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
       "next": "get_webhook_endpoint",
+      "returns_secret": true,
       "permission": "enterprise.integrations.manage",
       "toolset": "integrations",
       "annotations": {
@@ -74104,9 +74108,14 @@
     {
       "operation_id": "workspaces.resources.update",
       "name": "update_workspace_resources",
-      "description": "Add or remove selected rulesets, tools and workflows. Required resources stay attached. Requires the workspace.content.view permission on the target. Next, call get_workspace to inspect the resulting state. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Add or remove selected rulesets, tools and workflows. Required resources stay attached. Requires the workspace.content.view permission on the target. Each kind of change also needs its own permission: workspace.rulesets.approve, workspace.tools.manage, workspace.workflows.manage. Next, call get_workspace to inspect the resulting state.",
       "next": "get_workspace",
       "permission": "workspace.content.view",
+      "input_permissions": [
+        "workspace.rulesets.approve",
+        "workspace.tools.manage",
+        "workspace.workflows.manage"
+      ],
       "toolset": "workspace_admin",
       "annotations": {
         "readOnlyHint": false,
@@ -97504,5 +97513,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "f4c18ae40f9a672060de7c6be19cb3cfb2eaaa12e7b5c0171f31a5c2e088f32e"
+  "content_hash": "7e17f9758cbf334bcdf41617730a7cb3ae8e8a31619071fdb456f3b4b05ab0f7"
 }
