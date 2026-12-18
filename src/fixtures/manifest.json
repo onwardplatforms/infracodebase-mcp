@@ -34997,7 +34997,7 @@
     {
       "operation_id": "webhooks.take_ownership",
       "name": "take_webhook_ownership",
-      "description": "Become the owner of a webhook endpoint. From then on it delivers only events you can view, held events included. The signing secret is replaced and returned once, and an endpoint paused because its creator lost access resumes. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
+      "description": "Become the owner of a webhook endpoint. Pass the URL you reviewed; the takeover is refused if it changed. From then on it delivers only events you can view, held events included. The signing secret is replaced and returned once, and an endpoint paused because its creator lost access resumes. Requires the enterprise.integrations.manage permission on the target. Next, call get_webhook_endpoint to inspect the resulting state.",
       "next": "get_webhook_endpoint",
       "returns_secret": true,
       "permission": "enterprise.integrations.manage",
@@ -35020,6 +35020,11 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri"
+          },
           "enterprise_slug": {
             "type": "string",
             "minLength": 1,
@@ -35029,7 +35034,8 @@
           }
         },
         "required": [
-          "endpoint_id"
+          "endpoint_id",
+          "url"
         ],
         "additionalProperties": false
       },
@@ -35167,7 +35173,9 @@
         },
         "query_args": {},
         "header_args": {},
-        "body_args": {},
+        "body_args": {
+          "/url": "url"
+        },
         "success": {
           "200": {
             "body": "json",
@@ -97513,5 +97521,5 @@
       "additionalProperties": false
     }
   },
-  "content_hash": "7e17f9758cbf334bcdf41617730a7cb3ae8e8a31619071fdb456f3b4b05ab0f7"
+  "content_hash": "4bdc5b14001c5806f46523732b93532bb518bfd6264b22505464d28c49fd2b63"
 }
