@@ -4,6 +4,7 @@ import {
   InfracodebaseClient,
   ApiError,
   ApiTimeoutError,
+  MAX_API_WAIT_SECONDS,
   DEFAULT_REQUEST_TIMEOUT_MS,
   formatApiError,
 } from "./client.js";
@@ -755,6 +756,36 @@ describe("InfracodebaseClient — request timeout", () => {
     expect(err).toBeInstanceOf(ApiTimeoutError);
     expect(err).toMatchObject({ timeoutMs: 20 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a request the API holds with wait outlast the normal timeout", async () => {
+    // The API answers after 60ms; the client's normal deadline is 20ms.
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+          setTimeout(() => resolve(jsonResponse({ lifecycle: "running" })), 60);
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new InfracodebaseClient({
+      baseUrl: "https://api.example.com",
+      token: "t",
+      requestTimeoutMs: 20,
+    });
+
+    await expect(client.getWorkflowRun("e", "w", "r", 1)).resolves.toEqual({ lifecycle: "running" });
+    // Without wait the same slow answer still times out.
+    await expect(client.getWorkflowRun("e", "w", "r")).rejects.toBeInstanceOf(ApiTimeoutError);
+  });
+
+  it("passes the full maximum wait through to the API", async () => {
+    const fetchMock = stubFetch(jsonResponse({ status: "running" }));
+    const client = new InfracodebaseClient({ baseUrl: "https://api.example.com", token: "t" });
+
+    await client.getComplianceEvaluation("e", "w", "ev", undefined, { seconds: 120 });
+
+    expect(lastCall(fetchMock).url).toContain("?wait=" + MAX_API_WAIT_SECONDS);
   });
 
   it("gives the 401 refresh retry its own deadline", async () => {

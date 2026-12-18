@@ -32,6 +32,10 @@ export interface ClientConfig {
 
 /** The default bound on a single API request. */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+/** The longest `wait` the API holds a request for. */
+export const MAX_API_WAIT_SECONDS = 30;
+/** After a held request's wait ends the API still rechecks access and reads; allow for it. */
+const WAIT_ANSWER_MARGIN_MS = 15_000;
 
 /** Shape of GET /me. Older self-hosted instances may lack the endpoint. */
 export interface Identity {
@@ -103,7 +107,12 @@ export class InfracodebaseClient {
     const traceHeaders: Record<string, string> = {};
     return observeApi(method, path, traceHeaders, async (recordStatus) => {
       const url = `${this.baseUrl}${path}`;
-      const timeoutMs = options?.timeoutMs ?? this.requestTimeoutMs;
+      // A request that asks the API to hold it (`wait`) gets at least that long plus
+      // time to answer, so the client never gives up just before the server replies.
+      const held = Number(new URL(url).searchParams.get("wait")) || 0;
+      const timeoutMs =
+        options?.timeoutMs ??
+        (held ? Math.max(this.requestTimeoutMs, held * 1000 + WAIT_ANSWER_MARGIN_MS) : this.requestTimeoutMs);
       // Each attempt gets its own deadline, so the 401 retry below is not
       // charged for the time the first attempt spent.
       const send = async (token: string) => {
@@ -383,7 +392,7 @@ export class InfracodebaseClient {
     branch?: string,
     wait?:{seconds:number;signal?:AbortSignal}
   ) {
-    const seconds=wait&&Math.min(30,Math.max(0,Math.floor((this.requestTimeoutMs-1000)/1000)),wait.seconds);
+    const seconds=wait&&Math.min(MAX_API_WAIT_SECONDS,Math.max(0,wait.seconds));
     const path = ref
       ? `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/${encodeURIComponent(ref)}`+(seconds?`?wait=${seconds}`:"")
       : `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/latest` +
