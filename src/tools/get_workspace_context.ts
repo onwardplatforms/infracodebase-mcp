@@ -17,7 +17,7 @@ import { branchReport, detectWorkspaceBranch } from "./branch-report.js";
 async function detectRepoBranch(
   ctx: ToolContext,
   repo: ResolvedRepo,
-  explicit?: string,
+  explicit?: string
 ): Promise<BranchDetection> {
   if (explicit) return { branch: explicit, resolved_from: "argument" };
   if (repo.resolved_from === "argument") {
@@ -27,8 +27,7 @@ async function detectRepoBranch(
     if (!named) return { branch: null, reason: "unparsed_repo_url" };
     return ctx.resolveBranch(undefined, { repo: named });
   }
-  if (repo.branch)
-    return { branch: repo.branch, resolved_from: repo.resolved_from };
+  if (repo.branch) return { branch: repo.branch, resolved_from: repo.resolved_from };
   return { branch: null, reason: "no_checkout" };
 }
 
@@ -109,17 +108,9 @@ export const getWorkspaceContext: ToolDef = {
     const r = result as Json;
     const ws = r.workspace as Json | undefined;
     const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
-    if (
-      a.include?.includes("eval_spec") &&
-      r.status === "linked" &&
-      ws?.id &&
-      ent?.id
-    ) {
+    if (a.include?.includes("eval_spec") && r.status === "linked" && ws?.id && ent?.id) {
       try {
-        r.eval_spec = await ctx.client.getComplianceEvalSpec(
-          String(ent.id),
-          String(ws.id),
-        );
+        r.eval_spec = await ctx.client.getComplianceEvalSpec(String(ent.id), String(ws.id));
       } catch (error) {
         r.eval_spec = { error: messageOf(error) };
       }
@@ -139,48 +130,28 @@ export function remember(result: unknown) {
   const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
   const named = (v: Json | undefined) =>
     v && typeof v.id === "string"
-      ? {
-          id: v.id,
-          name: String(v.name ?? v.slug ?? v.id),
-          ...(typeof v.slug === "string" && { slug: v.slug }),
-        }
+      ? { id: v.id, name: String(v.name ?? v.slug ?? v.id), ...(typeof v.slug === "string" && { slug: v.slug }) }
       : undefined;
   // A repository no workspace governs leaves no workspace to default to.
   if (r.status === "unlinked") forgetContext();
   rememberContext({ workspace: named(ws), enterprise: named(ent) });
 }
 
-async function resolveContext(
-  ctx: Parameters<ToolDef["run"]>[0],
-  a: Parameters<ToolDef["run"]>[1],
-) {
+async function resolveContext(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
   {
     // Spec 7.7: with no repository, a workspace can be named instead of identified.
     if (!a.workspace_id && a.workspace) {
-      const found = (await ctx.client.searchResources({
-        q: String(a.workspace),
-        types: "workspace",
-        limit: 5,
-      })) as Json;
-      const rows = ((found.data as Json[] | undefined) ?? []).filter(
-        (row) => row.object === "workspace",
-      );
-      const exact = rows.filter(
-        (row) =>
-          String(row.name).toLowerCase() === String(a.workspace).toLowerCase(),
-      );
-      const pick =
-        exact.length === 1 ? exact[0] : rows.length === 1 ? rows[0] : undefined;
+      const found = (await ctx.client.searchResources({ q: String(a.workspace), types: "workspace", limit: 5 })) as Json;
+      const rows = ((found.data as Json[] | undefined) ?? []).filter((row) => row.object === "workspace");
+      const exact = rows.filter((row) => String(row.name).toLowerCase() === String(a.workspace).toLowerCase());
+      const pick = exact.length === 1 ? exact[0] : rows.length === 1 ? rows[0] : undefined;
       if (!pick)
         return {
           status: rows.length ? "ambiguous" : "no_access",
           message: rows.length
             ? "Several workspaces match. Ask the person which one, then pass its workspace_id."
             : "No workspace you can see matches that name. Use search to find it.",
-          candidates: rows.map((row) => ({
-            workspace_id: row.id,
-            name: row.name,
-          })),
+          candidates: rows.map((row) => ({ workspace_id: row.id, name: row.name })),
         };
       a = { ...a, workspace_id: String(pick.id) };
     }
@@ -216,10 +187,7 @@ async function resolveContext(
       // the server offers it. An older server gets the detector's error.
       const drafting = await buildContext(ctx, selectors);
       if (!drafting) throw err;
-      return {
-        ...withDraftingMessage(drafting),
-        repo_detection: messageOf(err),
-      };
+      return { ...withDraftingMessage(drafting), repo_detection: messageOf(err) };
     }
 
     const detected = await detectRepoBranch(ctx, repo, a.branch);
@@ -235,10 +203,7 @@ async function resolveContext(
       ...result,
       ...(repo.resolved_from === "argument"
         ? {}
-        : {
-            resolved_repo_url: repo.repo_url,
-            resolved_from: repo.resolved_from,
-          }),
+        : { resolved_repo_url: repo.repo_url, resolved_from: repo.resolved_from }),
     };
     if (reported.status !== "unlinked") return withBranch(reported, detected);
 
@@ -259,7 +224,7 @@ async function resolveContext(
  */
 async function buildContext(
   ctx: ToolContext,
-  selectors: DraftingSelectors,
+  selectors: DraftingSelectors
 ): Promise<BuildContext | null> {
   try {
     return (await ctx.client.getBuildContext(selectors)) as BuildContext;
@@ -295,8 +260,7 @@ function mergeDrafting(unlinked: Json, drafting: BuildContext): Json {
     return {
       ...unlinked,
       ...drafting,
-      can_generate:
-        drafting.status === "linked" ? drafting.can_generate === true : false,
+      can_generate: drafting.status === "linked" ? drafting.can_generate === true : false,
       message: drafting.message,
     };
   }
@@ -310,16 +274,11 @@ export const PENDING_REVIEW_NOTE =
   "do not write substitute rules.";
 
 function hasPendingReview(drafting: BuildContext) {
-  const lists = drafting as {
-    rulesets?: unknown;
-    available_rulesets?: unknown;
-  };
+  const lists = drafting as { rulesets?: unknown; available_rulesets?: unknown };
   return [lists.rulesets, lists.available_rulesets].some(
     (list) =>
       Array.isArray(list) &&
-      list.some((r) =>
-        Boolean((r as { pending_review?: unknown } | null)?.pending_review),
-      ),
+      list.some((r) => Boolean((r as { pending_review?: unknown } | null)?.pending_review)),
   );
 }
 
@@ -335,16 +294,8 @@ function withDraftingMessage(drafting: BuildContext): Json {
       ? DRAFT_MESSAGE
       : // The API said what is missing (usually the module catalog): keep it.
         (drafting.message ?? "");
-  return {
-    ...drafting,
-    message: [
-      SETUP_OFFER,
-      lead,
-      hasPendingReview(drafting) && PENDING_REVIEW_NOTE,
-    ]
-      .filter(Boolean)
-      .join(" "),
-  };
+  const pending = hasPendingReview(drafting) && PENDING_REVIEW_NOTE;
+  return { ...drafting, message: [SETUP_OFFER, lead, pending].filter(Boolean).join(" ") };
 }
 
 /**
@@ -352,10 +303,7 @@ function withDraftingMessage(drafting: BuildContext): Json {
  * workspace to scope, and a note about "the workspace's default branch" there
  * would send the agent chasing a branch instead of following `message`.
  */
-function withBranch(
-  result: unknown,
-  detected: BranchDetection,
-): Record<string, unknown> {
+function withBranch(result: unknown, detected: BranchDetection): Record<string, unknown> {
   const r = result as Record<string, unknown>;
   return r.status === "linked" ? { ...r, ...branchReport(detected) } : r;
 }
@@ -364,12 +312,7 @@ function withBranch(
 function repoFromUrl(repoUrl: string) {
   const parsed = parseRemoteRef(repoUrl);
   return parsed
-    ? {
-        owner: parsed.owner,
-        name: parsed.name,
-        host: parsed.host,
-        display_path: parsed.displayPath,
-      }
+    ? { owner: parsed.owner, name: parsed.name, host: parsed.host, display_path: parsed.displayPath }
     : null;
 }
 
