@@ -66,6 +66,15 @@ describe("list_workspaces", () => {
     expect(TRUNCATED_NEXT).toMatch(/slug/);
   });
 
+  it("continues a workspace page and recognizes a full terminal page", async () => {
+    const client = mockClient({ listWorkspaces: vi.fn().mockResolvedValueOnce({data: rows(1), next_cursor: "page2"}).mockResolvedValueOnce({data: rows(1), next_cursor: null}) });
+    const ctx = mockContext({client});
+    const args = {enterprise_id: "ent_1", limit: 1};
+    expect(await listWorkspaces.run(ctx, args)).toMatchObject({next_cursor: "page2", truncated: true});
+    expect(await listWorkspaces.run(ctx, {...args, cursor: "page2"})).toMatchObject({next_cursor: null, truncated: false});
+    expect(client.listWorkspaces).toHaveBeenLastCalledWith("ent_1", undefined, expect.objectContaining({cursor: "page2"}));
+  });
+
   it("measures truncation against the limit the caller chose", async () => {
     const client = mockClient({ listWorkspaces: vi.fn().mockResolvedValue({ data: rows(5) }) });
     const ctx = mockContext({ client });

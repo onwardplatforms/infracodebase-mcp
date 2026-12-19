@@ -1,3 +1,4 @@
+import { savePlan } from "../setup-plans.js";
 import { ApiError, type InfracodebaseClient } from "../client.js";
 import { NoRemoteError } from "../repo-detect.js";
 import type { ToolDef } from "./helpers.js";
@@ -67,6 +68,10 @@ interface Resource {
   name?: string;
   description?: string | null;
   required?: boolean;
+  /** Published rules. Zero while every rule is still in review. */
+  rule_count?: number;
+  /** Changes waiting on an approver, with whether this person can approve them. */
+  pending_review?: Record<string, unknown>;
 }
 interface WorkspaceRow {
   id: string;
@@ -273,7 +278,44 @@ function toTarget(enterprise: Enterprise, connection: Connection, name: string):
     : { ...base, repository_creation: status as BlockedReason, create };
 }
 
-const summarizeResource = (r: Resource) => ({ id: r.id, name: r.name, description: r.description });
+const summarizeResource = (r: Resource) => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  ...(r.rule_count === undefined ? {} : { rule_count: r.rule_count }),
+  ...(r.pending_review ? { pending_review: r.pending_review } : {}),
+});
+
+/** Said with the ruleset choice when a ruleset on offer has changes waiting on an approver. */
+export const PENDING_RULESETS_NOTE =
+  " Some have changes in review that are not live yet (pending_review). Say so beside each " +
+  "one before the user chooses.";
+
+/** Said when rulesets are held back from the choice because nothing in them is published. */
+export const AWAITING_REVIEW_NOTE =
+  "These rulesets have no published rules: everything in them is waiting on an approver, so " +
+  "they are not offered and must not be passed in ruleset_ids. Tell the user they exist, how " +
+  "many rules are waiting, and from each pending_review whether they can approve and where. " +
+  "Once a review is approved the ruleset can be attached to the workspace.";
+
+/** A ruleset with nothing to enforce until its first review is approved. */
+const awaitsFirstReview = (r: Resource) => r.rule_count === 0 && Boolean(r.pending_review);
+
+type RulesetParts = { required: Resource[]; optional: Resource[]; awaiting: Resource[] };
+
+/** The plan's ruleset section: what is included, what can be chosen, and what is held back. */
+function rulesetSection(parts: RulesetParts) {
+  return {
+    required: parts.required.map(summarizeResource),
+    optional: parts.optional.map(summarizeResource),
+    ...(parts.awaiting.length
+      ? {
+          awaiting_review: parts.awaiting.map(summarizeResource),
+          awaiting_review_note: AWAITING_REVIEW_NOTE,
+        }
+      : {}),
+  };
+}
 
 /** The enterprise facts every plan needs: its rulesets and its unlinked workspaces. */
 async function enterprisePlanParts(client: InfracodebaseClient, enterpriseId: string) {
@@ -290,7 +332,8 @@ async function enterprisePlanParts(client: InfracodebaseClient, enterpriseId: st
       .map(({ id, name, slug, description }) => ({ id, name, slug, description }))
       .slice(0, 10),
     required: rulesets.filter((r) => r.required),
-    optional: rulesets.filter((r) => !r.required),
+    optional: rulesets.filter((r) => !r.required && !awaitsFirstReview(r)),
+    awaiting: rulesets.filter((r) => !r.required && awaitsFirstReview(r)),
   };
 }
 
@@ -309,7 +352,9 @@ function rulesetsDecision(optional: Resource[]): Decision | null {
   if (!optional.length) return null;
   return {
     decision: "rulesets",
-    question: "Which optional rulesets should apply? Required rulesets are already included.",
+    question:
+      "Which optional rulesets should apply? Required rulesets are already included." +
+      (optional.some((r) => r.pending_review) ? PENDING_RULESETS_NOTE : ""),
     options: optional.map((r) => r.id),
   };
 }
@@ -448,10 +493,7 @@ async function missingRepoPlan(
       workspace_name: repoName,
       ruleset_ids: parts.required.map((r) => r.id),
     },
-    rulesets: {
-      required: parts.required.map(summarizeResource),
-      optional: parts.optional.map(summarizeResource),
-    },
+    rulesets: rulesetSection(parts),
     existing_unlinked_workspaces: parts.unlinkedWorkspaces,
     decisions_needed: decisions,
     next:
@@ -475,6 +517,30 @@ async function missingRepoPlan(
 export const planWorkspaceSetup: ToolDef = {
   name: "plan_workspace_setup",
   async run(ctx, a) {
+    const plan = (await makePlan(ctx, a)) as Record<string, unknown>;
+    const plan_id = savePlan({ ...a }, plan);
+    if (!plan_id) return plan;
+    return {
+      ...plan,
+      plan_id,
+      next:
+        "Show the person this plan and ask them to answer each item in decisions_needed. Do not call " +
+        "setup_workspace until they have. Then call setup_workspace with plan_id " + plan_id + " and changes " +
+        "holding only their answers (workspace_name, ruleset_ids, existing_workspace_id, repo_name, " +
+        "visibility, project or branch). The plan supplies everything else. Without a plan_id, the " +
+        "equivalent arguments are: " +
+        String(plan.next ?? "").replace(/^.*?Then call setup_workspace with /s, ""),
+    };
+  },
+};
+
+/** Plan again with the same input, for setup_workspace to check the plan is current. */
+export async function replan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  return (await makePlan(ctx, a)) as Record<string, unknown>;
+}
+
+async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  {
     const { client } = ctx;
 
     // The enterprises and connections in scope: needed to find an existing
@@ -702,10 +768,7 @@ export const planWorkspaceSetup: ToolDef = {
         branch,
         ruleset_ids: parts.required.map((r) => r.id),
       },
-      rulesets: {
-        required: parts.required.map(summarizeResource),
-        optional: parts.optional.map(summarizeResource),
-      },
+      rulesets: rulesetSection(parts),
       existing_unlinked_workspaces: parts.unlinkedWorkspaces,
       decisions_needed: decisions,
       next:
@@ -714,5 +777,5 @@ export const planWorkspaceSetup: ToolDef = {
         `connection_id ${match.connection.id}, repo_path "${match.repo.path}", branch "${branch}", and either ` +
         "workspace_name + ruleset_ids or existing_workspace_id.",
     };
-  },
-};
+  }
+}

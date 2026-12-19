@@ -39,6 +39,6 @@ export const createWorkspace: ToolDef = {
       };
     }
 
-    return client.createWorkspace(a.enterprise_id, body);
+    return a.request_id ? client.createWorkspace(a.enterprise_id, body, a.request_id) : client.createWorkspace(a.enterprise_id, body);
   },
 };

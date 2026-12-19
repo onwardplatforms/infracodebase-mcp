@@ -31,6 +31,8 @@ export const triggerComplianceEvaluation: ToolDef = {
     }
     const enterpriseId = await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id);
     const result = (await ctx.client.triggerComplianceEvaluation(enterpriseId, a.workspace_id, {
+      ...(a.request_id && {request_id: a.request_id}),
+      ...(a.expected_commit_sha && {expected_commit_sha: a.expected_commit_sha}),
       ref: a.ref,
       ruleset_id: a.ruleset_id,
       rule_id: a.rule_id,

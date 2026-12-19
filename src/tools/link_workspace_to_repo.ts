@@ -9,6 +9,7 @@ export const linkWorkspaceToRepo: ToolDef = {
       connection_id: a.connection_id,
       path: a.repo_path,
       branch: a.branch,
+      ...(a.etag && { etag: a.etag }),
     });
     // Branch detection matches checkouts against the linked repo, which just changed.
     ctx.forgetWorkspaceRepo(a.workspace_id);

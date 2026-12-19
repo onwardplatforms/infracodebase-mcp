@@ -9,6 +9,11 @@ import type { AccessTokenProvider } from "./oauth.js";
 import { apiRouteTemplate, observeApi } from "./telemetry.js";
 import { VERSION } from "./version.js";
 
+const agentSession=new AsyncLocalStorage<string|undefined>();
+export function withAgentSession<T>(meta:unknown,run:()=>T){
+  const value=meta && typeof meta==="object" && "agent_session_id" in meta?meta.agent_session_id:undefined;
+  return agentSession.run(typeof value==="string"&&/^[a-zA-Z0-9._:-]{1,128}$/.test(value)?value:undefined,run);
+}
 export const activeToolName = new AsyncLocalStorage<string>();
 
 export interface ClientConfig {
@@ -27,6 +32,10 @@ export interface ClientConfig {
 
 /** The default bound on a single API request. */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+/** The longest `wait` the API holds a request for. */
+export const MAX_API_WAIT_SECONDS = 30;
+/** After a held request's wait ends the API still rechecks access and reads; allow for it. */
+const WAIT_ANSWER_MARGIN_MS = 15_000;
 
 /** Shape of GET /me. Older self-hosted instances may lack the endpoint. */
 export interface Identity {
@@ -86,8 +95,11 @@ export class InfracodebaseClient {
     path: string,
     options?: {
       body?: unknown;
+      headers?: Record<string,string>;
+      capture?: (response:Response)=>void;
       /** The endpoint answers 204 with no body (approve, reject, revoke). */
       noContent?: boolean;
+      signal?:AbortSignal;
       /** Override the client's request timeout for this one call. */
       timeoutMs?: number;
     }
@@ -95,7 +107,12 @@ export class InfracodebaseClient {
     const traceHeaders: Record<string, string> = {};
     return observeApi(method, path, traceHeaders, async (recordStatus) => {
       const url = `${this.baseUrl}${path}`;
-      const timeoutMs = options?.timeoutMs ?? this.requestTimeoutMs;
+      // A request that asks the API to hold it (`wait`) gets at least that long plus
+      // time to answer, so the client never gives up just before the server replies.
+      const held = Number(new URL(url).searchParams.get("wait")) || 0;
+      const timeoutMs =
+        options?.timeoutMs ??
+        (held ? Math.max(this.requestTimeoutMs, held * 1000 + WAIT_ANSWER_MARGIN_MS) : this.requestTimeoutMs);
       // Each attempt gets its own deadline, so the 401 retry below is not
       // charged for the time the first attempt spent.
       const send = async (token: string) => {
@@ -104,12 +121,15 @@ export class InfracodebaseClient {
             method,
             headers: {
               ...traceHeaders,
+              ...(agentSession.getStore()&&{"X-Infracodebase-Agent-Session":agentSession.getStore()!}),
+              ...options?.headers,
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
+              "X-Infracodebase-Client": `mcp/${VERSION}`,
               "User-Agent": `@infracodebase/mcp/${VERSION}`,
             },
             body: options?.body ? JSON.stringify(options.body) : undefined,
-            signal: AbortSignal.timeout(timeoutMs),
+            signal: options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs),
           });
         } catch (err) {
           if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
@@ -142,7 +162,8 @@ export class InfracodebaseClient {
         throw new ApiError(response.status, errorText, path, this.baseUrl, this.authKind);
       }
 
-      if (options?.noContent) return undefined as T;
+      options?.capture?.(response);
+      if (options?.noContent || response.status === 204) return undefined as T;
       return (await response.json()) as T;
     });
   }
@@ -150,6 +171,34 @@ export class InfracodebaseClient {
   // ---------------------------------------------------------------------------
   // Identity
   // ---------------------------------------------------------------------------
+
+  async getManifest() {
+    return this.request<unknown>("GET", "/mcp/manifest", {timeoutMs:5000});
+  }
+
+  async callManifestResource(method: string, path: string, headers: Record<string,string>, body?: Record<string, unknown>): Promise<{
+    data: Record<string,unknown> | undefined; etag:string | null; status:number; readLink?:string; pageReduced:boolean
+  }> {
+    let etag: string | null = null;
+    let status = 0;
+    let readLink: string | undefined;
+    let pageReduced = false;
+    const data = await this.request<Record<string,unknown> | undefined>(method, path, {
+      headers, body,
+      capture: (response) => {
+        etag = response.headers.get("etag");
+        status = response.status;
+        pageReduced = response.headers.get("X-Infracodebase-Page-Reduced") === "true";
+        if (method === "GET" && response.headers.get("Content-Type")?.split(";")[0] === "application/vnd.infracodebase.mcp-result+json")
+          {
+          const source = new URL(this.baseUrl + path);
+          if (source.searchParams.get("detail") === "concise") source.searchParams.set("detail","full");
+          readLink = source.href;
+        }
+      }
+    });
+    return { data, etag, status, readLink, pageReduced };
+  }
 
   async getMe() {
     return this.request<Identity>("GET", "/me");
@@ -240,27 +289,56 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/build-rules?${query.toString()}`);
   }
 
-  async listEnterprises() {
-    return this.request<{ data: Array<unknown> }>("GET", "/enterprises");
+  async listEnterprises(options?:{limit?:number;cursor?:string}) {
+    type Page={data:unknown[];next_cursor?:string|null;has_more?:boolean};
+    const read=(cursor?:string)=>{
+      const query=new URLSearchParams();
+      if(options?.limit!==undefined)query.set("limit",String(options.limit));
+      if(cursor)query.set("cursor",cursor);
+      return this.request<Page>("GET","/enterprises"+(query.size?"?"+query:""));
+    };
+    const first=await read(options?.cursor);
+    // A tool call asks for one page. Discovery and enterprise selection must
+    // search the entire membership set, even when the desired name is on page two.
+    if(options || !first.next_cursor)return first;
+    const data=[...first.data],seen=new Set<string>();
+    let cursor=first.next_cursor;
+    while(cursor){
+      if(seen.has(cursor))throw new Error("The enterprise list returned a repeated cursor.");
+      seen.add(cursor);
+      const page=await read(cursor);
+      data.push(...page.data);
+      cursor=page.next_cursor??"";
+    }
+    return {data};
   }
 
-  /**
-   * One page of an enterprise's workspaces. The API has no cursor yet: it
-   * returns at most `limit` rows (WORKSPACE_PAGE_LIMIT at most) and says
-   * nothing about the rest, so a full page may be a truncated list.
-   */
+  /** Older instances omit next_cursor. */
+  /** Accessible resources ranked by name match (GET /me/search). */
+  async searchResources(params: { q: string; types?: string; limit?: number; enterpriseId?: string }) {
+    const query = new URLSearchParams({ q: params.q });
+    if (params.types) query.set("types", params.types);
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.enterpriseId) query.set("enterprise_id", params.enterpriseId);
+    return this.request<Record<string, unknown>>("GET", "/me/search?" + query);
+  }
+
   async listWorkspaces(
     enterpriseId: string,
     kinds?: string[],
-    options?: { limit?: number; slug?: string }
+    options?: { limit?: number; slug?: string; cursor?: string; archived?:boolean }
   ) {
     const query = new URLSearchParams({ limit: String(options?.limit ?? WORKSPACE_PAGE_LIMIT) });
     if (kinds?.length) query.set("kinds", kinds.join(","));
     if (options?.slug) query.set("slug", options.slug);
-    return this.request<{ data: Array<unknown> }>(
+    if (options?.cursor) query.set("cursor", options.cursor);
+    if(options?.archived)query.set("archived","true");
+    const result=await this.request<{ data: Array<unknown>; next_cursor?: string | null; archived?:boolean }>(
       "GET",
       `/enterprises/${enterpriseId}/workspaces?${query}`
     );
+    if(options?.archived && result.archived!==true)throw new Error("This instance does not support listing archived workspaces.");
+    return result;
   }
 
   /** One workspace: identity and linked repo. 404 when it is not in this enterprise; getWorkspaceRepo falls back to a scan on that. */
@@ -268,9 +346,10 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/enterprises/${enterpriseId}/workspaces/${workspaceId}`);
   }
 
-  async createWorkspace(enterpriseId: string, body: unknown) {
+  async createWorkspace(enterpriseId: string, body: unknown, requestId?:string) {
     return this.request<unknown>("POST", `/enterprises/${enterpriseId}/workspaces`, {
       body,
+      ...(requestId && {headers:{"Idempotency-Key":requestId}}),
     });
   }
 
@@ -279,7 +358,8 @@ export class InfracodebaseClient {
   // ---------------------------------------------------------------------------
 
   async getRulesetDetails(enterpriseId: string, rulesetId: string) {
-    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/rulesets/${rulesetId}`);
+    const {data,etag} = await this.callManifestResource("GET", `/enterprises/${encodeURIComponent(enterpriseId)}/rulesets/${encodeURIComponent(rulesetId)}`, {});
+    return etag ? {...data,etag} : data;
   }
 
   /**
@@ -294,12 +374,15 @@ export class InfracodebaseClient {
    * With `branch`, rows carry `evaluated_on_branch` from that branch's latest
    * visible check and the response adds a `branch` block naming the evaluation.
    */
-  async listWorkspaceRulesets(enterpriseId: string, workspaceId: string, branch?: string) {
-    return this.request<{ data: Array<unknown>; branch?: unknown }>(
-      "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/rulesets` +
-        (branch ? `?branch=${encodeURIComponent(branch)}` : "")
-    );
+  async listWorkspaceRulesets(enterpriseId: string, workspaceId: string, branch?: string, page?:{cursor?:string;limit?:number;tag?:string}) {
+    const query=new URLSearchParams();
+    if(branch)query.set("branch",branch);
+    if(page?.cursor)query.set("cursor",page.cursor);
+    if(page?.limit)query.set("limit",String(page.limit));
+    if(page?.tag)query.set("tag",page.tag);
+    return this.request<{data:unknown[]; branch?:unknown; next_cursor?:string|null}>("GET",
+      `/enterprises/${encodeURIComponent(enterpriseId)}/workspaces/${encodeURIComponent(workspaceId)}/rulesets`+(query.size?"?"+query:""));
+
   }
 
   // ---------------------------------------------------------------------------
@@ -315,14 +398,16 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     ref?: string,
-    branch?: string
+    branch?: string,
+    wait?:{seconds:number;signal?:AbortSignal}
   ) {
+    const seconds=wait&&Math.min(MAX_API_WAIT_SECONDS,Math.max(0,wait.seconds));
     const path = ref
-      ? `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/${ref}`
+      ? `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/${encodeURIComponent(ref)}`+(seconds?`?wait=${seconds}`:"")
       : `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations/latest` +
         (branch ? `?branch=${encodeURIComponent(branch)}` : "");
 
-    return this.request<unknown>("GET", path);
+    return this.request<unknown>("GET", path, {signal:wait?.signal});
   }
 
   /**
@@ -337,16 +422,19 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     body: {
+      request_id?: string;
+      expected_commit_sha?: string;
       ref?: string;
       ruleset_id?: string;
       rule_id?: string;
       rule_ids?: string[];
     }
   ) {
+    const { request_id, ...payload } = body;
     return this.request<unknown>(
       "POST",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/evaluations`,
-      { body }
+      { body: payload, headers: request_id ? {"Idempotency-Key": request_id} : undefined }
     );
   }
 
@@ -372,11 +460,13 @@ export class InfracodebaseClient {
   }
 
   /** Active exceptions and open requests for a workspace. */
-  async listComplianceExceptions(enterpriseId: string, workspaceId: string) {
-    return this.request<{ data: unknown[] }>(
-      "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`
-    );
+  async listComplianceExceptions(enterpriseId:string,workspaceId:string,page?:{limit?:number;cursor?:string}) {
+    const query=new URLSearchParams();
+    if(page?.limit)query.set("limit",String(page.limit));
+    if(page?.cursor)query.set("cursor",page.cursor);
+    const suffix=query.size?"?"+query:"";
+    return this.request<{data:unknown[];has_more?:boolean;next_cursor?:string|null}>("GET",
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`+suffix);
   }
 
   /**
@@ -388,6 +478,7 @@ export class InfracodebaseClient {
     enterpriseId: string,
     workspaceId: string,
     body: {
+      request_id?:string;
       rule_id: string;
       type: "risk_acceptance" | "not_applicable";
       justification: string;
@@ -397,13 +488,15 @@ export class InfracodebaseClient {
       mode?: "request" | "grant";
     }
   ) {
+    const {request_id,...payload}=body;
     return this.request<{
       rule_id: string;
       rule_title: string;
       state: "active" | "pending";
       request_number: number | null;
     }>("POST", `/enterprises/${enterpriseId}/workspaces/${workspaceId}/compliance/exceptions`, {
-      body,
+      body:payload,
+      ...(request_id && {headers:{"Idempotency-Key":request_id}}),
     });
   }
 
@@ -451,8 +544,11 @@ export class InfracodebaseClient {
     return this.request<unknown>("GET", `/enterprises/${enterpriseId}/resources`);
   }
 
-  async listModules(enterpriseId: string) {
-    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/modules`);
+  async listModules(enterpriseId: string, options: { limit?:number; cursor?:string; module_id?:string } = {}) {
+    const query=new URLSearchParams();
+    for(const [key,value] of Object.entries(options)) if(value!==undefined) query.set(key,String(value));
+    const suffix=query.size?"?"+query:"";
+    return this.request<unknown>("GET", `/enterprises/${enterpriseId}/modules`+suffix);
   }
 
   async listWorkspaceModules(
@@ -493,8 +589,12 @@ export class InfracodebaseClient {
 
   /** Every connected source (GitHub orgs, GitLab connections, …), each
    *  addressable by connection id. Optional provider key filters the list. */
-  async listVcsConnections(enterpriseId: string, provider?: string) {
-    const query = provider ? `?provider=${encodeURIComponent(provider)}` : "";
+  async listVcsConnections(enterpriseId: string, provider?: string, page?:{cursor?:string;limit?:number}) {
+    const params=new URLSearchParams();
+    if(provider)params.set("provider",provider);
+    if(page?.cursor)params.set("cursor",page.cursor);
+    if(page?.limit)params.set("limit",String(page.limit));
+    const query=params.size?"?"+params.toString():"";
     return this.request<unknown>(
       "GET",
       `/enterprises/${enterpriseId}/integrations/vcs/connections${query}`
@@ -503,8 +603,12 @@ export class InfracodebaseClient {
 
   /** Repositories a connection can reach — identical shape for every provider.
    *  Each repo carries its full provider `path` (GitLab subgroups included). */
-  async listVcsRepos(enterpriseId: string, connectionId: string, search?: string) {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  async listVcsRepos(enterpriseId: string, connectionId: string, search?: string, page?:{cursor?:string;limit?:number}) {
+    const params=new URLSearchParams();
+    if(search)params.set("search",search);
+    if(page?.cursor)params.set("cursor",page.cursor);
+    if(page?.limit)params.set("limit",String(page.limit));
+    const query=params.size?"?"+params.toString():"";
     const path =
       `/enterprises/${enterpriseId}/integrations/vcs/connections/${connectionId}/repos` + query;
 
@@ -537,13 +641,16 @@ export class InfracodebaseClient {
       connection_id: string;
       path: string;
       branch: string;
+      etag?: string;
     }
   ) {
+    const { etag, ...body } = params;
     return this.request<unknown>(
       "PUT",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/repository`,
       {
-        body: params,
+        body,
+        ...(etag && { headers: { "If-Match": etag } }),
       }
     );
   }
@@ -578,10 +685,13 @@ export class InfracodebaseClient {
   // ---------------------------------------------------------------------------
 
   /** Published workflows this workspace can start, with their inputs and steps. */
-  async listWorkflows(enterpriseId: string, workspaceId: string) {
-    return this.request<{ can_run: boolean; data: Array<Record<string, unknown>> }>(
+  async listWorkflows(enterpriseId: string, workspaceId: string, page?:{cursor?:string;limit?:number}) {
+    const query=new URLSearchParams();
+    if(page?.cursor)query.set("cursor",page.cursor);
+    if(page?.limit)query.set("limit",String(page.limit));
+    return this.request<{ can_run: boolean; data: Array<Record<string, unknown>>;next_cursor?:string|null;has_more?:boolean }>(
       "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflows`
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflows${query.size?"?"+query:""}`
     );
   }
 
@@ -606,7 +716,7 @@ export class InfracodebaseClient {
       workflow_run: Record<string, unknown>;
       warnings: string[];
     }>("POST", `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs`, {
-      body,
+      body,headers:{"Idempotency-Key":body.client_id},
     });
   }
 
@@ -628,14 +738,14 @@ export class InfracodebaseClient {
     }>(
       "POST",
       `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}/rerun`,
-      { body }
+      { body,headers:{"Idempotency-Key":body.client_id} }
     );
   }
 
-  async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string) {
+  async getWorkflowRun(enterpriseId: string, workspaceId: string, runId: string, wait?:number) {
     return this.request<Record<string, unknown>>(
       "GET",
-      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}`
+      `/enterprises/${enterpriseId}/workspaces/${workspaceId}/work/workflow-runs/${encodeURIComponent(runId)}${wait===undefined?"":"?wait="+wait}`
     );
   }
 }
@@ -680,7 +790,7 @@ function formatDuration(ms: number): string {
 }
 
 /** The documented v1 error envelope (lib/api/v1/primitives.ts ErrorResponse). */
-interface ApiErrorBody {
+export interface ApiErrorBody extends Record<string, unknown> {
   type?: string;
   code?: string;
   message?: string;
@@ -721,6 +831,15 @@ function hintFor(
   authKind: "oauth" | "legacy_token"
 ): string | null {
   const origin = instanceOrigin(baseUrl);
+  if (status === 403 && body.code === "approval_requires_person") {
+    const remedy = body.remedy;
+    if (remedy && typeof remedy === "object" && "kind" in remedy &&
+        remedy.kind === "approve_in_product" && "action_url" in remedy &&
+        typeof remedy.action_url === "string" && URL.canParse(remedy.action_url)) {
+      const url = new URL(remedy.action_url);
+      if (["https:", "http:"].includes(url.protocol)) return "Review the proposal at " + url.href;
+    }
+  }
   if (status === 401) {
     return authKind === "oauth"
       ? `Your login is no longer valid. Run \`infracodebase login --api-url ${baseUrl}\` to reconnect.`
@@ -780,6 +899,7 @@ export function formatApiError(
 export class ApiError extends Error {
   /** True when the body was the API's JSON envelope (a `message` string), as opposed to a proxy page or plain text. */
   public envelope: boolean;
+  public errorResponse: ApiErrorBody | null;
   /** Stable machine-readable code from the envelope, when the body was one and it carried a code. */
   public code?: string;
   public requestId?: string;
@@ -795,6 +915,7 @@ export class ApiError extends Error {
     this.name = "ApiError";
     const parsed = parseErrorBody(body);
     this.envelope = parsed !== null;
+    this.errorResponse = parsed;
     this.code = parsed?.code;
     this.requestId = parsed?.request_id;
   }
