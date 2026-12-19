@@ -3,21 +3,19 @@ import { createWorkspace } from "./create_workspace.js";
 import { mockClient, mockContext } from "../test-helpers.js";
 
 describe("create_workspace", () => {
-  it("sends the base body without a repository block when repo fields are absent", async () => {
+  it("refuses to create a workspace without a repository, before calling the API", async () => {
     const client = mockClient({ createWorkspace: vi.fn().mockResolvedValue({}) });
-    await createWorkspace.run(mockContext({ client }), {
-      enterprise_id: "ent_1",
-      name: "infra",
-      ruleset_ids: ["rs_1"],
-    });
-
-    const [enterpriseId, body] = client.createWorkspace.mock.calls[0];
-    expect(enterpriseId).toBe("ent_1");
-    expect(body).toMatchObject({ name: "infra", ruleset_ids: ["rs_1"] });
-    expect(body).not.toHaveProperty("repository");
+    await expect(
+      createWorkspace.run(mockContext({ client }), {
+        enterprise_id: "ent_1",
+        name: "infra",
+        ruleset_ids: ["rs_1"],
+      })
+    ).rejects.toThrow(/missing: connection_id, repo_path, branch.*create_repo/);
+    expect(client.createWorkspace).not.toHaveBeenCalled();
   });
 
-  it("includes the repository block only when all three repo fields are present", async () => {
+  it("sends the repository block with the workspace", async () => {
     const client = mockClient({ createWorkspace: vi.fn().mockResolvedValue({}) });
     await createWorkspace.run(mockContext({ client }), {
       enterprise_id: "ent_1",
@@ -54,7 +52,7 @@ describe("create_workspace", () => {
       name: "repo_path + branch, no connection_id",
       repo: { repo_path: "acme/platform", branch: "main" },
     },
-  ])("rejects a partial repo link ($name) instead of silently omitting it", async ({ repo }) => {
+  ])("rejects a partial repo link ($name)", async ({ repo }) => {
     const client = mockClient({ createWorkspace: vi.fn().mockResolvedValue({}) });
     await expect(
       createWorkspace.run(mockContext({ client }), {
@@ -62,7 +60,7 @@ describe("create_workspace", () => {
         name: "infra",
         ...repo,
       })
-    ).rejects.toThrow(/all of connection_id, repo_path, and branch/);
+    ).rejects.toThrow(/needs connection_id, repo_path, and branch \(missing: /);
 
     expect(client.createWorkspace).not.toHaveBeenCalled();
   });

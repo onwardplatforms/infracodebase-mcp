@@ -92,31 +92,13 @@ function finish(connectionId: string, outcome: Outcome) {
   return { status, ...rest, repository: createdRepo?.repository, next };
 }
 
-/**
- * A workspace with no repository yet, as create_workspace made before it was
- * folded into this tool (spec 9). The repository can be linked later with a
- * plan from plan_workspace_setup and existing_workspace_id.
- */
-async function createUnlinked(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
-  const body = { name: a.workspace_name, description: a.description, ruleset_ids: a.ruleset_ids };
-  const created = (await (a.request_id
-    ? ctx.client.createWorkspace(a.enterprise_id, body, a.request_id)
-    : ctx.client.createWorkspace(a.enterprise_id, body))) as CreateResult;
-  return {
-    status: "created_without_repository",
-    workspace_id: created.workspace?.id,
-    created,
-    next:
-      "The workspace exists with no repository, so pushes are not checked yet. When the repository has a " +
-      "remote, call plan_workspace_setup and choose this workspace as existing_workspace_id to link it.",
-  };
-}
-
 /** Check every argument before anything is created. */
 function validateArgs(a: Record<string, unknown>) {
   if (!a.enterprise_id || !a.connection_id) {
     throw new Error(
-      "Pass the plan_id from plan_workspace_setup, or enterprise_id and connection_id from a plan."
+      "Pass the plan_id from plan_workspace_setup, or enterprise_id and connection_id from a plan. A " +
+        "workspace always links a repository: to start one that has no repository yet, create it with " +
+        "create_repo."
     );
   }
   if (!a.workspace_name && !a.existing_workspace_id) {
@@ -153,8 +135,6 @@ function validateArgs(a: Record<string, unknown>) {
 export const setupWorkspace: ToolDef = {
   name: "setup_workspace",
   async run(ctx, a) {
-    if (!a.plan_id && !a.connection_id && a.enterprise_id && a.workspace_name && !a.existing_workspace_id)
-      return createUnlinked(ctx, a);
     if (!a.plan_id) return setup(ctx, a);
     const plan = loadPlan(a.plan_id);
     if (!plan)

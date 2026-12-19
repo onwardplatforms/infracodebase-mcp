@@ -10,7 +10,7 @@ const descriptions: Record<string, string> = {
   setup_workspace:
     "Apply the user's confirmed plan from plan_workspace_setup. Requires access to create or update the target workspace and, for repository creation, a personal provider grant. Check repository_linked and warnings before reporting success. If the repository was created but a later step failed, reuse that repository. Call get_workspace_context to verify the resulting link and rules.",
   create_workspace:
-    "Create a workspace with the chosen rulesets and optional repository link. Requires workspace creation permission in the enterprise. For an unlinked checkout, use plan_workspace_setup to identify its owner and compatible connections first. Inspect repository_linked and warnings before reporting success. Call get_workspace_context to verify the workspace's repository and effective rules.",
+    "Create a workspace linked to an existing repository, with the chosen rulesets. Requires workspace creation permission in the enterprise. For an unlinked checkout, use plan_workspace_setup to identify its owner and compatible connections first. Inspect repository_linked and warnings before reporting success. Call get_workspace_context to verify the workspace's repository and effective rules.",
   start_workflow:
     "Start a published workflow and return its run URL. First call list_workflows to read the selected workflow's slug and required inputs. Ask for any missing values. Use the workspace credential authorized to start it, and keep the original request ID when retrying the same inputs. Call get_workflow_run with the returned run to read its progress or identify the next human decision.",
   rerun_workflow:
@@ -64,6 +64,9 @@ export const curatedExamples: Record<string, Record<string, unknown>[]> = {
       enterprise_id: "enterprise-id",
       name: "Platform sandbox",
       ruleset_ids: ["ownership-ruleset-id"],
+      connection_id: "connection-id",
+      repo_path: "example/platform-sandbox",
+      branch: "main",
       request_id: requestId,
     },
   ],
