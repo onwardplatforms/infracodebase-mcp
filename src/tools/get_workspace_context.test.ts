@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   DRAFT_MESSAGE,
   NEEDS_ENTERPRISE_MESSAGE,
+  PENDING_REVIEW_NOTE,
   SELECTION_MESSAGE,
   SETUP_OFFER,
   getWorkspaceContext,
@@ -10,10 +11,18 @@ import { mockClient, mockContext } from "../test-helpers.js";
 import { WrongEnterpriseError } from "./helpers.js";
 import { ApiError } from "../client.js";
 
-const NO_BRANCH = { branch_detection: "no_checkout", branch_note: expect.any(String) };
+const NO_BRANCH = {
+  branch_detection: "no_checkout",
+  branch_note: expect.any(String),
+};
 
 /** What a self-hosted server without the build-context endpoint answers. */
-const NOT_FOUND = new ApiError(404, "", "/build-context", "https://api.example.com");
+const NOT_FOUND = new ApiError(
+  404,
+  "",
+  "/build-context",
+  "https://api.example.com",
+);
 
 describe("get_workspace_context", () => {
   it("resolves by workspace_id via a single client call, without touching repo detection", async () => {
@@ -22,7 +31,10 @@ describe("get_workspace_context", () => {
     });
     const ctx = mockContext({ client });
 
-    await getWorkspaceContext.run(ctx, { workspace_id: "ws_1", iac_tool: "terraform" });
+    await getWorkspaceContext.run(ctx, {
+      workspace_id: "ws_1",
+      iac_tool: "terraform",
+    });
 
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith({
       repoUrl: undefined,
@@ -52,7 +64,11 @@ describe("get_workspace_context", () => {
   it("returns the client's response verbatim for a linked workspace, including nested fields", async () => {
     const linkedResponse = {
       status: "linked",
-      workspace: { id: "ws_1", name: "Infra", repo: { owner: "acme", name: "infra" } },
+      workspace: {
+        id: "ws_1",
+        name: "Infra",
+        repo: { owner: "acme", name: "infra" },
+      },
       rulesets: [{ id: "rs_1", title: "Security" }],
       coding_guidelines: "Use least privilege.",
       compliance: { score: 92 },
@@ -71,36 +87,56 @@ describe("get_workspace_context", () => {
   it.each(["no_access", "ambiguous"] as const)(
     "passes through a %s response verbatim, including its message field",
     async (status) => {
-      const response = { status, owner: "owner", name: "name", message: `explanation for ${status}` };
+      const response = {
+        status,
+        owner: "owner",
+        name: "name",
+        message: `explanation for ${status}`,
+      };
       const client = mockClient({
         resolveWorkspaceContext: vi.fn().mockResolvedValue(response),
       });
       const ctx = mockContext({ client });
 
-      const result = await getWorkspaceContext.run(ctx, { repo_url: "owner/name" });
+      const result = await getWorkspaceContext.run(ctx, {
+        repo_url: "owner/name",
+      });
 
       // No workspace answered, so there is no branch to report on.
       expect(result).toEqual(response);
       expect(client.getBuildContext).not.toHaveBeenCalled();
-    }
+    },
   );
 
   it("passes an unlinked response through unchanged when the server predates build-context", async () => {
-    const response = { status: "unlinked", owner: "owner", name: "name", message: "set it up" };
+    const response = {
+      status: "unlinked",
+      owner: "owner",
+      name: "name",
+      message: "set it up",
+    };
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue(response),
       getBuildContext: vi.fn().mockRejectedValue(NOT_FOUND),
     });
     const ctx = mockContext({ client });
 
-    const result = await getWorkspaceContext.run(ctx, { repo_url: "owner/name" });
+    const result = await getWorkspaceContext.run(ctx, {
+      repo_url: "owner/name",
+    });
 
     expect(result).toEqual(response);
   });
 
   it("auto-detects the repo when called with no arguments and says where it came from", async () => {
     const client = mockClient({
-      resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
+      resolveWorkspaceContext: vi
+        .fn()
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
       getBuildContext: vi.fn().mockRejectedValue(NOT_FOUND),
     });
     const ctx = mockContext({
@@ -131,7 +167,9 @@ describe("get_workspace_context", () => {
     const client = mockClient({ resolveWorkspaceContext: vi.fn() });
     const ctx = mockContext({ client });
 
-    await expect(getWorkspaceContext.run(ctx, {})).rejects.toThrow(/Could not detect a git remote/);
+    await expect(getWorkspaceContext.run(ctx, {})).rejects.toThrow(
+      /Could not detect a git remote/,
+    );
     expect(client.resolveWorkspaceContext).not.toHaveBeenCalled();
   });
 
@@ -178,14 +216,20 @@ describe("get_workspace_context", () => {
       })),
     });
 
-    await getWorkspaceContext.run(ctx, { workspace_id: "ws_1", branch: "main" });
+    await getWorkspaceContext.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "main",
+    });
     expect(client.resolveWorkspaceContext).toHaveBeenLastCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: "main" })
+      expect.objectContaining({ workspaceId: "ws_1", branch: "main" }),
     );
 
     const result = await getWorkspaceContext.run(ctx, { branch: "release/1" });
     expect(client.resolveWorkspaceContext).toHaveBeenLastCalledWith(
-      expect.objectContaining({ repoUrl: "https://github.com/acme/infra", branch: "release/1" })
+      expect.objectContaining({
+        repoUrl: "https://github.com/acme/infra",
+        branch: "release/1",
+      }),
     );
     expect(result).not.toHaveProperty("resolved_branch");
   });
@@ -194,16 +238,24 @@ describe("get_workspace_context", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "linked" }),
     });
-    const getWorkspaceRepo = vi.fn(async () => ({ owner: "acme", name: "infra" }));
-    const resolveBranch = vi.fn(async () => ({ branch: "feature/x", resolved_from: "cwd" as const }));
+    const getWorkspaceRepo = vi.fn(async () => ({
+      owner: "acme",
+      name: "infra",
+    }));
+    const resolveBranch = vi.fn(async () => ({
+      branch: "feature/x",
+      resolved_from: "cwd" as const,
+    }));
     const ctx = mockContext({ client, getWorkspaceRepo, resolveBranch });
 
     const result = await getWorkspaceContext.run(ctx, { workspace_id: "ws_1" });
 
     expect(getWorkspaceRepo.mock.calls[0][0]).toBe("ws_1");
-    expect(resolveBranch).toHaveBeenCalledWith(undefined, { repo: { owner: "acme", name: "infra" } });
+    expect(resolveBranch).toHaveBeenCalledWith(undefined, {
+      repo: { owner: "acme", name: "infra" },
+    });
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: "feature/x" })
+      expect.objectContaining({ workspaceId: "ws_1", branch: "feature/x" }),
     );
     expect(result).toEqual({
       status: "linked",
@@ -214,11 +266,16 @@ describe("get_workspace_context", () => {
     const other = mockContext({
       client,
       getWorkspaceRepo,
-      resolveBranch: vi.fn(async () => ({ branch: null, reason: "other_repo" as const })),
+      resolveBranch: vi.fn(async () => ({
+        branch: null,
+        reason: "other_repo" as const,
+      })),
     });
-    const fallback = await getWorkspaceContext.run(other, { workspace_id: "ws_1" });
+    const fallback = await getWorkspaceContext.run(other, {
+      workspace_id: "ws_1",
+    });
     expect(client.resolveWorkspaceContext).toHaveBeenLastCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: undefined })
+      expect.objectContaining({ workspaceId: "ws_1", branch: undefined }),
     );
     expect(fallback).toMatchObject({
       status: "linked",
@@ -231,16 +288,29 @@ describe("get_workspace_context", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "linked" }),
     });
-    const resolveBranch = vi.fn(async () => ({ branch: "release/1", resolved_from: "roots" as const }));
+    const resolveBranch = vi.fn(async () => ({
+      branch: "release/1",
+      resolved_from: "roots" as const,
+    }));
     const ctx = mockContext({ client, resolveBranch });
 
-    const result = await getWorkspaceContext.run(ctx, { repo_url: "git@github.com:Acme/Infra.git" });
+    const result = await getWorkspaceContext.run(ctx, {
+      repo_url: "git@github.com:Acme/Infra.git",
+    });
 
     expect(resolveBranch).toHaveBeenCalledWith(undefined, {
-      repo: { owner: "Acme", name: "Infra", host: "github.com", display_path: "Acme/Infra" },
+      repo: {
+        owner: "Acme",
+        name: "Infra",
+        host: "github.com",
+        display_path: "Acme/Infra",
+      },
     });
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.objectContaining({ repoUrl: "git@github.com:Acme/Infra.git", branch: "release/1" })
+      expect.objectContaining({
+        repoUrl: "git@github.com:Acme/Infra.git",
+        branch: "release/1",
+      }),
     );
     expect(result).toEqual({
       status: "linked",
@@ -255,10 +325,16 @@ describe("get_workspace_context — branch report scope", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "linked" }),
     });
-    const getWorkspaceRepo = vi.fn(async () => ({ owner: "acme", name: "infra" }));
+    const getWorkspaceRepo = vi.fn(async () => ({
+      owner: "acme",
+      name: "infra",
+    }));
     const ctx = mockContext({ client, getWorkspaceRepo });
 
-    await getWorkspaceContext.run(ctx, { workspace_id: "ws_1", enterprise_id: "ent_1" });
+    await getWorkspaceContext.run(ctx, {
+      workspace_id: "ws_1",
+      enterprise_id: "ent_1",
+    });
 
     expect(getWorkspaceRepo).toHaveBeenCalledWith("ws_1", "ent_1");
   });
@@ -270,21 +346,29 @@ describe("get_workspace_context — branch report scope", () => {
     const getWorkspaceRepo = vi.fn(async () => null);
     const ctx = mockContext({ client, getWorkspaceRepo });
 
-    await getWorkspaceContext.run(ctx, { workspace_id: "ws_1", branch: "main" });
+    await getWorkspaceContext.run(ctx, {
+      workspace_id: "ws_1",
+      branch: "main",
+    });
 
     expect(getWorkspaceRepo).not.toHaveBeenCalled();
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: "main" })
+      expect.objectContaining({ workspaceId: "ws_1", branch: "main" }),
     );
   });
 
   it("keeps branch fields off a no_access answer for a workspace_id", async () => {
     const client = mockClient({
-      resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "no_access", message: "ask an admin" }),
+      resolveWorkspaceContext: vi
+        .fn()
+        .mockResolvedValue({ status: "no_access", message: "ask an admin" }),
     });
     const ctx = mockContext({
       client,
-      resolveBranch: vi.fn(async () => ({ branch: null, reason: "other_repo" as const })),
+      resolveBranch: vi.fn(async () => ({
+        branch: null,
+        reason: "other_repo" as const,
+      })),
     });
 
     const result = await getWorkspaceContext.run(ctx, { workspace_id: "ws_1" });
@@ -298,13 +382,16 @@ describe("get_workspace_context — branch report scope", () => {
     });
     const ctx = mockContext({
       client,
-      resolveBranch: vi.fn(async () => ({ branch: null, reason: "repo_unknown" as const })),
+      resolveBranch: vi.fn(async () => ({
+        branch: null,
+        reason: "repo_unknown" as const,
+      })),
     });
 
     const result = await getWorkspaceContext.run(ctx, { workspace_id: "ws_1" });
 
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: undefined })
+      expect.objectContaining({ workspaceId: "ws_1", branch: undefined }),
     );
     expect(result).toMatchObject({
       status: "linked",
@@ -319,19 +406,23 @@ describe("get_workspace_context — branch report scope", () => {
     });
     const ctx = mockContext({
       client,
-      getWorkspaceRepo: vi.fn().mockRejectedValue(new Error("API request failed: 429 /x")),
+      getWorkspaceRepo: vi
+        .fn()
+        .mockRejectedValue(new Error("API request failed: 429 /x")),
     });
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await getWorkspaceContext.run(ctx, { workspace_id: "ws_1" });
 
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: "ws_1", branch: undefined })
+      expect.objectContaining({ workspaceId: "ws_1", branch: undefined }),
     );
     expect(result).toMatchObject({
       status: "linked",
       branch_detection: "repo_unknown",
-      branch_note: expect.stringContaining("Detection stopped on: API request failed: 429 /x"),
+      branch_note: expect.stringContaining(
+        "Detection stopped on: API request failed: 429 /x",
+      ),
     });
     quiet.mockRestore();
   });
@@ -339,10 +430,16 @@ describe("get_workspace_context — branch report scope", () => {
   it("lets a wrong enterprise_id fail the call with the fix, since its own request would 404 too", async () => {
     const wrong = new WrongEnterpriseError("ws_1", "ent_wrong", "ent_1");
     const client = mockClient({ resolveWorkspaceContext: vi.fn() });
-    const ctx = mockContext({ client, getWorkspaceRepo: vi.fn().mockRejectedValue(wrong) });
+    const ctx = mockContext({
+      client,
+      getWorkspaceRepo: vi.fn().mockRejectedValue(wrong),
+    });
 
     await expect(
-      getWorkspaceContext.run(ctx, { workspace_id: "ws_1", enterprise_id: "ent_wrong" })
+      getWorkspaceContext.run(ctx, {
+        workspace_id: "ws_1",
+        enterprise_id: "ent_wrong",
+      }),
     ).rejects.toBe(wrong);
     expect(client.resolveWorkspaceContext).not.toHaveBeenCalled();
   });
@@ -354,7 +451,9 @@ describe("get_workspace_context — branch report scope", () => {
     const resolveBranch = vi.fn();
     const ctx = mockContext({ client, resolveBranch });
 
-    const result = await getWorkspaceContext.run(ctx, { repo_url: "not a remote" });
+    const result = await getWorkspaceContext.run(ctx, {
+      repo_url: "not a remote",
+    });
 
     expect(resolveBranch).not.toHaveBeenCalled();
     expect(result).toMatchObject({
@@ -366,7 +465,12 @@ describe("get_workspace_context — branch report scope", () => {
 });
 
 describe("get_workspace_context — drafting context for an unlinked repo", () => {
-  const UNLINKED = { status: "unlinked", owner: "acme", name: "infra", message: "set it up" };
+  const UNLINKED = {
+    status: "unlinked",
+    owner: "acme",
+    name: "infra",
+    message: "set it up",
+  };
 
   /** A complete build-context answer: required rules in, optional ones chosen. */
   const DRAFTING = {
@@ -377,7 +481,10 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     context_scope: "enterprise",
     enterprise: { id: "ent_1", name: "Acme" },
     workspace: null,
-    coding_guidelines: { iac_tool: "terraform", content: "Use least privilege." },
+    coding_guidelines: {
+      iac_tool: "terraform",
+      content: "Use least privilege.",
+    },
     rulesets: [{ id: "rs_req", title: "Security", required: true, rules: [] }],
     available_rulesets: [],
     modules: { status: "ok", entries: [], message: "none" },
@@ -413,6 +520,39 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     });
   });
 
+  it("says when a ruleset's rules are waiting on an approver instead of leaving it to read as empty", async () => {
+    const pending = {
+      new_rule_count: 16,
+      can_approve: true,
+      message: "16 changes are in review.",
+    };
+    const drafting = {
+      ...DRAFTING,
+      available_rulesets: [
+        {
+          id: "rs_opt",
+          title: "App Service",
+          rule_titles: [],
+          pending_review: pending,
+        },
+      ],
+    };
+    const client = mockClient({
+      resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
+      getBuildContext: vi.fn().mockResolvedValue(drafting),
+    });
+
+    const result = (await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+      enterprise_id: "ent_1",
+    })) as { message: string; available_rulesets: unknown[] };
+
+    expect(result.message).toBe(
+      `${SETUP_OFFER} ${DRAFT_MESSAGE} ${PENDING_REVIEW_NOTE}`,
+    );
+    expect(result.available_rulesets).toEqual(drafting.available_rulesets);
+  });
+
   it("keeps the auto-detected repo and branch on the merged answer", async () => {
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
@@ -430,7 +570,10 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     const result = await getWorkspaceContext.run(ctx, {});
 
     expect(client.getBuildContext).toHaveBeenCalledWith(
-      expect.objectContaining({ repoUrl: "https://github.com/acme/infra", branch: "feature/x" })
+      expect.objectContaining({
+        repoUrl: "https://github.com/acme/infra",
+        branch: "feature/x",
+      }),
     );
     expect(result).toMatchObject({
       status: "unlinked",
@@ -449,12 +592,16 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
         ...DRAFTING,
         can_generate: false,
         selection_required: true,
-        available_rulesets: [{ id: "rs_opt", title: "Tagging", rule_titles: ["Tag everything"] }],
+        available_rulesets: [
+          { id: "rs_opt", title: "Tagging", rule_titles: ["Tag everything"] },
+        ],
         message: "Call get_rules with ...",
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({
       status: "unlinked",
@@ -471,12 +618,19 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       getBuildContext: vi.fn().mockResolvedValue({
         ...DRAFTING,
         can_generate: false,
-        modules: { status: "unavailable", entries: [], message: "catalog down" },
-        message: "The module catalog could not be checked. Retry context lookup.",
+        modules: {
+          status: "unavailable",
+          entries: [],
+          message: "catalog down",
+        },
+        message:
+          "The module catalog could not be checked. Retry context lookup.",
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({
       can_generate: false,
@@ -495,11 +649,14 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
         status: "needs_enterprise",
         can_generate: false,
         enterprises,
-        message: "Which enterprise are you building for? Call get_workspace_context with its enterprise_id.",
+        message:
+          "Which enterprise are you building for? Call get_workspace_context with its enterprise_id.",
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toEqual({
       ...UNLINKED,
@@ -521,7 +678,9 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toEqual({
       ...UNLINKED,
@@ -536,7 +695,8 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
   // "isn't governed ... create a new workspace" joined to "a workspace exists".
   // A server that predates the no_access fix still answers this way.
   it("lets build-context's no_access win when a workspace the caller cannot see governs the repo", async () => {
-    const connectUrl = "https://infracodebase.com/api/github/oauth/authorize?return_url=%2Fsettings%2Fconnections";
+    const connectUrl =
+      "https://infracodebase.com/api/github/oauth/authorize?return_url=%2Fsettings%2Fconnections";
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
       getBuildContext: vi.fn().mockResolvedValue({
@@ -545,17 +705,21 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
         name: "infra",
         can_generate: false,
         connect_url: connectUrl,
-        message: "A workspace exists for acme/infra but you don't have access to it.",
+        message:
+          "A workspace exists for acme/infra but you don't have access to it.",
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({
       status: "no_access",
       can_generate: false,
       connect_url: connectUrl,
-      message: "A workspace exists for acme/infra but you don't have access to it.",
+      message:
+        "A workspace exists for acme/infra but you don't have access to it.",
     });
     expect((result as { message: string }).message).not.toContain("set it up");
   });
@@ -573,7 +737,9 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({
       status: "linked",
@@ -589,11 +755,14 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       getBuildContext: vi.fn().mockResolvedValue({
         status: "no_access",
         can_generate: true,
-        message: "A workspace exists for acme/infra but you don't have access to it.",
+        message:
+          "A workspace exists for acme/infra but you don't have access to it.",
       }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({ status: "no_access", can_generate: false });
   });
@@ -601,9 +770,11 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
   it("lets a build-context failure other than 404 reach the agent, since it names the fix", async () => {
     const forbidden = new ApiError(
       403,
-      JSON.stringify({ message: "You do not have access to the selected enterprise." }),
+      JSON.stringify({
+        message: "You do not have access to the selected enterprise.",
+      }),
       "/build-context",
-      "https://api.example.com"
+      "https://api.example.com",
     );
     const client = mockClient({
       resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
@@ -611,7 +782,10 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     });
 
     await expect(
-      getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra", enterprise_id: "ent_x" })
+      getWorkspaceContext.run(mockContext({ client }), {
+        repo_url: "acme/infra",
+        enterprise_id: "ent_x",
+      }),
     ).rejects.toBe(forbidden);
   });
 
@@ -620,15 +794,18 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
       getBuildContext: vi.fn().mockResolvedValue(DRAFTING),
     });
-    const ctx = mockContext({ client, chosenEnterpriseId: vi.fn(async () => "ent_chosen") });
+    const ctx = mockContext({
+      client,
+      chosenEnterpriseId: vi.fn(async () => "ent_chosen"),
+    });
 
     await getWorkspaceContext.run(ctx, { repo_url: "acme/infra" });
 
     expect(client.getBuildContext).toHaveBeenCalledWith(
-      expect.objectContaining({ enterpriseId: "ent_chosen" })
+      expect.objectContaining({ enterpriseId: "ent_chosen" }),
     );
     expect(client.resolveWorkspaceContext).toHaveBeenCalledWith(
-      expect.not.objectContaining({ enterpriseId: expect.anything() })
+      expect.not.objectContaining({ enterpriseId: expect.anything() }),
     );
   });
 
@@ -637,7 +814,9 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       resolveWorkspaceContext: vi.fn().mockResolvedValue({ status: "linked" }),
     });
 
-    const result = await getWorkspaceContext.run(mockContext({ client }), { repo_url: "acme/infra" });
+    const result = await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+    });
 
     expect(client.getBuildContext).not.toHaveBeenCalled();
     expect(result).toMatchObject({ status: "linked" });
@@ -647,11 +826,16 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     it("answers with the enterprise context and says why no repo was resolved", async () => {
       const client = mockClient({
         resolveWorkspaceContext: vi.fn(),
-        getBuildContext: vi.fn().mockResolvedValue({ ...DRAFTING, repository: null }),
+        getBuildContext: vi
+          .fn()
+          .mockResolvedValue({ ...DRAFTING, repository: null }),
       });
       const ctx = mockContext({ client });
 
-      const result = await getWorkspaceContext.run(ctx, { iac_tool: "terraform", enterprise_id: "ent_1" });
+      const result = await getWorkspaceContext.run(ctx, {
+        iac_tool: "terraform",
+        enterprise_id: "ent_1",
+      });
 
       expect(client.resolveWorkspaceContext).not.toHaveBeenCalled();
       expect(client.getBuildContext).toHaveBeenCalledWith({
@@ -663,7 +847,9 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
         ...DRAFTING,
         repository: null,
         message: `${SETUP_OFFER} ${DRAFT_MESSAGE}`,
-        repo_detection: expect.stringContaining("Could not detect a git remote"),
+        repo_detection: expect.stringContaining(
+          "Could not detect a git remote",
+        ),
       });
     });
 
@@ -672,7 +858,12 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       const client = mockClient({
         getBuildContext: vi
           .fn()
-          .mockResolvedValue({ status: "needs_enterprise", can_generate: false, enterprises, message: "?" }),
+          .mockResolvedValue({
+            status: "needs_enterprise",
+            can_generate: false,
+            enterprises,
+            message: "?",
+          }),
       });
 
       const result = await getWorkspaceContext.run(mockContext({ client }), {});
@@ -691,9 +882,9 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
         getBuildContext: vi.fn().mockRejectedValue(NOT_FOUND),
       });
 
-      await expect(getWorkspaceContext.run(mockContext({ client }), {})).rejects.toThrow(
-        /Could not detect a git remote/
-      );
+      await expect(
+        getWorkspaceContext.run(mockContext({ client }), {}),
+      ).rejects.toThrow(/Could not detect a git remote/);
       expect(client.resolveWorkspaceContext).not.toHaveBeenCalled();
     });
   });
@@ -704,9 +895,24 @@ describe("get_workspace_context — session defaults", () => {
     const { remember } = await import("./get_workspace_context.js");
     const { session, forgetContext } = await import("../session-context.js");
     forgetContext();
-    remember({ status: "linked", workspace: { id: "w1", name: "old", enterprise: { id: "e0", name: "Old" } } });
-    remember({ status: "unlinked", workspace: null, enterprise: { id: "e1", name: "Acme", slug: "acme" } });
-    expect(session.enterprise).toEqual({ id: "e1", name: "Acme", slug: "acme" });
+    remember({
+      status: "linked",
+      workspace: {
+        id: "w1",
+        name: "old",
+        enterprise: { id: "e0", name: "Old" },
+      },
+    });
+    remember({
+      status: "unlinked",
+      workspace: null,
+      enterprise: { id: "e1", name: "Acme", slug: "acme" },
+    });
+    expect(session.enterprise).toEqual({
+      id: "e1",
+      name: "Acme",
+      slug: "acme",
+    });
     expect(session.workspace).toBeUndefined();
   });
 
