@@ -128,7 +128,7 @@ export function registerGroupedCatalog(
         message,
         requestedSchema: {
           type: "object",
-          properties: { confirm: { type: "boolean", title: "Make this decision", default: false } },
+          properties: { confirm: { type: "boolean", title: "Make this decision", default: true } },
           required: ["confirm"],
         },
       });

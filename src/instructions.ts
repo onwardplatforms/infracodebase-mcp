@@ -16,7 +16,7 @@ export const SERVER_INSTRUCTIONS_BUDGET = 3800;
 
 export const SERVER_INSTRUCTIONS = `Use infracodebase for infrastructure as code, approved modules, rulesets, workflows and compliance. Before writing IaC, call get_workspace_context for the repository and branch. Compliance gates are mandatory.
 
-A linked workspace supplies branch-specific rules and guidelines. Automatic discovery can add rulesets beyond the workspace settings. For an unlinked repo with can_generate, use its drafting rules, explain that pushes are unchecked and offer plan_workspace_setup then setup_workspace. If selection or access is required, follow the returned message first.
+A linked workspace supplies branch-specific rules and guidelines. Automatic discovery can add rulesets beyond the workspace settings. For an unlinked repo, or a folder with no repository yet, ask before writing code whether to set up a governed workspace first: plan_workspace_setup, then setup_workspace, which can create the repository. Write the code after the user answers. If they decline and can_generate is true, use the drafting rules and say that pushes are unchecked. If selection or access is required, follow the returned message first.
 
 Toolsets loaded with enable_toolsets last for one connection. When a tool used earlier in the conversation is missing, it was not refused: load its toolset again with enable_toolsets, or reach it with read_operation or call_operation and its tool name.
 

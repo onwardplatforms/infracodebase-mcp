@@ -33,7 +33,7 @@ async function detectRepoBranch(
 
 /** What the agent does with an unlinked repo it can draft for. */
 export const DRAFT_MESSAGE =
-  "No workspace governs this repo yet, but you can draft now: write against `rulesets` (the " +
+  "If the user chooses to draft without a workspace, write against `rulesets` (the " +
   "enterprise's required rules plus any selected optional ones) and `coding_guidelines`, and " +
   "prefer the modules listed. This is not a compliance evaluation of local code.";
 
@@ -44,11 +44,12 @@ export const SELECTION_MESSAGE =
   "chosen ruleset_ids (an empty list if none fit) to read their rules. Required rules are " +
   "already in `rulesets`.";
 
-/** Appended to every unlinked answer: drafting is allowed, governance still needs the link. */
+/** Leads every unlinked answer: the person decides on a workspace before code is written. */
 export const SETUP_OFFER =
-  "Tell the user pushes will not be checked until the repo is linked, and offer to set it up " +
-  "with plan_workspace_setup, then setup_workspace once they confirm; keep setup.enterprise_id " +
-  "and setup.ruleset_ids for it.";
+  "No workspace governs this repo yet. Before writing code, ask the user whether to set one up " +
+  "first: plan_workspace_setup, then setup_workspace once they confirm, which can also create " +
+  "the repository when there is none. Keep setup.enterprise_id and setup.ruleset_ids for it. " +
+  "If they decline, tell them pushes will not be checked until the repo is linked.";
 
 /** The caller belongs to several enterprises and none was named. */
 export const NEEDS_ENTERPRISE_MESSAGE =
@@ -278,7 +279,7 @@ function withDraftingMessage(drafting: BuildContext): Json {
       ? DRAFT_MESSAGE
       : // The API said what is missing (usually the module catalog): keep it.
         (drafting.message ?? "");
-  return { ...drafting, message: [lead, SETUP_OFFER].filter(Boolean).join(" ") };
+  return { ...drafting, message: [SETUP_OFFER, lead].filter(Boolean).join(" ") };
 }
 
 /**

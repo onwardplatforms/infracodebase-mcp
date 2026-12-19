@@ -156,12 +156,14 @@ export function argumentsError(
   };
 }
 
-/** What a person's answer to the confirmation prompt means. Only an explicit
- * no is a refusal. A prompt dismissed with no answer, as a client that can't
+/** What a person's answer to the confirmation prompt means. Submitting the
+ * prompt is a yes: its one box starts ticked, and a person who is asked "make
+ * this decision?" and submits has answered. Only an explicit no, declining
+ * the prompt or unticking the box, is a refusal. A prompt dismissed with no answer, as a client that can't
  * show prompts (such as a headless run) reports it, is the same as a client
  * that can't ask: the change goes to a person as a proposal. */
 export function confirmation(answer: { action: string; content?: Record<string, unknown> }) {
-  if (answer.action === "accept") return answer.content?.confirm === true ? "accept" : "decline";
+  if (answer.action === "accept") return answer.content?.confirm === false ? "decline" : "accept";
   return answer.action === "decline" ? "decline" : "unsupported";
 }
 

@@ -409,7 +409,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     expect(result).toEqual({
       ...UNLINKED,
       ...DRAFTING,
-      message: `${DRAFT_MESSAGE} ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} ${DRAFT_MESSAGE}`,
     });
   });
 
@@ -460,7 +460,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       status: "unlinked",
       can_generate: false,
       selection_required: true,
-      message: `${SELECTION_MESSAGE} ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} ${SELECTION_MESSAGE}`,
     });
     expect((result as { message: string }).message).not.toContain("get_rules ");
   });
@@ -480,7 +480,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
 
     expect(result).toMatchObject({
       can_generate: false,
-      message: `The module catalog could not be checked. Retry context lookup. ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} The module catalog could not be checked. Retry context lookup.`,
     });
   });
 
@@ -662,7 +662,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       expect(result).toEqual({
         ...DRAFTING,
         repository: null,
-        message: `${DRAFT_MESSAGE} ${SETUP_OFFER}`,
+        message: `${SETUP_OFFER} ${DRAFT_MESSAGE}`,
         repo_detection: expect.stringContaining("Could not detect a git remote"),
       });
     });

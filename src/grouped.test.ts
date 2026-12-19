@@ -265,6 +265,9 @@ describe("confirmDecision", () => {
 
   it("refuses only on an explicit no, and sends a dismissed prompt to a person as a proposal", () => {
     expect(confirmation({ action: "accept", content: { confirm: true } })).toBe("accept");
+    // A client that submits the prompt without echoing the box still means yes.
+    expect(confirmation({ action: "accept" })).toBe("accept");
+    expect(confirmation({ action: "accept", content: {} })).toBe("accept");
     expect(confirmation({ action: "accept", content: { confirm: false } })).toBe("decline");
     expect(confirmation({ action: "decline" })).toBe("decline");
     expect(confirmation({ action: "cancel" })).toBe("unsupported");
