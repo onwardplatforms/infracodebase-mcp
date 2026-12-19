@@ -42,9 +42,11 @@ const CREATION_STATUSES = [
 ] as const;
 type CreationStatus = (typeof CREATION_STATUSES)[number];
 const isCreationStatus = (value: unknown): value is CreationStatus =>
-  typeof value === "string" && (CREATION_STATUSES as readonly string[]).includes(value);
+  typeof value === "string" &&
+  (CREATION_STATUSES as readonly string[]).includes(value);
 /** Why creation through infracodebase is off the table for a target that is not `available`. */
-type BlockedReason = Exclude<CreationStatus, "available"> | "server_too_old" | "unknown_status";
+type BlockedReason =
+  Exclude<CreationStatus, "available"> | "server_too_old" | "unknown_status";
 interface Connection {
   id: string;
   provider?: string;
@@ -68,6 +70,10 @@ interface Resource {
   name?: string;
   description?: string | null;
   required?: boolean;
+  /** Published rules. Zero while every rule is still in review. */
+  rule_count?: number;
+  /** Changes waiting on an approver, with whether this person can approve them. */
+  pending_review?: Record<string, unknown>;
 }
 interface WorkspaceRow {
   id: string;
@@ -108,7 +114,10 @@ interface TargetBase {
  */
 type Target = TargetBase &
   (
-    | { repository_creation: "available"; create: { how: "setup_workspace"; instructions: string } }
+    | {
+        repository_creation: "available";
+        create: { how: "setup_workspace"; instructions: string };
+      }
     | {
         repository_creation: BlockedReason;
         create: { how: "provider"; command?: string; instructions: string };
@@ -127,8 +136,10 @@ interface Decision {
   options: unknown[];
 }
 
-const rows = <T>(res: unknown): T[] => (res as { data?: T[] } | undefined)?.data ?? [];
-const sameIgnoringCase = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const rows = <T>(res: unknown): T[] =>
+  (res as { data?: T[] } | undefined)?.data ?? [];
+const sameIgnoringCase = (a: string, b: string) =>
+  a.toLowerCase() === b.toLowerCase();
 
 const PROVIDER_LABELS: Record<string, string> = {
   github: "GitHub",
@@ -144,7 +155,11 @@ const providerLabel = (provider?: string) =>
  * own provider credentials, for the providers that have a CLI. Bitbucket has
  * no first-party CLI, so it gets prose instead of a command.
  */
-function localCreateCommand(provider: string | undefined, account: string, name: string) {
+function localCreateCommand(
+  provider: string | undefined,
+  account: string,
+  name: string,
+) {
   switch (provider) {
     case "github":
       return `gh repo create ${account}/${name} --private`;
@@ -168,11 +183,15 @@ function creationGuidance(
   connection: Connection,
   status: "available" | BlockedReason,
   name: string,
-  project?: string
+  project?: string,
 ): Target["create"] {
   const label = providerLabel(connection.provider);
   const account = connection.account ?? "the connected account";
-  const command = localCreateCommand(connection.provider, connection.account ?? "<account>", name);
+  const command = localCreateCommand(
+    connection.provider,
+    connection.account ?? "<account>",
+    name,
+  );
   const locally = command
     ? `create it with the user's own ${label} credentials (${command}), ${PUSH_THEN_PLAN_AGAIN}`
     : `create it under ${account} in ${label} with the user's own credentials (web UI or REST API; there is no first-party CLI), ${PUSH_THEN_PLAN_AGAIN}`;
@@ -202,48 +221,52 @@ function creationGuidance(
           (connection.connect_url
             ? `at ${connection.connect_url} `
             : "in infracodebase under Settings → Connections ") +
-          `and call plan_workspace_setup again, or ${locally}`
+          `and call plan_workspace_setup again, or ${locally}`,
       );
     case "personal_account_mismatch":
       return provider(
         `${account} is a personal ${label} account, and the user is connected as a different account, so a ` +
           `repository created as them would land under their own account, not ${account}. Tell them: pick an ` +
-          `organization connection, or ${locally}`
+          `organization connection, or ${locally}`,
       );
     case "insufficient_scope":
       return provider(
         `This token is read-only; creating a repository needs a "Read and write" token. Ask the user for one ` +
-          `(infracodebase Settings → Personal Access Tokens) and call plan_workspace_setup again, or ${locally}`
+          `(infracodebase Settings → Personal Access Tokens) and call plan_workspace_setup again, or ${locally}`,
       );
     case "not_permitted":
       return provider(
         `The user may not create repositories in enterprise ${enterprise.name ?? enterprise.id} ` +
-          `(the integrations permission). Ask an enterprise admin to grant it, or ${locally}`
+          `(the integrations permission). Ask an enterprise admin to grant it, or ${locally}`,
       );
     case "user_context_required":
       return provider(
         `This token is an enterprise access token, which has no person to create a repository as. ` +
-          `Use a personal token, or ${locally}`
+          `Use a personal token, or ${locally}`,
       );
     case "server_too_old":
       return provider(
         `This infracodebase server does not support creating repositories through the API (its ` +
-          `connections carry no repository_creation field); an upgrade would. Tell the user to ${locally}`
+          `connections carry no repository_creation field); an upgrade would. Tell the user to ${locally}`,
       );
     case "unknown_status":
       return provider(
         `The server reported a repository_creation status this MCP does not know ` +
-          `("${connection.repository_creation}"); an update of @infracodebase/mcp would. Tell the user to ${locally}`
+          `("${connection.repository_creation}"); an update of @infracodebase/mcp would. Tell the user to ${locally}`,
       );
     default:
       return provider(
         `infracodebase cannot create repositories on ${label} as the user yet, and it never creates ` +
-          `them with the enterprise connection. Tell the user to ${locally}`
+          `them with the enterprise connection. Tell the user to ${locally}`,
       );
   }
 }
 
-function toTarget(enterprise: Enterprise, connection: Connection, name: string): Target {
+function toTarget(
+  enterprise: Enterprise,
+  connection: Connection,
+  name: string,
+): Target {
   const reported = connection.repository_creation;
   const status: "available" | BlockedReason =
     reported === undefined
@@ -253,10 +276,13 @@ function toTarget(enterprise: Enterprise, connection: Connection, name: string):
         : "unknown_status";
   if (status !== "available" && status !== reported) {
     console.error(
-      `[infracodebase-mcp] connection ${connection.id}: repository_creation ${reported === undefined ? "missing" : `"${reported}"`} (${status})`
+      `[infracodebase-mcp] connection ${connection.id}: repository_creation ${reported === undefined ? "missing" : `"${reported}"`} (${status})`,
     );
   }
-  const project = connection.provider === "azure-devops" ? connection.account?.split("/")[1] : undefined;
+  const project =
+    connection.provider === "azure-devops"
+      ? connection.account?.split("/")[1]
+      : undefined;
   const base: TargetBase = {
     enterprise_id: enterprise.id,
     enterprise: enterprise.name,
@@ -268,40 +294,73 @@ function toTarget(enterprise: Enterprise, connection: Connection, name: string):
     allowed_visibilities: connection.allowed_visibilities ?? ["private"],
     ...(project ? { project } : {}),
   };
-  const create = creationGuidance(enterprise, connection, status, name, project);
+  const create = creationGuidance(
+    enterprise,
+    connection,
+    status,
+    name,
+    project,
+  );
   return create.how === "setup_workspace"
     ? { ...base, repository_creation: "available", create }
     : { ...base, repository_creation: status as BlockedReason, create };
 }
 
-const summarizeResource = (r: Resource) => ({ id: r.id, name: r.name, description: r.description });
+const summarizeResource = (r: Resource) => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  ...(r.rule_count === undefined ? {} : { rule_count: r.rule_count }),
+  ...(r.pending_review ? { pending_review: r.pending_review } : {}),
+});
+
+/** Said with the ruleset choice when a ruleset on offer has changes waiting on an approver. */
+export const PENDING_RULESETS_NOTE =
+  " Some have changes in review that are not live (pending_review), and a ruleset with " +
+  "rule_count 0 checks nothing until its review is approved. Say so beside each one, with " +
+  "who can approve it, before the user chooses.";
 
 /** The enterprise facts every plan needs: its rulesets and its unlinked workspaces. */
-async function enterprisePlanParts(client: InfracodebaseClient, enterpriseId: string) {
+async function enterprisePlanParts(
+  client: InfracodebaseClient,
+  enterpriseId: string,
+) {
   const [workspaces, resources] = await Promise.all([
     client.listWorkspaces(enterpriseId, ["STANDARD", "TEMPLATE", "MODULE"]),
     client.listEnterpriseResources(enterpriseId),
   ]);
   const workspaceRows = rows<WorkspaceRow>(workspaces);
-  const rulesets = (resources as { rulesets?: Resource[] } | undefined)?.rulesets ?? [];
+  const rulesets =
+    (resources as { rulesets?: Resource[] } | undefined)?.rulesets ?? [];
   return {
     workspaceRows,
     unlinkedWorkspaces: workspaceRows
       .filter((w) => !w.linked_repository)
-      .map(({ id, name, slug, description }) => ({ id, name, slug, description }))
+      .map(({ id, name, slug, description }) => ({
+        id,
+        name,
+        slug,
+        description,
+      }))
       .slice(0, 10),
     required: rulesets.filter((r) => r.required),
     optional: rulesets.filter((r) => !r.required),
   };
 }
 
-function workspaceDecision(name: string, path: string, unlinked: unknown[]): Decision {
+function workspaceDecision(
+  name: string,
+  path: string,
+  unlinked: unknown[],
+): Decision {
   return {
     decision: "workspace",
     question: `Create a new workspace "${name}" for ${path}, or link the repo to an existing workspace?`,
     options: [
       "create_workspace",
-      ...(unlinked.length ? ["link_existing (see existing_unlinked_workspaces)"] : []),
+      ...(unlinked.length
+        ? ["link_existing (see existing_unlinked_workspaces)"]
+        : []),
     ],
   };
 }
@@ -310,7 +369,9 @@ function rulesetsDecision(optional: Resource[]): Decision | null {
   if (!optional.length) return null;
   return {
     decision: "rulesets",
-    question: "Which optional rulesets should apply? Required rulesets are already included.",
+    question:
+      "Which optional rulesets should apply? Required rulesets are already included." +
+      (optional.some((r) => r.pending_review) ? PENDING_RULESETS_NOTE : ""),
     options: optional.map((r) => r.id),
   };
 }
@@ -332,12 +393,12 @@ async function missingRepoPlan(
     owner?: string;
     scope: Array<{ enterprise: Enterprise; connections: Connection[] }>;
     extra?: Record<string, unknown>;
-  }
+  },
 ) {
   const { status, repo, repoName, owner, scope, extra } = args;
   const name = repoName ?? "<name>";
   const allTargets = scope.flatMap(({ enterprise, connections }) =>
-    connections.map((c) => toTarget(enterprise, c, name))
+    connections.map((c) => toTarget(enterprise, c, name)),
   );
   const targets = owner
     ? allTargets.filter((t) => t.account && sameIgnoringCase(t.account, owner))
@@ -400,7 +461,9 @@ async function missingRepoPlan(
     return { ...base, target, next: `${why} ${target.create.instructions}` };
   }
 
-  const enterprise = scope.find((s) => s.enterprise.id === target.enterprise_id)!.enterprise;
+  const enterprise = scope.find(
+    (s) => s.enterprise.id === target.enterprise_id,
+  )!.enterprise;
   const parts = await enterprisePlanParts(client, enterprise.id);
   const visibility = target.allowed_visibilities[0] ?? "private";
   const needsProject = target.provider === "azure-devops" && !target.project;
@@ -434,7 +497,11 @@ async function missingRepoPlan(
   return {
     ...base,
     target,
-    enterprise: { id: enterprise.id, name: enterprise.name, slug: enterprise.slug },
+    enterprise: {
+      id: enterprise.id,
+      name: enterprise.name,
+      slug: enterprise.slug,
+    },
     connection: {
       id: target.connection_id,
       provider: target.provider,
@@ -484,21 +551,32 @@ export const planWorkspaceSetup: ToolDef = {
       plan_id,
       next:
         "Show the person this plan and ask them to answer each item in decisions_needed. Do not call " +
-        "setup_workspace until they have. Then call setup_workspace with plan_id " + plan_id + " and changes " +
+        "setup_workspace until they have. Then call setup_workspace with plan_id " +
+        plan_id +
+        " and changes " +
         "holding only their answers (workspace_name, ruleset_ids, existing_workspace_id, repo_name, " +
         "visibility, project or branch). The plan supplies everything else. Without a plan_id, the " +
         "equivalent arguments are: " +
-        String(plan.next ?? "").replace(/^.*?Then call setup_workspace with /s, ""),
+        String(plan.next ?? "").replace(
+          /^.*?Then call setup_workspace with /s,
+          "",
+        ),
     };
   },
 };
 
 /** Plan again with the same input, for setup_workspace to check the plan is current. */
-export async function replan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+export async function replan(
+  ctx: Parameters<ToolDef["run"]>[0],
+  a: Parameters<ToolDef["run"]>[1],
+) {
   return (await makePlan(ctx, a)) as Record<string, unknown>;
 }
 
-async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+async function makePlan(
+  ctx: Parameters<ToolDef["run"]>[0],
+  a: Parameters<ToolDef["run"]>[1],
+) {
   {
     const { client } = ctx;
 
@@ -512,20 +590,23 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
         : enterprises;
       if (a.enterprise_id && enterpriseScope.length === 0) {
         throw new Error(
-          `enterprise_id ${a.enterprise_id} is not an enterprise this token can access. Call list_enterprises.`
+          `enterprise_id ${a.enterprise_id} is not an enterprise this token can access. Call list_enterprises.`,
         );
       }
       if (enterpriseScope.length === 0) {
         throw new Error(
-          "This token belongs to no enterprise. Ask an enterprise admin for an invitation before setting up a repo."
+          "This token belongs to no enterprise. Ask an enterprise admin for an invitation before setting up a repo.",
         );
       }
       return Promise.all(
         enterpriseScope.map(async (enterprise) => {
-          let connections = rows<Connection>(await client.listVcsConnections(enterprise.id));
-          if (a.connection_id) connections = connections.filter((c) => c.id === a.connection_id);
+          let connections = rows<Connection>(
+            await client.listVcsConnections(enterprise.id),
+          );
+          if (a.connection_id)
+            connections = connections.filter((c) => c.id === a.connection_id);
           return { enterprise, connections };
-        })
+        }),
       );
     };
 
@@ -545,7 +626,10 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
         scope: await loadScope(),
       });
     }
-    const repo = { url: detected.repo_url, resolved_from: detected.resolved_from };
+    const repo = {
+      url: detected.repo_url,
+      resolved_from: detected.resolved_from,
+    };
 
     // The server parses the URL (any provider, ssh or https) and tells us
     // whether the repo is already governed, so no client-side URL parsing.
@@ -580,7 +664,12 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
     // single match settles both the enterprise and the connection without a
     // question; several matches become a decision for the user.
     const matches: Match[] = [];
-    const similar: Array<{ enterprise_id: string; connection_id: string; path: string; web_url?: string }> = [];
+    const similar: Array<{
+      enterprise_id: string;
+      connection_id: string;
+      path: string;
+      web_url?: string;
+    }> = [];
     const scanned: Array<{
       enterprise_id: string;
       connection_id: string;
@@ -597,14 +686,20 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
           connections.map(async (connection) => {
             let repos: VcsRepo[];
             try {
-              repos = rows<VcsRepo>(await client.listVcsRepos(enterprise.id, connection.id, name));
+              repos = rows<VcsRepo>(
+                await client.listVcsRepos(enterprise.id, connection.id, name),
+              );
             } catch (err) {
               // A GitHub connection answers 403 for a person who has not
               // connected their own account. That is not "the repo is not
               // here": record it and keep scanning, so the create targets
               // can still say "connect your GitHub account" instead of the
               // whole plan failing on the raw 403.
-              if (!(err instanceof ApiError && err.code === "vcs_user_authorization_required")) throw err;
+              if (!(
+                err instanceof ApiError &&
+                err.code === "vcs_user_authorization_required"
+              ))
+                throw err;
               scanned.push({
                 enterprise_id: enterprise.id,
                 connection_id: connection.id,
@@ -625,7 +720,8 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
             for (const r of repos) {
               // The API already filtered by name, so every non-exact hit is a
               // plausible "did you mean" (a fork, a different org, a rename).
-              if (sameIgnoringCase(r.path, path)) matches.push({ enterprise, connection, repo: r });
+              if (sameIgnoringCase(r.path, path))
+                matches.push({ enterprise, connection, repo: r });
               else {
                 similar.push({
                   enterprise_id: enterprise.id,
@@ -635,9 +731,9 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
                 });
               }
             }
-          })
+          }),
         );
-      })
+      }),
     );
 
     if (matches.length === 0) {
@@ -681,7 +777,10 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
     const owning = parts.workspaceRows.find(
       (w) =>
         w.linked_repository &&
-        sameIgnoringCase(`${w.linked_repository.owner}/${w.linked_repository.name}`, path)
+        sameIgnoringCase(
+          `${w.linked_repository.owner}/${w.linked_repository.name}`,
+          path,
+        ),
     );
     if (owning) {
       return {
@@ -693,13 +792,16 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
     }
 
     const branch = match.repo.default_branch || "main";
-    const decisions: Decision[] = [workspaceDecision(name, path, parts.unlinkedWorkspaces)];
+    const decisions: Decision[] = [
+      workspaceDecision(name, path, parts.unlinkedWorkspaces),
+    ];
     const rulesets = rulesetsDecision(parts.optional);
     if (rulesets) decisions.push(rulesets);
     if (!match.repo.default_branch) {
       decisions.push({
         decision: "branch",
-        question: "Which branch should be linked? The provider reported no default branch, so the repo may be empty.",
+        question:
+          "Which branch should be linked? The provider reported no default branch, so the repo may be empty.",
         options: [],
       });
     }
@@ -714,7 +816,11 @@ async function makePlan(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDe
         default_branch: match.repo.default_branch,
         web_url: match.repo.web_url,
       },
-      enterprise: { id: match.enterprise.id, name: match.enterprise.name, slug: match.enterprise.slug },
+      enterprise: {
+        id: match.enterprise.id,
+        name: match.enterprise.name,
+        slug: match.enterprise.slug,
+      },
       connection: {
         id: match.connection.id,
         provider: match.connection.provider,

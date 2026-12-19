@@ -1,11 +1,19 @@
 import { describe, it, expect, vi } from "vitest";
-import { planWorkspaceSetup } from "./plan_workspace_setup.js";
+import {
+  planWorkspaceSetup,
+  PENDING_RULESETS_NOTE,
+} from "./plan_workspace_setup.js";
 import { mockClient, mockContext } from "../test-helpers.js";
 import { ApiError } from "../client.js";
 import { RepoDetectionError } from "../repo-detect.js";
 
 const ent = (id: string, name = id) => ({ id, name, slug: id });
-const conn = (id: string, account = "acme") => ({ id, provider: "github", host: "github.com", account });
+const conn = (id: string, account = "acme") => ({
+  id,
+  provider: "github",
+  host: "github.com",
+  account,
+});
 const repo = (path: string, default_branch = "main") => ({
   path,
   name: path.split("/").pop(),
@@ -33,7 +41,9 @@ describe("plan_workspace_setup — short-circuits", () => {
       }),
     });
 
-    const result = await planWorkspaceSetup.run(ctxWith(client), { repo_url: "acme/infra" });
+    const result = await planWorkspaceSetup.run(ctxWith(client), {
+      repo_url: "acme/infra",
+    });
 
     expect(result).toMatchObject({
       status: "already_linked",
@@ -69,21 +79,44 @@ describe("plan_workspace_setup — a single match", () => {
     return mockClient({
       resolveWorkspaceContext: vi
         .fn()
-        .mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
-      listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1", "Acme")] }),
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
+      listEnterprises: vi
+        .fn()
+        .mockResolvedValue({ data: [ent("ent_1", "Acme")] }),
       listVcsConnections: vi.fn().mockResolvedValue({ data: [conn("conn_1")] }),
       listVcsRepos: vi
         .fn()
-        .mockResolvedValue({ data: [repo("acme/infra"), repo("acme/infra-old")] }),
+        .mockResolvedValue({
+          data: [repo("acme/infra"), repo("acme/infra-old")],
+        }),
       listWorkspaces: vi.fn().mockResolvedValue({
         data: [
-          { id: "ws_linked", name: "Other", linked_repository: { owner: "acme", name: "other" } },
-          { id: "ws_free", name: "Sandbox", slug: "sandbox", description: null, linked_repository: null },
+          {
+            id: "ws_linked",
+            name: "Other",
+            linked_repository: { owner: "acme", name: "other" },
+          },
+          {
+            id: "ws_free",
+            name: "Sandbox",
+            slug: "sandbox",
+            description: null,
+            linked_repository: null,
+          },
         ],
       }),
       listEnterpriseResources: vi.fn().mockResolvedValue({
         rulesets: [
-          { id: "rs_req", name: "Baseline", description: "Always on", required: true },
+          {
+            id: "rs_req",
+            name: "Baseline",
+            description: "Always on",
+            required: true,
+          },
           { id: "rs_opt", name: "S3", description: "Buckets", required: false },
         ],
         mcp_servers: [],
@@ -98,8 +131,16 @@ describe("plan_workspace_setup — a single match", () => {
     const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
 
     // The repo search is scoped by name, and the path match is exact.
-    expect(client.listVcsRepos).toHaveBeenCalledWith("ent_1", "conn_1", "infra");
-    expect(client.listWorkspaces).toHaveBeenCalledWith("ent_1", ["STANDARD", "TEMPLATE", "MODULE"]);
+    expect(client.listVcsRepos).toHaveBeenCalledWith(
+      "ent_1",
+      "conn_1",
+      "infra",
+    );
+    expect(client.listWorkspaces).toHaveBeenCalledWith("ent_1", [
+      "STANDARD",
+      "TEMPLATE",
+      "MODULE",
+    ]);
 
     expect(result.status).toBe("ready");
     expect(result.repo).toMatchObject({
@@ -108,8 +149,15 @@ describe("plan_workspace_setup — a single match", () => {
       path: "acme/infra",
       default_branch: "main",
     });
-    expect(result.enterprise).toEqual({ id: "ent_1", name: "Acme", slug: "ent_1" });
-    expect(result.connection).toMatchObject({ id: "conn_1", provider: "github" });
+    expect(result.enterprise).toEqual({
+      id: "ent_1",
+      name: "Acme",
+      slug: "ent_1",
+    });
+    expect(result.connection).toMatchObject({
+      id: "conn_1",
+      provider: "github",
+    });
     expect(result.proposed).toEqual({
       action: "create_workspace",
       workspace_name: "infra",
@@ -122,30 +170,104 @@ describe("plan_workspace_setup — a single match", () => {
     expect(result.existing_unlinked_workspaces).toEqual([
       { id: "ws_free", name: "Sandbox", slug: "sandbox", description: null },
     ]);
-    expect(result.decisions_needed.map((d: any) => d.decision)).toEqual(["workspace", "rulesets"]);
-    expect(result.next).toContain("Do not call setup_workspace until they have");
+    expect(result.decisions_needed.map((d: any) => d.decision)).toEqual([
+      "workspace",
+      "rulesets",
+    ]);
+    expect(result.next).toContain(
+      "Do not call setup_workspace until they have",
+    );
     expect(result.next).toContain('repo_path "acme/infra"');
+  });
+
+  it("shows which rulesets on offer have nothing published and are waiting on an approver", async () => {
+    const client = happyClient();
+    const pending = {
+      new_rule_count: 16,
+      can_approve: true,
+      message: "16 changes are in review.",
+    };
+    client.listEnterpriseResources.mockResolvedValue({
+      rulesets: [
+        {
+          id: "rs_live",
+          name: "S3",
+          description: "Buckets",
+          required: false,
+          rule_count: 4,
+        },
+        {
+          id: "rs_wait",
+          name: "App Service",
+          description: null,
+          required: false,
+          rule_count: 0,
+          pending_review: pending,
+        },
+      ],
+    });
+
+    const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
+
+    expect(result.rulesets.optional).toEqual([
+      { id: "rs_live", name: "S3", description: "Buckets", rule_count: 4 },
+      {
+        id: "rs_wait",
+        name: "App Service",
+        description: null,
+        rule_count: 0,
+        pending_review: pending,
+      },
+    ]);
+    const question = result.decisions_needed.find(
+      (d: any) => d.decision === "rulesets",
+    ).question;
+    expect(question).toContain(PENDING_RULESETS_NOTE);
+
+    // Nothing waiting: the question stays as it was.
+    client.listEnterpriseResources.mockResolvedValue({
+      rulesets: [{ id: "rs_live", name: "S3", required: false, rule_count: 4 }],
+    });
+    const plain = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
+    expect(
+      plain.decisions_needed.find((d: any) => d.decision === "rulesets")
+        .question,
+    ).not.toContain("in review");
   });
 
   it("asks for a branch when the provider reports none (empty repo)", async () => {
     const client = happyClient();
-    client.listVcsRepos.mockResolvedValue({ data: [{ ...repo("acme/infra"), default_branch: "" }] });
+    client.listVcsRepos.mockResolvedValue({
+      data: [{ ...repo("acme/infra"), default_branch: "" }],
+    });
 
     const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
 
     expect(result.proposed.branch).toBe("main");
-    expect(result.decisions_needed.map((d: any) => d.decision)).toContain("branch");
+    expect(result.decisions_needed.map((d: any) => d.decision)).toContain(
+      "branch",
+    );
   });
 
   it("reports already_linked when the workspace list shows a workspace owning the repo", async () => {
     const client = happyClient();
     client.listWorkspaces.mockResolvedValue({
-      data: [{ id: "ws_owner", name: "Infra", slug: "infra", linked_repository: { owner: "ACME", name: "infra" } }],
+      data: [
+        {
+          id: "ws_owner",
+          name: "Infra",
+          slug: "infra",
+          linked_repository: { owner: "ACME", name: "infra" },
+        },
+      ],
     });
 
     const result = await planWorkspaceSetup.run(ctxWith(client), {});
 
-    expect(result).toMatchObject({ status: "already_linked", workspace: { id: "ws_owner" } });
+    expect(result).toMatchObject({
+      status: "already_linked",
+      workspace: { id: "ws_owner" },
+    });
   });
 });
 
@@ -154,11 +276,21 @@ describe("plan_workspace_setup — no match or several", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi
         .fn()
-        .mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
-      listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1", "Acme"), ent("ent_2", "Acme EU")] }),
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
+      listEnterprises: vi
+        .fn()
+        .mockResolvedValue({
+          data: [ent("ent_1", "Acme"), ent("ent_2", "Acme EU")],
+        }),
       listVcsConnections: vi
         .fn()
-        .mockImplementation(async (eid: string) => ({ data: [conn(`conn_${eid}`)] })),
+        .mockImplementation(async (eid: string) => ({
+          data: [conn(`conn_${eid}`)],
+        })),
       listVcsRepos: vi.fn().mockResolvedValue({ data: [repo("acme/infra")] }),
     });
 
@@ -166,10 +298,11 @@ describe("plan_workspace_setup — no match or several", () => {
 
     expect(result.status).toBe("needs_decision");
     expect(result.decisions_needed[0].decision).toBe("connection");
-    expect(result.decisions_needed[0].options.map((o: any) => o.enterprise_id).sort()).toEqual([
-      "ent_1",
-      "ent_2",
-    ]);
+    expect(
+      result.decisions_needed[0].options
+        .map((o: any) => o.enterprise_id)
+        .sort(),
+    ).toEqual(["ent_1", "ent_2"]);
     expect(result.next).toContain("enterprise_id and connection_id");
     // No plan is built until the user has chosen.
     expect(client.listEnterpriseResources).not.toHaveBeenCalled();
@@ -179,9 +312,17 @@ describe("plan_workspace_setup — no match or several", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi
         .fn()
-        .mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
-      listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1"), ent("ent_2")] }),
-      listVcsConnections: vi.fn().mockResolvedValue({ data: [conn("conn_a"), conn("conn_b")] }),
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
+      listEnterprises: vi
+        .fn()
+        .mockResolvedValue({ data: [ent("ent_1"), ent("ent_2")] }),
+      listVcsConnections: vi
+        .fn()
+        .mockResolvedValue({ data: [conn("conn_a"), conn("conn_b")] }),
       listVcsRepos: vi.fn().mockResolvedValue({ data: [repo("acme/infra")] }),
       listWorkspaces: vi.fn().mockResolvedValue({ data: [] }),
       listEnterpriseResources: vi.fn().mockResolvedValue({ rulesets: [] }),
@@ -193,18 +334,34 @@ describe("plan_workspace_setup — no match or several", () => {
     })) as any;
 
     expect(client.listVcsConnections).toHaveBeenCalledTimes(1);
-    expect(client.listVcsRepos).toHaveBeenCalledWith("ent_2", "conn_b", "infra");
-    expect(result).toMatchObject({ status: "ready", enterprise: { id: "ent_2" }, connection: { id: "conn_b" } });
+    expect(client.listVcsRepos).toHaveBeenCalledWith(
+      "ent_2",
+      "conn_b",
+      "infra",
+    );
+    expect(result).toMatchObject({
+      status: "ready",
+      enterprise: { id: "ent_2" },
+      connection: { id: "conn_b" },
+    });
   });
 
   it("returns repo_not_found with what it scanned and similarly named repos elsewhere", async () => {
     const client = mockClient({
       resolveWorkspaceContext: vi
         .fn()
-        .mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
-      listVcsConnections: vi.fn().mockResolvedValue({ data: [conn("conn_1", "acme-forks")] }),
-      listVcsRepos: vi.fn().mockResolvedValue({ data: [repo("acme-forks/infra")] }),
+      listVcsConnections: vi
+        .fn()
+        .mockResolvedValue({ data: [conn("conn_1", "acme-forks")] }),
+      listVcsRepos: vi
+        .fn()
+        .mockResolvedValue({ data: [repo("acme-forks/infra")] }),
     });
 
     const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
@@ -212,10 +369,21 @@ describe("plan_workspace_setup — no match or several", () => {
     expect(result.status).toBe("repo_not_found");
     expect(result.repo.path).toBe("acme/infra");
     expect(result.scanned).toEqual([
-      { enterprise_id: "ent_1", connection_id: "conn_1", provider: "github", account: "acme-forks", repos_matching_name: 1 },
+      {
+        enterprise_id: "ent_1",
+        connection_id: "conn_1",
+        provider: "github",
+        account: "acme-forks",
+        repos_matching_name: 1,
+      },
     ]);
     expect(result.similar).toEqual([
-      { enterprise_id: "ent_1", connection_id: "conn_1", path: "acme-forks/infra", web_url: "https://github.com/acme-forks/infra" },
+      {
+        enterprise_id: "ent_1",
+        connection_id: "conn_1",
+        path: "acme-forks/infra",
+        web_url: "https://github.com/acme-forks/infra",
+      },
     ]);
     expect(result.next).toContain("gh repo create");
   });
@@ -224,19 +392,27 @@ describe("plan_workspace_setup — no match or several", () => {
     const client = mockClient({
       resolveWorkspaceContext: vi
         .fn()
-        .mockResolvedValue({ status: "unlinked", owner: "acme", name: "infra" }),
+        .mockResolvedValue({
+          status: "unlinked",
+          owner: "acme",
+          name: "infra",
+        }),
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
     });
 
-    await expect(planWorkspaceSetup.run(ctxWith(client), { enterprise_id: "ent_nope" })).rejects.toThrow(
-      /ent_nope is not an enterprise this token can access/
-    );
+    await expect(
+      planWorkspaceSetup.run(ctxWith(client), { enterprise_id: "ent_nope" }),
+    ).rejects.toThrow(/ent_nope is not an enterprise this token can access/);
     expect(client.listVcsConnections).not.toHaveBeenCalled();
   });
 });
 
 describe("plan_workspace_setup — the repository does not exist yet", () => {
-  const creatable = (id: string, account = "acme", repository_creation = "available") => ({
+  const creatable = (
+    id: string,
+    account = "acme",
+    repository_creation = "available",
+  ) => ({
     ...conn(id, account),
     account_type: "Organization",
     repository_creation,
@@ -245,10 +421,20 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
 
   function enterpriseClient(connections: unknown[]) {
     return mockClient({
-      listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1", "Acme")] }),
+      listEnterprises: vi
+        .fn()
+        .mockResolvedValue({ data: [ent("ent_1", "Acme")] }),
       listVcsConnections: vi.fn().mockResolvedValue({ data: connections }),
       listWorkspaces: vi.fn().mockResolvedValue({
-        data: [{ id: "ws_free", name: "Sandbox", slug: "sandbox", description: null, linked_repository: null }],
+        data: [
+          {
+            id: "ws_free",
+            name: "Sandbox",
+            slug: "sandbox",
+            description: null,
+            linked_repository: null,
+          },
+        ],
       }),
       listEnterpriseResources: vi.fn().mockResolvedValue({
         rulesets: [
@@ -289,14 +475,19 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
       "rulesets",
     ]);
     expect(result.next).toContain("create_repo true");
-    expect(result.next).toContain("Do not call setup_workspace until they have");
+    expect(result.next).toContain(
+      "Do not call setup_workspace until they have",
+    );
     // The repo search never runs: there is no path to look for.
     expect(client.listVcsRepos).not.toHaveBeenCalled();
   });
 
   it("names the pinned Azure DevOps project without asking the user to pick another", async () => {
     const client = enterpriseClient([
-      { ...creatable("conn_ado", "acme/Platform Team"), provider: "azure-devops" },
+      {
+        ...creatable("conn_ado", "acme/Platform Team"),
+        provider: "azure-devops",
+      },
     ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
@@ -304,9 +495,15 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
     })) as any;
 
     expect(result.proposed.project).toBe("Platform Team");
-    expect(result.decisions_needed.map((decision: any) => decision.decision)).not.toContain("project");
-    expect(result.target.create.instructions).toContain('Azure DevOps project "Platform Team"');
-    expect(result.next).toContain('Confirm the destination is the pinned Azure DevOps project "Platform Team"');
+    expect(
+      result.decisions_needed.map((decision: any) => decision.decision),
+    ).not.toContain("project");
+    expect(result.target.create.instructions).toContain(
+      'Azure DevOps project "Platform Team"',
+    );
+    expect(result.next).toContain(
+      'Confirm the destination is the pinned Azure DevOps project "Platform Team"',
+    );
   });
 
   it("asks for an Azure DevOps project on an organization-wide connection", async () => {
@@ -321,17 +518,25 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
     expect(result.proposed.project).toBeUndefined();
     expect(result.decisions_needed).toContainEqual({
       decision: "project",
-      question: "Which Azure DevOps project in acme should contain the repository?",
+      question:
+        "Which Azure DevOps project in acme should contain the repository?",
       options: [],
     });
-    expect(result.target.create.instructions).toContain("Ask which Azure DevOps project");
-    expect(result.next).toContain("Pass the confirmed Azure DevOps project name as project");
+    expect(result.target.create.instructions).toContain(
+      "Ask which Azure DevOps project",
+    );
+    expect(result.next).toContain(
+      "Pass the confirmed Azure DevOps project name as project",
+    );
   });
 
   it("asks for the repository name when none was given", async () => {
     const client = enterpriseClient([creatable("conn_1")]);
 
-    const result = (await planWorkspaceSetup.run(mockContext({ client }), {})) as any;
+    const result = (await planWorkspaceSetup.run(
+      mockContext({ client }),
+      {},
+    )) as any;
 
     expect(result.status).toBe("no_remote");
     expect(result.decisions_needed[0].decision).toBe("repository_name");
@@ -340,7 +545,11 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
 
   it("tells the agent to have the user create it in the provider when the target cannot create as the user", async () => {
     const client = enterpriseClient([
-      { ...conn("conn_gl", "acme-group"), provider: "gitlab", repository_creation: "unsupported_provider" },
+      {
+        ...conn("conn_gl", "acme-group"),
+        provider: "gitlab",
+        repository_creation: "unsupported_provider",
+      },
     ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
@@ -351,9 +560,13 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
     expect(result.target.create).toEqual({
       how: "provider",
       command: "glab repo create acme-group/platform-network --private",
-      instructions: expect.stringContaining("never creates them with the enterprise connection"),
+      instructions: expect.stringContaining(
+        "never creates them with the enterprise connection",
+      ),
     });
-    expect(result.next).toContain("glab repo create acme-group/platform-network --private");
+    expect(result.next).toContain(
+      "glab repo create acme-group/platform-network --private",
+    );
     expect(result.next).toContain("plan_workspace_setup again");
     // No plan is built for a target infracodebase cannot create through.
     expect(client.listEnterpriseResources).not.toHaveBeenCalled();
@@ -361,7 +574,9 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
   });
 
   it("names the missing GitHub connection as the fix, not the provider", async () => {
-    const client = enterpriseClient([creatable("conn_1", "acme", "connect_personal_account")]);
+    const client = enterpriseClient([
+      creatable("conn_1", "acme", "connect_personal_account"),
+    ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
       repo_name: "svc",
@@ -373,9 +588,13 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
   });
 
   it("hands over the direct connect link when the server provides one", async () => {
-    const url = "https://infracodebase.com/api/github/oauth/authorize?return_url=%2Fsettings%2Fconnections";
+    const url =
+      "https://infracodebase.com/api/github/oauth/authorize?return_url=%2Fsettings%2Fconnections";
     const client = enterpriseClient([
-      { ...creatable("conn_1", "acme", "connect_personal_account"), connect_url: url },
+      {
+        ...creatable("conn_1", "acme", "connect_personal_account"),
+        connect_url: url,
+      },
     ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
@@ -389,7 +608,11 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
   it("turns several possible homes into a target decision, preferring ones infracodebase can create through", async () => {
     const client = enterpriseClient([
       creatable("conn_1"),
-      { ...conn("conn_gl", "acme-group"), provider: "gitlab", repository_creation: "unsupported_provider" },
+      {
+        ...conn("conn_gl", "acme-group"),
+        provider: "gitlab",
+        repository_creation: "unsupported_provider",
+      },
     ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
@@ -401,18 +624,30 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
       expect.objectContaining({
         decision: "target",
         options: [
-          expect.objectContaining({ connection_id: "conn_1", repository_creation: "available" }),
-          expect.objectContaining({ connection_id: "conn_gl", repository_creation: "unsupported_provider" }),
+          expect.objectContaining({
+            connection_id: "conn_1",
+            repository_creation: "available",
+          }),
+          expect.objectContaining({
+            connection_id: "conn_gl",
+            repository_creation: "unsupported_provider",
+          }),
         ],
       }),
     ]);
-    expect(result.next).toContain("enterprise_id and connection_id, plus repo_name");
+    expect(result.next).toContain(
+      "enterprise_id and connection_id, plus repo_name",
+    );
   });
 
   it("narrows to the chosen target on the second pass", async () => {
     const client = enterpriseClient([
       creatable("conn_1"),
-      { ...conn("conn_gl", "acme-group"), provider: "gitlab", repository_creation: "unsupported_provider" },
+      {
+        ...conn("conn_gl", "acme-group"),
+        provider: "gitlab",
+        repository_creation: "unsupported_provider",
+      },
     ]);
 
     const result = (await planWorkspaceSetup.run(mockContext({ client }), {
@@ -446,7 +681,9 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
   it("says when no connection could hold the repository at all", async () => {
     const client = enterpriseClient([]);
 
-    const result = (await planWorkspaceSetup.run(mockContext({ client }), { repo_name: "svc" })) as any;
+    const result = (await planWorkspaceSetup.run(mockContext({ client }), {
+      repo_name: "svc",
+    })) as any;
 
     expect(result.status).toBe("no_remote");
     expect(result.targets).toEqual([]);
@@ -462,9 +699,9 @@ describe("plan_workspace_setup — the repository does not exist yet", () => {
       }),
     });
 
-    await expect(planWorkspaceSetup.run(ctx, { repo_url: "nonsense" })).rejects.toThrow(
-      /Could not parse repo_url/
-    );
+    await expect(
+      planWorkspaceSetup.run(ctx, { repo_url: "nonsense" }),
+    ).rejects.toThrow(/Could not parse repo_url/);
   });
 });
 
@@ -483,16 +720,22 @@ describe("plan_workspace_setup — guards around creating", () => {
     // well exist, so creating one would make a duplicate.
     const client = mockClient({
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
-      listVcsConnections: vi.fn().mockResolvedValue({ data: [creatable("conn_1", "acme")] }),
+      listVcsConnections: vi
+        .fn()
+        .mockResolvedValue({ data: [creatable("conn_1", "acme")] }),
     });
     const ctx = mockContext({
       client,
       resolveRepoUrl: vi.fn(async () => {
-        throw new RepoDetectionError("Could not run git to detect the repository (dubious ownership).");
+        throw new RepoDetectionError(
+          "Could not run git to detect the repository (dubious ownership).",
+        );
       }),
     });
 
-    await expect(planWorkspaceSetup.run(ctx, {})).rejects.toThrow(/Could not run git/);
+    await expect(planWorkspaceSetup.run(ctx, {})).rejects.toThrow(
+      /Could not run git/,
+    );
     expect(client.listEnterprises).not.toHaveBeenCalled();
   });
 
@@ -502,7 +745,12 @@ describe("plan_workspace_setup — guards around creating", () => {
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
       listVcsConnections: vi
         .fn()
-        .mockResolvedValue({ data: [creatable("conn_labs", "acme-labs"), creatable("conn_1", "ACME")] }),
+        .mockResolvedValue({
+          data: [
+            creatable("conn_labs", "acme-labs"),
+            creatable("conn_1", "ACME"),
+          ],
+        }),
       listVcsRepos: vi.fn().mockResolvedValue({ data: [] }),
       listWorkspaces: vi.fn().mockResolvedValue({ data: [] }),
       listEnterpriseResources: vi.fn().mockResolvedValue({ rulesets: [] }),
@@ -512,7 +760,10 @@ describe("plan_workspace_setup — guards around creating", () => {
 
     expect(result.status).toBe("repo_not_found");
     expect(result.targets.map((t: any) => t.connection_id)).toEqual(["conn_1"]);
-    expect(result.proposed).toMatchObject({ action: "create_repository_and_workspace", repo_name: "infra" });
+    expect(result.proposed).toMatchObject({
+      action: "create_repository_and_workspace",
+      repo_name: "infra",
+    });
     expect(result.next).toContain("git remote set-url origin");
   });
 
@@ -520,7 +771,9 @@ describe("plan_workspace_setup — guards around creating", () => {
     const client = mockClient({
       resolveWorkspaceContext: unlinkedContext("acme"),
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
-      listVcsConnections: vi.fn().mockResolvedValue({ data: [creatable("conn_labs", "acme-labs")] }),
+      listVcsConnections: vi
+        .fn()
+        .mockResolvedValue({ data: [creatable("conn_labs", "acme-labs")] }),
       listVcsRepos: vi.fn().mockResolvedValue({ data: [] }),
     });
 
@@ -542,15 +795,21 @@ describe("plan_workspace_setup — guards around creating", () => {
       JSON.stringify({
         type: "permission_error",
         code: "vcs_user_authorization_required",
-        message: "Connect your personal GitHub account before browsing or selecting repositories.",
+        message:
+          "Connect your personal GitHub account before browsing or selecting repositories.",
       }),
-      "/repos"
+      "/repos",
     );
     const client = mockClient({
       resolveWorkspaceContext: unlinkedContext("acme"),
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
       listVcsConnections: vi.fn().mockResolvedValue({
-        data: [{ ...creatable("conn_1", "acme"), repository_creation: "connect_personal_account" }],
+        data: [
+          {
+            ...creatable("conn_1", "acme"),
+            repository_creation: "connect_personal_account",
+          },
+        ],
       }),
       listVcsRepos: vi.fn().mockRejectedValue(refused),
     });
@@ -558,7 +817,9 @@ describe("plan_workspace_setup — guards around creating", () => {
     const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
 
     expect(result.status).toBe("repo_not_found");
-    expect(result.scanned[0].error).toContain("Connect your personal GitHub account");
+    expect(result.scanned[0].error).toContain(
+      "Connect your personal GitHub account",
+    );
     expect(result.target.repository_creation).toBe("connect_personal_account");
     expect(result.next).toContain("Settings → Connections");
   });
@@ -568,20 +829,27 @@ describe("plan_workspace_setup — guards around creating", () => {
       listEnterprises: vi.fn().mockResolvedValue({ data: [ent("ent_1")] }),
       listVcsConnections: vi.fn().mockResolvedValue({
         data: [
-          { ...creatable("conn_new", "acme"), repository_creation: "rate_limited" },
+          {
+            ...creatable("conn_new", "acme"),
+            repository_creation: "rate_limited",
+          },
           { ...conn("conn_old", "acme-old") },
         ],
       }),
     });
 
-    const result = (await planWorkspaceSetup.run(mockContext({ client }), { repo_name: "svc" })) as any;
+    const result = (await planWorkspaceSetup.run(mockContext({ client }), {
+      repo_name: "svc",
+    })) as any;
 
-    const byId = Object.fromEntries(result.targets.map((t: any) => [t.connection_id, t]));
+    const byId = Object.fromEntries(
+      result.targets.map((t: any) => [t.connection_id, t]),
+    );
     expect(byId.conn_new.repository_creation).toBe("unknown_status");
     expect(byId.conn_new.create.instructions).toContain("does not know");
     expect(byId.conn_old.repository_creation).toBe("server_too_old");
     expect(byId.conn_old.create.instructions).toContain(
-      "does not support creating repositories through the API"
+      "does not support creating repositories through the API",
     );
   });
 });
