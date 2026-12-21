@@ -30,11 +30,19 @@ try {
     assert(!r.isError, r.content[0]?.text);
     return r.structuredContent;
   };
-  const direct = {enterprise_id:args.enterprise_id,name:"Packaged direct workspace",request_id:randomUUID()};
+  // create_workspace always links a repository: it refuses a create without one
+  // before any request, and links the one it is given.
   const definition=(await client.listTools()).tools.find(tool=>tool.name==="create_workspace");
   assert(definition.inputSchema.required.includes("request_id"));
+  for (const field of ["connection_id","repo_path","branch"]) assert(definition.inputSchema.required.includes(field), field);
+  const unlinked=await client.callTool({name:"create_workspace",arguments:{enterprise_id:args.enterprise_id,name:"Packaged unlinked workspace",request_id:randomUUID()}});
+  assert(unlinked.isError);
+  assert.match(unlinked.content[0]?.text ?? "",/connection_id/);
+  const direct = {enterprise_id:args.enterprise_id,name:"Packaged direct workspace",request_id:randomUUID(),
+    connection_id:process.env.TEST_CONNECTION,repo_path:process.env.TEST_REPO_PATH,branch:process.env.TEST_BRANCH};
   const created=await call("create_workspace",direct);
   assert.equal(created.workspace.name,direct.name);
+  assert.equal(created.repository_linked,true);
   assert.deepEqual(await call("create_workspace",direct),created);
   const mismatch=await client.callTool({name:"create_workspace",arguments:{...direct,name:"A different workspace"}});
   assert(mismatch.isError);
