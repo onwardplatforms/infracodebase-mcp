@@ -96,19 +96,24 @@ type Args = Record<string, unknown>;
 
 function bind(tool: Tool, args: Args) {
   const { binding } = tool;
-  const path = binding.path.replace(/\{(\w+)\}/g, (_, key: string) => {
-    const value = args[binding.path_args[key]];
-    if (typeof value !== "string" || !value || value === "." || value === "..")
-      throw new Error(
-        "Pass " + binding.path_args[key] + ": " + tool.name + " needs it" +
-          (binding.path_args[key] === "enterprise_id"
-            ? ". list_enterprises or get_workspace_context gives it."
-            : binding.path_args[key] === "workspace_id"
-              ? ". get_workspace_context or list_workspaces gives it."
-              : "."),
-      );
-    return encodeURIComponent(value);
-  });
+  const usable = (value: unknown): value is string =>
+    typeof value === "string" && !!value && value !== "." && value !== "..";
+  // Name every missing ID at once, so the caller fixes the call in one step.
+  const missing = [...binding.path.matchAll(/\{(\w+)\}/g)]
+    .map(([, key]) => binding.path_args[key])
+    .filter((arg) => !usable(args[arg]));
+  if (missing.length) {
+    const ids = missing.join(" and ");
+    const source = missing.includes("workspace_id")
+      ? " get_workspace_context for this repository gives " + (missing.length > 1 ? "them" : "it") + "."
+      : missing.includes("enterprise_id")
+        ? " list_enterprises or get_workspace_context gives it."
+        : "";
+    throw new Error("Pass " + ids + ": " + tool.name + " needs " + (missing.length > 1 ? "them" : "it") + "." + source);
+  }
+  const path = binding.path.replace(/\{(\w+)\}/g, (_, key: string) =>
+    encodeURIComponent(args[binding.path_args[key]] as string),
+  );
   const query = new URLSearchParams();
   for (const [key, arg] of Object.entries(binding.query_args)) {
     const value = args[arg];

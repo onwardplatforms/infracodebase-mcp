@@ -74,7 +74,16 @@ async function checkout(roots: string[], requested?: string) {
     throw Error("Open the Git repository root to edit its diagrams.");
   return top;
 }
-export async function localDiagram(
+/** A local diagram call; a refusal from the instance comes back as its own result. */
+export async function localDiagram(...args: Parameters<typeof runLocalDiagram>): Promise<CallToolResult> {
+  try {
+    return await runLocalDiagram(...args);
+  } catch (error) {
+    if (error instanceof DiagramDenial) return error.result;
+    throw error;
+  }
+}
+async function runLocalDiagram(
   mode: Mode,
   args: z.infer<z.ZodObject<typeof shape>> & {
     diagram?: Record<string, unknown>;
@@ -189,8 +198,16 @@ export async function localDiagram(
     : branch
       ? "Commit and push " + branch + " to see this version in infracodebase."
       : "Check out a branch and push it to see this version in infracodebase.";
+  // Say which copy this is: the file in the local checkout, which may differ
+  // from what the branch holds until it is committed and pushed.
+  const which =
+    "The local working copy of " +
+    args.path +
+    (branch ? " on " + branch : "") +
+    (published ? ", the same as the pushed branch. " : branch ? ", not yet the same as the pushed branch. " : ". ");
   return {
     structuredContent: {
+      source: "local",
       diagram,
       path: args.path,
       digest: digest(bytes),
@@ -201,7 +218,7 @@ export async function localDiagram(
       score: typeof validation.score === "number" ? validation.score : null,
     },
     content: [
-      { type: "text", text: next + (webUrl ? " " + webUrl : "") },
+      { type: "text", text: which + next + (webUrl ? " " + webUrl : "") },
       { type: "image", mimeType: "image/png", data: rendered.data },
     ],
   };

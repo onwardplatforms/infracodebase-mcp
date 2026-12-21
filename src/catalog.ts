@@ -10,6 +10,7 @@ import {
   confirmDecision,
   executeGrouped,
   type GroupedContext,
+  actedOn,
   argumentsError,
   confirmation,
   withClientId,
@@ -20,6 +21,7 @@ import {
 } from "./grouped.js";
 import { importRulesTool, runImportRules } from "./import-rules.js";
 import { localDiagram } from "./local-diagrams.js";
+import { session } from "./session-context.js";
 import { GROUPED_DESCRIPTIONS } from "./tools/validation.js";
 import type { prepare, Tool } from "./manifest.js";
 
@@ -287,6 +289,12 @@ export function registerGroupedCatalog(
           }
           if (target) {
             const tool = grouped.get(target);
+            const own = handWritten.get(target);
+            // A hand-written tool runs only as itself: say how to load it.
+            if (!tool && own)
+              return refuse(
+                target + (registered.has(target) ? " is loaded: call it directly." : " runs only as its own tool: call enable_toolsets with toolsets [\"" + own.toolset + "\"], then call " + target + "."),
+              );
             if (!tool) return refuse("Unknown tool " + target + ". Use search_operations to find one.");
             if (tool.annotations.readOnlyHint !== reads)
               return refuse(target + (reads ? " makes changes; use call_operation." : " only reads; use read_operation."));
@@ -305,8 +313,33 @@ export function registerGroupedCatalog(
 
   function registerDiagrams() {
     if (!["get_diagram", "edit_diagram"].some((n) => handWritten.has(n))) return;
+    // The diagram tools take the IDs get_workspace_context resolved for this
+    // repository when the agent leaves them out, as grouped tools do.
+    const withSession = (args: Args): Args => ({
+      ...args,
+      enterprise_id: args.enterprise_id ?? session.enterprise?.id,
+      workspace_id: args.workspace_id ?? session.workspace?.id,
+    });
+    // An operation takes only its own arguments; source, target, layout and
+    // root_uri belong to the tool.
+    // `own` is the calling tool's own contract. An argument error from the
+    // operation underneath is reported in those terms: the operation also takes
+    // slugs, and lacks the tool's target and layout, so its lists misled agents.
+    const runOwn = async (id: string, args: Args, own?: { accepts: string[]; required: string[] }) => {
+      const op = byId.get(id)!;
+      const accepted = Object.keys((op.tool.inputSchema as { properties?: Args }).properties ?? {});
+      const filled = withSession(args);
+      const result = await runById(
+        op,
+        Object.fromEntries(Object.entries(filled).filter(([k, v]) => v !== undefined && accepted.includes(k))),
+      );
+      const data = result.structuredContent?.data as Args | undefined;
+      if (!own || data?.code !== "invalid_arguments") return result;
+      const layout: Args = { ...(result.structuredContent as Args), acted_on: actedOn(filled), data: { ...data, accepts: own.accepts, required: own.required } };
+      return { ...result, structuredContent: layout, content: [{ type: "text" as const, text: String(layout.summary) + "\n" + JSON.stringify(layout) }] };
+    };
     const call = async (id: string, args: Args) => {
-      const result = await runById(byId.get(id)!, args);
+      const result = await runOwn(id, args);
       return { ...result, structuredContent: (result.structuredContent.data ?? {}) as Args };
     };
     const common = {
@@ -328,8 +361,12 @@ export function registerGroupedCatalog(
         },
         async (args, extra: Extra) =>
           withAgentSession(extra?._meta, async () => {
-            if (args.source === "branch") return runById(byId.get("diagrams.branch.get")!, args as Args);
-            return localDiagram("show_local_diagram", args as never, await listRoots(), call as never);
+            if (args.source === "branch")
+              return runOwn("diagrams.branch.get", args as Args, {
+                accepts: ["enterprise_id", "workspace_id", "source", "branch", "path"],
+                required: ["source", "branch", "path"],
+              });
+            return localDiagram("show_local_diagram", withSession(args) as never, await listRoots(), call as never);
           }),
       );
       registered.add("get_diagram");
@@ -340,12 +377,25 @@ export function registerGroupedCatalog(
         {
           title: "Create or update a diagram",
           description:
-            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to a branch of the workspace's repository at the commit you read. layout auto (the default) positions the nodes first; layout keep saves the positions you give, such as ones check_diagram review helped you tune. Every diagram is validated and an invalid one is not written. Then show it with get_diagram.",
+            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to branch in the workspace_id you pass (required, never inferred) on top of expected_sha, the commit_sha get_diagram source branch returned, with message; the default branch is never changed directly, so pass new_branch to save there as a new branch (no pull request is opened, and the push starts that branch's usual compliance check). layout auto (the default) positions the nodes first; layout keep saves the positions you give. Every diagram is validated and an invalid one is not written. Then show it with get_diagram.",
           inputSchema: {
             ...common,
             target: z.enum(["local", "branch"]).default("local"),
             diagram: z.record(z.string(), z.unknown()),
             expected_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            // A branch save commits on top of the commit read, so it needs that
+            // commit and a message; without them here the call loses them.
+            expected_sha: z
+              .string()
+              .regex(/^[0-9a-f]{40}$/)
+              .optional()
+              .describe("With target branch: the commit_sha get_diagram source branch returned. A branch that moved since refuses the save."),
+            message: z.string().min(1).max(2000).optional().describe("With target branch: the commit message."),
+            new_branch: z
+              .string()
+              .max(200)
+              .optional()
+              .describe("With target branch: save to this new branch, created from branch at expected_sha."),
             layout: z
               .enum(["auto", "keep"])
               .default("auto")
@@ -356,20 +406,28 @@ export function registerGroupedCatalog(
         async (args, extra: Extra) =>
           withAgentSession(extra?._meta, async () => {
             if (args.target === "branch") {
+              // A branch save commits to a repository, so it never falls back to
+              // the session's workspace: a dropped workspace_id would otherwise
+              // commit to whichever repository this folder is linked to.
+              const absent = (["workspace_id", "branch", "expected_sha", "message"] as const).filter((k) => !args[k]);
+              if (absent.length)
+                return refuse(
+                  "Pass " + absent.join(", ").replace(/, ([^,]*)$/, " and $1") +
+                    " to save to a branch. Nothing was saved. A branch save names its workspace_id every time; get_diagram with source branch gives the commit_sha to use as expected_sha.",
+                );
               let diagram: unknown = args.diagram;
               if (args.layout !== "keep") {
-                const laidOut = await call("diagrams.layout", {
-                  enterprise_id: args.enterprise_id,
-                  workspace_id: args.workspace_id,
-                  diagram,
-                });
+                const laidOut = await call("diagrams.layout", { ...(args as Args), diagram });
                 if (laidOut.isError) return laidOut;
                 diagram = laidOut.structuredContent.diagram;
               }
-              return runById(byId.get("diagrams.branch.save")!, { ...(args as Args), diagram });
+              return runOwn("diagrams.branch.save", { ...(args as Args), diagram }, {
+                accepts: ["enterprise_id", "workspace_id", "target", "branch", "new_branch", "path", "expected_sha", "message", "diagram", "layout"],
+                required: ["target", "workspace_id", "branch", "path", "expected_sha", "message", "diagram"],
+              });
             }
             const mode = args.expected_digest ? "update_local_diagram" : "create_local_diagram";
-            return localDiagram(mode, args as never, await listRoots(), call as never);
+            return localDiagram(mode, withSession(args) as never, await listRoots(), call as never);
           }),
       );
       registered.add("edit_diagram");
@@ -485,6 +543,12 @@ export function registerGroupedCatalog(
       for (const tool of [...grouped.values()]) {
         const rank = tool.name === term ? 100 : score(tool.name.toLowerCase() + " " + tool.title.toLowerCase(), tool.description.toLowerCase());
         if (rank) candidates.push({ key: "tool:" + tool.name, rank: rank + 1, row: { tool: tool.name, title: tool.title, toolset: tool.toolset, loaded: registered.has(tool.name), selectors: tool.selectors } });
+      }
+      // Hand-written tools (get_diagram, edit_diagram, ...) are found by name
+      // and title too, with the toolset that loads them.
+      for (const tool of handWritten.values()) {
+        const rank = tool.name === term ? 100 : score(tool.name.toLowerCase() + " " + tool.title.toLowerCase(), tool.toolset.toLowerCase());
+        if (rank) candidates.push({ key: "tool:" + tool.name, rank: rank + 1, row: { tool: tool.name, title: tool.title, toolset: tool.toolset, loaded: registered.has(tool.name), ...(!registered.has(tool.name) && { load_with: { tool: "enable_toolsets", arguments: { toolsets: [tool.toolset] } } }) } });
       }
       for (const op of options.known) {
         const rank = op.operation_id === term || op.name === term ? 100 : score([op.name, op.operation_id].join(" ").toLowerCase(), op.description.toLowerCase(), op.operation_id.toLowerCase());
