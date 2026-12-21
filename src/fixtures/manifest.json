@@ -16614,6 +16614,14 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "spends_credits": {
+                  "type": "string",
+                  "enum": [
+                    "compliance",
+                    "agent",
+                    "import"
+                  ]
+                },
                 "remedy": {
                   "type": "object",
                   "properties": {
@@ -20695,6 +20703,14 @@
             "maxLength": 200,
             "x-resolves-to": "enterprise_id",
             "description": "Use the enterprise slug instead of enterprise_id."
+          },
+          "detail": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "string",
+            "enum": [
+              "concise",
+              "full"
+            ]
           }
         },
         "required": [],
@@ -20709,113 +20725,133 @@
             "const": "list"
           },
           "modules": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "source_url": {
-                  "type": "string"
-                },
-                "registry_source": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "source_kind": {
-                  "type": "string",
-                  "enum": [
-                    "registry",
-                    "git"
-                  ]
-                },
-                "versions_status": {
-                  "type": "string",
-                  "enum": [
-                    "ok",
-                    "error",
-                    "syncing",
-                    "stale"
-                  ]
-                },
-                "versions_error": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "last_synced_at": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "version_revisions": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "type": "string"
-                      },
-                      "commit_sha": {
-                        "type": "string"
-                      },
-                      "first_seen_at": {
-                        "type": "string"
-                      },
-                      "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source_url": {
+                      "type": "string"
+                    },
+                    "registry_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source_kind": {
+                      "type": "string",
+                      "enum": [
+                        "registry",
+                        "git"
+                      ]
+                    },
+                    "versions_status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "error",
+                        "syncing",
+                        "stale"
+                      ]
+                    },
+                    "versions_error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "last_synced_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version_revisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "string"
+                          },
+                          "commit_sha": {
+                            "type": "string"
+                          },
+                          "first_seen_at": {
+                            "type": "string"
+                          },
+                          "last_seen_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "commit_sha",
+                          "first_seen_at",
+                          "last_seen_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "version",
-                      "commit_sha",
-                      "first_seen_at",
-                      "last_seen_at"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "versions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "latest_version": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                    "latest_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "description",
+                    "source_url",
+                    "registry_source",
+                    "source_kind",
+                    "versions_status",
+                    "versions_error",
+                    "versions",
+                    "latest_version"
+                  ],
+                  "additionalProperties": false
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "description",
-                "source_url",
-                "registry_source",
-                "source_kind",
-                "versions_status",
-                "versions_error",
-                "versions",
-                "latest_version"
-              ],
-              "additionalProperties": false
-            }
+              {
+                "type": "object",
+                "properties": {
+                  "omitted": {
+                    "const": true
+                  },
+                  "detail": {
+                    "const": "full"
+                  }
+                },
+                "required": [
+                  "omitted",
+                  "detail"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "data": {
             "type": "array",
@@ -20872,37 +20908,77 @@
                   ]
                 },
                 "version_revisions": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "string"
+                          },
+                          "commit_sha": {
+                            "type": "string"
+                          },
+                          "first_seen_at": {
+                            "type": "string"
+                          },
+                          "last_seen_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "commit_sha",
+                          "first_seen_at",
+                          "last_seen_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "omitted": {
+                          "const": true
+                        },
+                        "detail": {
+                          "const": "full"
+                        }
                       },
-                      "commit_sha": {
-                        "type": "string"
-                      },
-                      "first_seen_at": {
-                        "type": "string"
-                      },
-                      "last_seen_at": {
+                      "required": [
+                        "omitted",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "versions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "version",
-                      "commit_sha",
-                      "first_seen_at",
-                      "last_seen_at"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "versions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
+                    {
+                      "type": "object",
+                      "properties": {
+                        "omitted": {
+                          "const": true
+                        },
+                        "detail": {
+                          "const": "full"
+                        }
+                      },
+                      "required": [
+                        "omitted",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 },
                 "latest_version": {
                   "type": [
@@ -20931,6 +21007,13 @@
               "string",
               "null"
             ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present when concise detail shortened part of this result."
           }
         },
         "required": [
@@ -20950,7 +21033,8 @@
         "query_args": {
           "limit": "limit",
           "cursor": "cursor",
-          "module_id": "module_id"
+          "module_id": "module_id",
+          "detail": "detail"
         },
         "header_args": {},
         "body_args": {},
@@ -27189,7 +27273,7 @@
     {
       "operation_id": "diagrams.branch.save",
       "name": "save_branch_diagram",
-      "description": "Save a reviewed diagram to a branch if it still points at the commit you read. Requires the workspace.content.edit permission on the target. Next, call get_branch_diagrams to inspect the resulting state. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Save a reviewed diagram to a branch if it still points at the commit you read. The default branch is never changed directly: pass new_branch to save there as a new branch made from branch at expected_sha. No pull request is opened. The push starts the usual compliance check for that branch. Requires the workspace.content.edit permission on the target. Next, call get_branch_diagrams to inspect the resulting state.",
       "next": "get_branch_diagrams",
       "examples": [
         {
@@ -34360,6 +34444,15 @@
                   "type": "boolean",
                   "description": "Only workflows granted it may use it, so it is never on in a workspace."
                 },
+                "decided_by": {
+                  "type": "string",
+                  "enum": [
+                    "enterprise",
+                    "workflow_grants",
+                    "workspace"
+                  ],
+                  "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+                },
                 "can_change": {
                   "type": "boolean",
                   "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
@@ -34407,6 +34500,7 @@
                 "enabled",
                 "required",
                 "workflow_only",
+                "decided_by",
                 "can_change",
                 "mcp",
                 "tools",
@@ -36880,6 +36974,15 @@
             "type": "boolean",
             "description": "Only workflows granted it may use it, so it is never on in a workspace."
           },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "enterprise",
+              "workflow_grants",
+              "workspace"
+            ],
+            "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+          },
           "can_change": {
             "type": "boolean",
             "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
@@ -36927,6 +37030,7 @@
           "enabled",
           "required",
           "workflow_only",
+          "decided_by",
           "can_change",
           "mcp",
           "tools",
@@ -59506,6 +59610,27 @@
               "null"
             ]
           },
+          "latest_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "published",
+                  "retired"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_version": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "etag": {
             "type": "string"
           }
@@ -59519,6 +59644,8 @@
           "description",
           "tags",
           "latest_version",
+          "latest_status",
+          "published_version",
           "etag"
         ],
         "additionalProperties": false
@@ -61134,6 +61261,27 @@
               "null"
             ]
           },
+          "latest_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "published",
+                  "retired"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_version": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "etag": {
             "type": "string"
           }
@@ -61147,6 +61295,8 @@
           "description",
           "tags",
           "latest_version",
+          "latest_status",
+          "published_version",
           "etag"
         ],
         "additionalProperties": false
@@ -61256,6 +61406,27 @@
               "null"
             ]
           },
+          "latest_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "published",
+                  "retired"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_version": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "etag": {
             "type": "string"
           }
@@ -61269,6 +61440,8 @@
           "description",
           "tags",
           "latest_version",
+          "latest_status",
+          "published_version",
           "etag"
         ],
         "additionalProperties": false
@@ -62307,6 +62480,27 @@
                     "null"
                   ]
                 },
+                "latest_status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published",
+                        "retired"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "published_version": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
                 "etag": {
                   "type": "string"
                 }
@@ -62320,6 +62514,8 @@
                 "description",
                 "tags",
                 "latest_version",
+                "latest_status",
+                "published_version",
                 "etag"
               ],
               "additionalProperties": false
@@ -64085,6 +64281,21 @@
                     }
                   ]
                 },
+                "latest_status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "published",
+                        "retired"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "pinned_version": {
                   "anyOf": [
                     {
@@ -64149,6 +64360,7 @@
                 "workspace_setting_id",
                 "blocked_reason",
                 "latest_version",
+                "latest_status",
                 "pinned_version",
                 "published_version"
               ],
@@ -91395,6 +91607,27 @@
                   "null"
                 ]
               },
+              "latest_status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published",
+                      "retired"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "published_version": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
               "etag": {
                 "type": "string"
               }
@@ -91408,6 +91641,8 @@
               "description",
               "tags",
               "latest_version",
+              "latest_status",
+              "published_version",
               "etag"
             ],
             "additionalProperties": false
@@ -91580,6 +91815,21 @@
                   }
                 ]
               },
+              "latest_status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published",
+                      "retired"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "pinned_version": {
                 "anyOf": [
                   {
@@ -91644,6 +91894,7 @@
               "workspace_setting_id",
               "blocked_reason",
               "latest_version",
+              "latest_status",
               "pinned_version",
               "published_version"
             ],
@@ -91779,6 +92030,27 @@
             "null"
           ]
         },
+        "latest_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "draft",
+                "published",
+                "retired"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "published_version": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "etag": {
           "type": "string"
         }
@@ -91792,6 +92064,8 @@
         "description",
         "tags",
         "latest_version",
+        "latest_status",
+        "published_version",
         "etag"
       ],
       "additionalProperties": false
@@ -102486,6 +102760,15 @@
                 "type": "boolean",
                 "description": "Only workflows granted it may use it, so it is never on in a workspace."
               },
+              "decided_by": {
+                "type": "string",
+                "enum": [
+                  "enterprise",
+                  "workflow_grants",
+                  "workspace"
+                ],
+                "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+              },
               "can_change": {
                 "type": "boolean",
                 "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
@@ -102533,6 +102816,7 @@
               "enabled",
               "required",
               "workflow_only",
+              "decided_by",
               "can_change",
               "mcp",
               "tools",
@@ -102632,6 +102916,15 @@
           "type": "boolean",
           "description": "Only workflows granted it may use it, so it is never on in a workspace."
         },
+        "decided_by": {
+          "type": "string",
+          "enum": [
+            "enterprise",
+            "workflow_grants",
+            "workspace"
+          ],
+          "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+        },
         "can_change": {
           "type": "boolean",
           "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
@@ -102679,6 +102972,7 @@
         "enabled",
         "required",
         "workflow_only",
+        "decided_by",
         "can_change",
         "mcp",
         "tools",
@@ -104864,6 +105158,14 @@
                 "type": "number",
                 "minimum": 0
               },
+              "spends_credits": {
+                "type": "string",
+                "enum": [
+                  "compliance",
+                  "agent",
+                  "import"
+                ]
+              },
               "remedy": {
                 "type": "object",
                 "properties": {
@@ -105840,6 +106142,15 @@
             "x-resolves-to": "enterprise_id",
             "description": "Use the enterprise slug instead of enterprise_id."
           },
+          "detail": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "string",
+            "enum": [
+              "concise",
+              "full"
+            ],
+            "description": "Used with view catalog."
+          },
           "status": {
             "default": "all",
             "type": "string",
@@ -106015,7 +106326,8 @@
             "module_id": "$input.module_id",
             "limit": "$input.limit",
             "cursor": "$input.cursor",
-            "enterprise_slug": "$input.enterprise_slug"
+            "enterprise_slug": "$input.enterprise_slug",
+            "detail": "$input.detail"
           },
           "ids": {},
           "row_id": "module_id"
@@ -106506,7 +106818,7 @@
       "name": "get_ruleset_details",
       "title": "Read a ruleset",
       "toolset": "core",
-      "description": "Use to read one ruleset and its rules before writing code against it or changing it. Returns the ruleset with rule titles and IDs, and the ETag an edit needs. Pass rule_id to read one rule in full. include adds rules (with full text), policies and stored examples (both need rule_id; examples also need format) and, at workspace scope, the attachment. The scope is inferred from workspace_id or enterprise_id; pass scope personal for your own rulesets. To change the ruleset, enable ruleset_authoring and use edit_ruleset with the ETag returned here.",
+      "description": "Use to read one ruleset and its rules before writing code against it or changing it. Returns the ruleset with rule titles and IDs, and the ETag an edit needs. Pass rule_id to read one rule in full. include adds rules (with full text), policies and stored examples (both need rule_id; examples also need format) and attachment: whether a workspace enforces an enterprise ruleset (scope enterprise, with workspace_id). The scope is inferred from workspace_id or enterprise_id; pass scope personal for your own rulesets. To change the ruleset, enable ruleset_authoring and use edit_ruleset with the ETag returned here.",
       "annotations": {
         "title": "Read a ruleset",
         "readOnlyHint": true,
@@ -106525,7 +106837,7 @@
         "rules": "Every rule with its full text, paginated.",
         "policies": "The rule's machine-checkable policies. Needs rule_id.",
         "examples": "The rule's stored passing and failing examples. Needs rule_id and format.",
-        "attachment": "Whether the workspace has the ruleset attached and enforced. Workspace scope."
+        "attachment": "Whether a workspace has an enterprise ruleset attached and enforced. Enterprise scope with workspace_id."
       },
       "inputSchema": {
         "type": "object",
@@ -106551,7 +106863,7 @@
               ]
             },
             "uniqueItems": true,
-            "description": "rules: Every rule with its full text, paginated. policies: The rule's machine-checkable policies. Needs rule_id. examples: The rule's stored passing and failing examples. Needs rule_id and format. attachment: Whether the workspace has the ruleset attached and enforced. Workspace scope."
+            "description": "rules: Every rule with its full text, paginated. policies: The rule's machine-checkable policies. Needs rule_id. examples: The rule's stored passing and failing examples. Needs rule_id and format. attachment: Whether a workspace has an enterprise ruleset attached and enforced. Enterprise scope with workspace_id."
           },
           "ruleset_id": {
             "type": "string",
@@ -106589,14 +106901,14 @@
           "workspace_id": {
             "type": "string",
             "minLength": 1,
-            "description": "Used with scope workspace."
+            "description": "Used with scope workspace; scope enterprise."
           },
           "workspace_slug": {
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
             "x-resolves-to": "workspace_id",
-            "description": "Use the workspace slug instead of workspace_id. Used with scope workspace."
+            "description": "Use the workspace slug instead of workspace_id. Used with scope workspace; scope enterprise."
           },
           "rule_id": {
             "type": "string",
@@ -107027,6 +107339,24 @@
           "ids": {
             "ruleset_id": "ruleset_id"
           }
+        },
+        {
+          "select": {
+            "scope": "enterprise"
+          },
+          "include": "attachment",
+          "operation_id": "workspace_rulesets.attachment.get",
+          "args": {
+            "enterprise_id": "$input.enterprise_id",
+            "workspace_id": "$input.workspace_id",
+            "ruleset_id": "$input.ruleset_id",
+            "enterprise_slug": "$input.enterprise_slug",
+            "workspace_slug": "$input.workspace_slug",
+            "ruleset_slug": "$input.ruleset_slug"
+          },
+          "ids": {
+            "ruleset_id": "ruleset_id"
+          }
         }
       ],
       "next": [
@@ -107057,8 +107387,8 @@
       ],
       "examples": [
         {
-          "scope": "enterprise",
-          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
+          "scope": "workspace",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe002",
           "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe003"
         },
         {
@@ -107067,7 +107397,8 @@
           "rule_id": "01902df9-e8d1-47bb-b83b-f8da70abe004"
         },
         {
-          "scope": "workspace",
+          "scope": "enterprise",
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
           "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe002",
           "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe003",
           "include": [
@@ -107080,7 +107411,7 @@
       "name": "get_compliance_evaluation",
       "title": "Read a compliance evaluation",
       "toolset": "core",
-      "description": "Use after a push to learn whether the code complies. Pass ref (a branch) for the latest evaluation on it, or evaluation_id for one evaluation. Pass wait (seconds, up to 600) to return only when it finishes. Returns the score and failing counts by default. include adds findings (each failing rule with file and line), exceptions, disputes and history (earlier evaluations on the branch). The result says which commit it evaluated; is_head false means a newer commit has no evaluation yet, so trigger one. Evaluations read pushed code, never your local tree. A push to the default branch or to a branch with an open pull request already starts one.",
+      "description": "Use after a push to learn whether the code complies. Pass ref (a branch) for the latest evaluation on it, or evaluation_id for one evaluation. Pass wait (seconds, up to 600) to return only when it finishes. Returns the score and failing counts by default. include adds findings (each failing rule with file and line), exceptions, disputes and history (earlier evaluations on the branch). The result says which commit it evaluated; is_head false means a newer commit has no evaluation yet, so trigger one. Evaluations read pushed code, never your local tree. Every push to a branch starts one shortly after the provider delivers it; while it runs this answers evaluation_in_progress with its evaluation_id to wait on.",
       "annotations": {
         "title": "Read a compliance evaluation",
         "readOnlyHint": true,
@@ -107168,7 +107499,7 @@
               "inconclusive",
               "not_code_verifiable"
             ],
-            "description": "Used with include findings; include history."
+            "description": "Used with include findings."
           },
           "ruleset_id": {
             "type": "string",
@@ -107183,7 +107514,7 @@
           "cursor": {
             "type": "string",
             "maxLength": 512,
-            "description": "Used with include exceptions; include disputes; include history."
+            "description": "Used with include exceptions; include disputes."
           }
         },
         "additionalProperties": false
@@ -107429,9 +107760,7 @@
             "enterprise_id": "$input.enterprise_id",
             "workspace_id": "$input.workspace_id",
             "limit": "$input.limit",
-            "cursor": "$input.cursor",
             "branch": "$result.branch",
-            "status": "$input.status",
             "enterprise_slug": "$input.enterprise_slug",
             "workspace_slug": "$input.workspace_slug"
           },
@@ -107523,7 +107852,7 @@
       "name": "trigger_compliance_evaluation",
       "title": "Start, rerun or cancel an evaluation",
       "toolset": "core",
-      "description": "Use to evaluate pushed code when no evaluation started on its own, to rerun one, or to cancel one. action start (the default) evaluates ref; pass rule_ids, rule_id or ruleset_id to evaluate only those, which is faster. action rerun repeats evaluation_id, optionally for one rule. action cancel stops a running evaluation_id. A push to the default branch or a branch with an open pull request already starts a full evaluation, so call get_compliance_evaluation first. The result is queued; follow it with get_compliance_evaluation and wait. Evaluations use compliance credits.",
+      "description": "Use to evaluate pushed code when no evaluation started on its own, to rerun one, or to cancel one. action start (the default) evaluates ref; pass rule_ids, rule_id or ruleset_id to evaluate only those, which is faster. action rerun repeats evaluation_id, optionally for one rule. action cancel stops a running evaluation_id. Every push to a branch already starts a full evaluation, so call get_compliance_evaluation first. The result is queued; follow it with get_compliance_evaluation and wait. Evaluations use compliance credits.",
       "annotations": {
         "title": "Start, rerun or cancel an evaluation",
         "readOnlyHint": false,
@@ -108226,7 +108555,7 @@
         "view": {
           "runnable": "Workflows you can run in the workspace, with their inputs.",
           "runs": "Recent runs in the workspace.",
-          "definitions": "The enterprise's workflow definitions, including drafts.",
+          "definitions": "The enterprise's workflow definitions, including drafts: published_version is what workspaces run, and latest_status says whether the newest version is a draft, published or retired.",
           "available": "Optional workflows the workspace has not attached."
         }
       },
@@ -108244,7 +108573,7 @@
               "definitions",
               "available"
             ],
-            "description": "runnable: Workflows you can run in the workspace, with their inputs. runs: Recent runs in the workspace. definitions: The enterprise's workflow definitions, including drafts. available: Optional workflows the workspace has not attached. Default runnable."
+            "description": "runnable: Workflows you can run in the workspace, with their inputs. runs: Recent runs in the workspace. definitions: The enterprise's workflow definitions, including drafts: published_version is what workspaces run, and latest_status says whether the newest version is a draft, published or retired. available: Optional workflows the workspace has not attached. Default runnable."
           },
           "enterprise_id": {
             "type": "string",
@@ -108469,6 +108798,9 @@
         {
           "select": {
             "view": "available"
+          },
+          "refuses": {
+            "slug": "view available has no slug filter: it lists every optional workflow the workspace could attach. Leave out slug, or find one workflow with view definitions and slug."
           },
           "operation_id": "workflows.attachments.list",
           "args": {
@@ -118633,12 +118965,14 @@
               "equals": true
             }
           },
-          "why": "to save the diagram with these positions",
+          "why": "to save the diagram with these positions. Ask the person where it goes first: target local with a path for a new file (updating an existing file needs the digest get_diagram returned), or target branch with branch, path, expected_sha and message.",
           "call": {
             "tool": "edit_diagram",
             "arguments": {
               "diagram": "$input.diagram",
-              "layout": "keep"
+              "layout": "keep",
+              "path": "$input.path",
+              "branch": "$input.branch"
             }
           }
         },
@@ -118664,12 +118998,14 @@
               "action": "layout"
             }
           },
-          "why": "to save the laid-out diagram to a local file or a branch",
+          "why": "to save the laid-out diagram to a local file or a branch. Ask the person where it goes first: target local with a path for a new file (updating an existing file needs the digest get_diagram returned), or target branch with branch, path, expected_sha and message.",
           "call": {
             "tool": "edit_diagram",
             "arguments": {
               "diagram": "$data.diagram",
-              "layout": "keep"
+              "layout": "keep",
+              "path": "$input.path",
+              "branch": "$input.branch"
             }
           }
         },
@@ -118679,12 +119015,14 @@
               "action": "render"
             }
           },
-          "why": "to save the diagram once the person is happy with the image",
+          "why": "to save the diagram once the person is happy with the image. Ask the person where it goes first: target local with a path for a new file (updating an existing file needs the digest get_diagram returned), or target branch with branch, path, expected_sha and message.",
           "call": {
             "tool": "edit_diagram",
             "arguments": {
               "diagram": "$input.diagram",
-              "layout": "keep"
+              "layout": "keep",
+              "path": "$input.path",
+              "branch": "$input.branch"
             }
           }
         }
@@ -118829,7 +119167,7 @@
       "name": "get_workspace",
       "title": "Read a workspace's settings",
       "toolset": "workspace_admin",
-      "description": "Use to read a workspace's settings before changing them: name, description, merge target branch, its enterprise, latest evaluation, archived state and the ETag edit_workspace and archive_workspace need. To write infrastructure code, use get_workspace_context instead, which returns the rules, guidelines and modules. include adds repository (the linked repository), repository_state (its sync state), group (the workspace group, with its own ETag), properties (property values) and property_preview, which shows the rulesets the workspace would gain or lose if values were set, with the previewToken edit_workspace needs. Needs permission to view the workspace's content.",
+      "description": "Use to read a workspace's settings before changing them: name, description, merge target branch, its enterprise, the default branch's latest evaluation (its branch field says which; for another branch use get_compliance_evaluation with ref), archived state and the ETag edit_workspace and archive_workspace need. To write infrastructure code, use get_workspace_context instead, which returns the rules, guidelines and modules. include adds repository (the linked repository), repository_state (its sync state), group (the workspace group, with its own ETag), properties (property values) and property_preview, which shows the rulesets the workspace would gain or lose if values were set, with the previewToken edit_workspace needs. Needs permission to view the workspace's content.",
       "annotations": {
         "title": "Read a workspace's settings",
         "readOnlyHint": true,
@@ -120963,7 +121301,7 @@
       "name": "edit_enterprise_properties",
       "title": "Change enterprise properties",
       "toolset": "workspace_admin",
-      "description": "Use to create, update, archive or delete an enterprise property definition, or to set one property's values across many workspaces at once. Always call twice: first mode preview with the operation, which returns the workspaces and rulesets affected and a previewToken; show the person the impact; then mode commit with the identical operation and that previewToken. operation.action is inspect, create, update, archive, delete or a batch of values. A commit whose preview is stale is refused; preview again. Changes can attach or detach rulesets on matching workspaces. To set one workspace's values, use edit_workspace. Needs permission to manage enterprise properties.",
+      "description": "Use to create, update, archive or delete an enterprise property definition, or to set one property's values across many workspaces at once. Always call twice: first mode preview with the operation, which changes nothing and returns a previewToken: for a create, workspaces lists every workspace you may give a value to, and changes lists only the workspaces whose rulesets would change (empty when no value or default is set); show the person the impact; then mode commit with the identical operation and that previewToken. operation.action is inspect, create, update, archive, delete or a batch of values. A commit whose preview is stale is refused; preview again. Changes can attach or detach rulesets on matching workspaces. To set one workspace's values, use edit_workspace. Needs permission to manage enterprise properties.",
       "annotations": {
         "title": "Change enterprise properties",
         "readOnlyHint": false,
@@ -121602,8 +121940,14 @@
             "enterprise_slug": "$input.enterprise_slug"
           },
           "ids": {},
-          "outcome": "applied",
-          "summary": "Ran the property operation in {input.mode} mode."
+          "outcome": {
+            "field": "$input.mode",
+            "map": {
+              "preview": "proposed"
+            },
+            "otherwise": "applied"
+          },
+          "summary": "Ran the property operation in {input.mode} mode; a preview changes nothing."
         }
       ],
       "next": [
@@ -121645,6 +121989,27 @@
         {
           "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
           "mode": "preview",
+          "operation": {
+            "action": "create",
+            "property": {
+              "name": "environment",
+              "type": "single_select",
+              "required": true,
+              "options": [
+                {
+                  "value": "production"
+                },
+                {
+                  "value": "staging"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
+          "mode": "commit",
+          "previewToken": "the previewToken the preview returned",
           "operation": {
             "action": "create",
             "property": {
@@ -122933,7 +123298,7 @@
               "action": "push"
             }
           },
-          "why": "to follow the compliance evaluation the push starts on a default branch or a branch with an open pull request",
+          "why": "to follow the compliance evaluation the push starts",
           "call": {
             "tool": "get_compliance_evaluation",
             "arguments": {
@@ -131671,5 +132036,5 @@
       }
     }
   ],
-  "content_hash": "9a2b2c58ff9df0e896f50215d77cd4a44e584a348bbddcb2a1ad5b12dce5dd7e"
+  "content_hash": "f56fed34610a51f56859f076c3196f94e59ba477b0961eb601d082e114dbcccf"
 }
