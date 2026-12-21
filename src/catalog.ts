@@ -108,6 +108,7 @@ export function registerGroupedCatalog(
           inputSchema: op.inputSchema as GroupedContext extends never ? never : { properties?: Record<string, unknown>; required?: string[] },
           idempotencyArg: op.binding.header_args["Idempotency-Key"],
           waitArg: !!(op.inputSchema.properties as Args | undefined)?.wait,
+          pathArgs: Object.values(op.binding.path_args),
         };
       },
       directory,
@@ -339,18 +340,34 @@ export function registerGroupedCatalog(
         {
           title: "Create or update a diagram",
           description:
-            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to a branch of the workspace's repository at the commit you read. Every diagram is laid out and validated first; an invalid one is not written. Then show it with get_diagram.",
+            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to a branch of the workspace's repository at the commit you read. layout auto (the default) positions the nodes first; layout keep saves the positions you give, such as ones check_diagram review helped you tune. Every diagram is validated and an invalid one is not written. Then show it with get_diagram.",
           inputSchema: {
             ...common,
             target: z.enum(["local", "branch"]).default("local"),
             diagram: z.record(z.string(), z.unknown()),
             expected_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            layout: z
+              .enum(["auto", "keep"])
+              .default("auto")
+              .describe("auto positions the nodes before saving; keep saves the positions as given."),
           },
           annotations: { title: "Create or update a diagram", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         },
         async (args, extra: Extra) =>
           withAgentSession(extra?._meta, async () => {
-            if (args.target === "branch") return runById(byId.get("diagrams.branch.save")!, args as Args);
+            if (args.target === "branch") {
+              let diagram: unknown = args.diagram;
+              if (args.layout !== "keep") {
+                const laidOut = await call("diagrams.layout", {
+                  enterprise_id: args.enterprise_id,
+                  workspace_id: args.workspace_id,
+                  diagram,
+                });
+                if (laidOut.isError) return laidOut;
+                diagram = laidOut.structuredContent.diagram;
+              }
+              return runById(byId.get("diagrams.branch.save")!, { ...(args as Args), diagram });
+            }
             const mode = args.expected_digest ? "update_local_diagram" : "create_local_diagram";
             return localDiagram(mode, args as never, await listRoots(), call as never);
           }),

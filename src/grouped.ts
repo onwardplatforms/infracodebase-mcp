@@ -104,6 +104,8 @@ export type OperationInfo = {
   inputSchema: { properties?: Record<string, unknown>; required?: string[] };
   idempotencyArg?: string;
   waitArg?: boolean;
+  /** The arguments the operation's URL is built from. */
+  pathArgs?: string[];
 };
 export type Progress = (progress: number, total: number, message: string) => Promise<void>;
 /** Asks the person to confirm in their own client (spec 3.6): accept, an
@@ -413,8 +415,21 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 
 /** Run one grouped tool call. */
 export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedContext): Promise<LayoutResult> {
-  const input = inferScope(tool, raw);
-  const candidates = matchRoute(tool, input);
+  let input = inferScope(tool, raw);
+  let candidates = matchRoute(tool, input);
+  if (raw.workspace_id === undefined && raw.workspace_slug === undefined && input.workspace_id !== undefined) {
+    // The repository's workspace fills an operation that acts on a workspace. Where
+    // workspace_id only narrows an enterprise-wide read, such as pending decisions,
+    // leaving it out keeps the answer whole.
+    const without = { ...input };
+    delete without.workspace_id;
+    const alternative = matchRoute(tool, without);
+    const pathArgs = alternative.length === 1 ? ctx.operation(alternative[0].operation_id)?.pathArgs : undefined;
+    if (pathArgs && !pathArgs.includes("workspace_id")) {
+      input = without;
+      candidates = alternative;
+    }
+  }
   if (candidates.length !== 1) {
     const help = selectorHelp(tool, input, tool.routes.filter((r) => !r.include));
     const summary =

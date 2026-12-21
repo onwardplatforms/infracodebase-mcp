@@ -17873,6 +17873,48 @@
               "additionalProperties": false
             }
           },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
+          },
           "etag": {
             "type": "string"
           },
@@ -19900,7 +19942,7 @@
     {
       "operation_id": "compliance.exceptions.list",
       "name": "list_compliance_exceptions",
-      "description": "List active exceptions and open requests for one workspace. Pass next_cursor to continue. Requires the workspace.compliance.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
+      "description": "List active exceptions and open requests for one workspace. Each open request says whether you can decide it (can_decide) and why not, so check it before offering to approve. Pass next_cursor to continue. Requires the workspace.compliance.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. For another page, pass the returned next_cursor as cursor and keep the same target and filters.",
       "next": "search_operations",
       "permission": "workspace.compliance.view",
       "toolset": "core",
@@ -20046,6 +20088,27 @@
                     "null"
                   ]
                 },
+                "can_decide": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "cannot_decide_reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "not_an_approver",
+                        "own_request",
+                        "needs_person"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time",
@@ -20062,6 +20125,8 @@
                 "requested_by",
                 "request_number",
                 "etag",
+                "can_decide",
+                "cannot_decide_reason",
                 "created_at"
               ],
               "additionalProperties": false
@@ -26695,6 +26760,421 @@
       }
     },
     {
+      "operation_id": "diagrams.review",
+      "name": "review_diagram_layout",
+      "description": "Score a positioned diagram against its size's target and list concrete moves that would raise the score, the review the in-app agent uses. Requires the workspace.content.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
+      "next": "search_operations",
+      "examples": [
+        {
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "diagram": {
+            "name": "Storage access",
+            "nodes": [
+              {
+                "id": "api",
+                "label": "API"
+              },
+              {
+                "id": "storage",
+                "label": "Storage"
+              }
+            ],
+            "edges": [
+              {
+                "id": "reads",
+                "source": "api",
+                "target": "storage",
+                "label": "reads"
+              }
+            ]
+          }
+        }
+      ],
+      "permission": "workspace.content.view",
+      "toolset": "diagrams",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "diagram": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "nodes": {
+                "maxItems": 250,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "subtitle": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "icon": {
+                      "type": "string",
+                      "maxLength": 2048
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "resource",
+                        "container"
+                      ]
+                    },
+                    "x": {
+                      "default": 0,
+                      "type": "number",
+                      "minimum": -65536,
+                      "maximum": 65536
+                    },
+                    "y": {
+                      "default": 0,
+                      "type": "number",
+                      "minimum": -65536,
+                      "maximum": 65536
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 32768
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 32768
+                    },
+                    "parentId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "parentNode": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "borderStyle": {
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted",
+                        "none"
+                      ]
+                    },
+                    "showHeader": {
+                      "type": "boolean"
+                    },
+                    "decorators": {
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "icon": {
+                            "type": "string",
+                            "maxLength": 2048
+                          },
+                          "position": {
+                            "type": "string",
+                            "enum": [
+                              "top-right",
+                              "bottom-left",
+                              "bottom-right"
+                            ]
+                          },
+                          "tooltip": {
+                            "type": "string",
+                            "maxLength": 512
+                          }
+                        },
+                        "required": [
+                          "icon",
+                          "position"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ]
+                }
+              },
+              "edges": {
+                "maxItems": 600,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "source": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "target": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "red",
+                        "yellow",
+                        "green",
+                        "blue",
+                        "purple"
+                      ]
+                    },
+                    "style": {
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ]
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "bidirectional": {
+                      "type": "boolean"
+                    },
+                    "sourceHandle": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "bottom",
+                        "left",
+                        "right"
+                      ]
+                    },
+                    "targetHandle": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "bottom",
+                        "left",
+                        "right"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "source",
+                    "target"
+                  ]
+                }
+              },
+              "legend": {
+                "type": "object",
+                "properties": {
+                  "edges": {
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "maxLength": 512
+                        },
+                        "color": {
+                          "type": "string",
+                          "enum": [
+                            "red",
+                            "yellow",
+                            "green",
+                            "blue",
+                            "purple"
+                          ]
+                        },
+                        "style": {
+                          "type": "string",
+                          "enum": [
+                            "solid",
+                            "dashed",
+                            "dotted"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "nodes",
+              "edges"
+            ],
+            "additionalProperties": false
+          },
+          "enterprise_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "enterprise_id",
+            "description": "Use the enterprise slug instead of enterprise_id."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id."
+          }
+        },
+        "examples": [
+          {
+            "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+            "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "diagram": {
+              "name": "Storage access",
+              "nodes": [
+                {
+                  "id": "api",
+                  "label": "API"
+                },
+                {
+                  "id": "storage",
+                  "label": "Storage"
+                }
+              ],
+              "edges": [
+                {
+                  "id": "reads",
+                  "source": "api",
+                  "target": "storage",
+                  "label": "reads"
+                }
+              ]
+            }
+          }
+        ],
+        "required": [
+          "diagram"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number",
+            "description": "The layout score of the positions as given, 0 to 100."
+          },
+          "target": {
+            "type": "number",
+            "description": "The score a diagram of this size should reach before it is called finished."
+          },
+          "meets_target": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "points",
+                "max",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Concrete moves that raise the score, most of them naming a node and its new x or y."
+          }
+        },
+        "required": [
+          "score",
+          "target",
+          "meets_target",
+          "checks",
+          "suggestions"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "POST",
+        "path": "/enterprises/{eid}/workspaces/{wid}/diagrams/review",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/diagram": "diagram"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "DiagramReview"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "diagrams.branch.save",
       "name": "save_branch_diagram",
       "description": "Save a reviewed diagram to a branch if it still points at the commit you read. Requires the workspace.content.edit permission on the target. Next, call get_branch_diagrams to inspect the resulting state. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
@@ -27234,7 +27714,7 @@
     {
       "operation_id": "diagrams.validate",
       "name": "validate_diagram",
-      "description": "Check the nodes, connections and layout of a diagram. Requires the workspace.content.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Check the nodes, connections and layout of a diagram, and score its layout as positioned. Requires the workspace.content.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
       "next": "search_operations",
       "examples": [
         {
@@ -27608,11 +28088,19 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "description": "The layout score of the positions as given, 0 to 100. Null for an empty diagram.",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
           "valid",
-          "issues"
+          "issues",
+          "score"
         ],
         "additionalProperties": false
       },
@@ -33759,6 +34247,221 @@
       }
     },
     {
+      "operation_id": "connectors.workspace.list",
+      "name": "list_workspace_connectors",
+      "description": "List the enterprise's connections with whether each is on in one workspace, the tools it offers and whether you can turn it on or off there. active_tools lists every MCP tool agents in the workspace can use. Optional connections are off in a workspace until someone turns them on; required ones are always on; workflow-only ones never are. Turn one on or off with set_workspace_connector. Needs permission to view the workspace's tools. Requires the workspace.tools.view permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
+      "next": "search_operations",
+      "permission": "workspace.tools.view",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enterprise_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "enterprise_id",
+            "description": "Use the enterprise slug instead of enterprise_id."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "workspace_connection"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "connector": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug"
+                  ],
+                  "additionalProperties": false
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether the connection is on in this workspace."
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "The enterprise requires it in every workspace, so it is always on."
+                },
+                "workflow_only": {
+                  "type": "boolean",
+                  "description": "Only workflows granted it may use it, so it is never on in a workspace."
+                },
+                "can_change": {
+                  "type": "boolean",
+                  "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
+                },
+                "mcp": {
+                  "type": "boolean",
+                  "description": "Whether the enterprise offers its tools over MCP. When false, agents reach it only through its CLI or SDK."
+                },
+                "tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The tools its last successful check found. Empty when it has never passed a check."
+                },
+                "tools_checked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "name",
+                "slug",
+                "connector",
+                "enabled",
+                "required",
+                "workflow_only",
+                "can_change",
+                "mcp",
+                "tools",
+                "tools_checked_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "active_tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connection_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "connection": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "connection_id",
+                "connection"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every MCP tool an agent in this workspace can use: the tools of each connection that is on and offered over MCP."
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "active_tools"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "GET",
+        "path": "/enterprises/{eid}/workspaces/{wid}/connectors",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {},
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceConnectionList"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "connectors.connections.refresh",
       "name": "refresh_connector_status",
       "description": "Recheck the reviewed connection and persist its verification status. Personal callers use their own delegated grant where available. Requires the enterprise.tools.view permission on the target. Use search_operations to find the corresponding read or activity report and verify the outcome. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
@@ -36063,6 +36766,184 @@
       }
     },
     {
+      "operation_id": "connectors.workspace.update",
+      "name": "set_workspace_connector",
+      "description": "Turn one of the enterprise's connections on or off in one workspace, so agents working there can or can't use its tools. connection_id comes from list_workspace_connectors. The enterprise connection itself is unchanged. A required connection can't be turned off, and a workflow-only one can't be turned on. Repeating a call that already took effect changes nothing. Needs permission to manage the workspace's tools. Requires the workspace.tools.manage permission on the target. Next, call list_workspace_connectors to inspect the resulting state.",
+      "next": "list_workspace_connectors",
+      "permission": "workspace.tools.manage",
+      "toolset": "integrations",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enterprise_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "connection_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enterprise_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "enterprise_id",
+            "description": "Use the enterprise slug instead of enterprise_id."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id."
+          }
+        },
+        "required": [
+          "connection_id",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "workspace_connection"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "connector": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "additionalProperties": false
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the connection is on in this workspace."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "The enterprise requires it in every workspace, so it is always on."
+          },
+          "workflow_only": {
+            "type": "boolean",
+            "description": "Only workflows granted it may use it, so it is never on in a workspace."
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
+          },
+          "mcp": {
+            "type": "boolean",
+            "description": "Whether the enterprise offers its tools over MCP. When false, agents reach it only through its CLI or SDK."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The tools its last successful check found. Empty when it has never passed a check."
+          },
+          "tools_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "name",
+          "slug",
+          "connector",
+          "enabled",
+          "required",
+          "workflow_only",
+          "can_change",
+          "mcp",
+          "tools",
+          "tools_checked_at"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "method": "PUT",
+        "path": "/enterprises/{eid}/workspaces/{wid}/connectors/{cid}",
+        "path_args": {
+          "eid": "enterprise_id",
+          "wid": "workspace_id",
+          "cid": "connection_id"
+        },
+        "query_args": {},
+        "header_args": {},
+        "body_args": {
+          "/enabled": "enabled"
+        },
+        "success": {
+          "200": {
+            "body": "json",
+            "schema": "WorkspaceConnection"
+          }
+        }
+      }
+    },
+    {
       "operation_id": "workspace.agent_publication.update",
       "name": "set_workspace_publication_policy",
       "description": "Change when this workspace opens draft change requests, or send null to inherit the enterprise policy. Requires the workspace.settings.update permission on the target. Next, call get_workspace_publication_policy to inspect the resulting state. Pass the ETag from the version you reviewed. If it has changed, read it again before editing.",
@@ -38046,8 +38927,23 @@
     {
       "operation_id": "enterprise.rulesets.rules.create",
       "name": "create_enterprise_rule",
-      "description": "Submit a new enterprise rule for review. The live ruleset changes on approval. Requires the enterprise.rulesets.manage permission on the target. Next, call list_enterprise_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response. Select the enterprise before choosing resources. Access is evaluated for the current credential in that enterprise.",
+      "description": "Submit a new enterprise rule for review. The live ruleset changes on approval. Send policies to have the review carry policy code you tested. Leave policies out and one is drafted from the rule text. Requires the enterprise.rulesets.manage permission on the target. Next, call list_enterprise_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "list_enterprise_rules",
+      "examples": [
+        {
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+          "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "title": "Keep buckets private",
+          "content": "Every storage bucket must block public access.",
+          "policies": [
+            {
+              "target_format": "terraform",
+              "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+            }
+          ]
+        }
+      ],
       "permission": "enterprise.rulesets.manage",
       "toolset": "ruleset_authoring",
       "annotations": {
@@ -38095,6 +38991,40 @@
             "default": false,
             "type": "boolean"
           },
+          "policies": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target_format": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                "policy": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50000
+                },
+                "coverage_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "target_format",
+                "policy"
+              ]
+            }
+          },
           "request_id": {
             "type": "string",
             "minLength": 1,
@@ -38116,6 +39046,21 @@
             "description": "Use the ruleset slug instead of ruleset_id."
           }
         },
+        "examples": [
+          {
+            "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+            "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "title": "Keep buckets private",
+            "content": "Every storage bucket must block public access.",
+            "policies": [
+              {
+                "target_format": "terraform",
+                "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+              }
+            ]
+          }
+        ],
         "required": [
           "title",
           "content",
@@ -38254,7 +39199,8 @@
           "/slug": "slug",
           "/order": "order",
           "/enabled": "enabled",
-          "/required": "required"
+          "/required": "required",
+          "/policies": "policies"
         },
         "success": {
           "202": {
@@ -38489,6 +39435,48 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -38534,8 +39522,22 @@
     {
       "operation_id": "personal.rulesets.rules.create",
       "name": "create_personal_rule",
-      "description": "Publish a new rule in your personal ruleset. Use the signed-in person's own credential to access their records. Next, call list_personal_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response. The result is scoped to the current identity. Check the selected account if you cannot see an expected record.",
+      "description": "Publish a new rule in your personal ruleset. Send policies to publish tested policy code with it. Use the signed-in person's own credential to access their records. Next, call list_personal_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "list_personal_rules",
+      "examples": [
+        {
+          "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+          "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "title": "Keep buckets private",
+          "content": "Every storage bucket must block public access.",
+          "policies": [
+            {
+              "target_format": "terraform",
+              "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+            }
+          ]
+        }
+      ],
       "permission": "self",
       "toolset": "ruleset_authoring",
       "annotations": {
@@ -38579,6 +39581,40 @@
             "default": false,
             "type": "boolean"
           },
+          "policies": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target_format": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                "policy": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50000
+                },
+                "coverage_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "target_format",
+                "policy"
+              ]
+            }
+          },
           "request_id": {
             "type": "string",
             "minLength": 1,
@@ -38593,6 +39629,20 @@
             "description": "Use the ruleset slug instead of ruleset_id."
           }
         },
+        "examples": [
+          {
+            "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+            "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "title": "Keep buckets private",
+            "content": "Every storage bucket must block public access.",
+            "policies": [
+              {
+                "target_format": "terraform",
+                "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+              }
+            ]
+          }
+        ],
         "required": [
           "title",
           "content",
@@ -38730,7 +39780,8 @@
           "/slug": "slug",
           "/order": "order",
           "/enabled": "enabled",
-          "/required": "required"
+          "/required": "required",
+          "/policies": "policies"
         },
         "success": {
           "201": {
@@ -38947,6 +39998,48 @@
               "additionalProperties": false
             }
           },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
+          },
           "etag": {
             "type": "string"
           }
@@ -38991,8 +40084,24 @@
     {
       "operation_id": "workspace.rulesets.rules.create",
       "name": "create_workspace_rule",
-      "description": "Submit a new workspace rule for review. The live ruleset changes on approval. Requires the workspace.rulesets.manage permission on the target. Next, call list_workspace_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response. Choose the workspace from the caller's visible workspaces. A workspace slug resolves within its enterprise.",
+      "description": "Submit a new workspace rule for review. The live ruleset changes on approval. Send policies to have the review carry policy code you tested. Leave policies out and one is drafted from the rule text. Requires the workspace.rulesets.manage permission on the target. Next, call list_workspace_rules to inspect the resulting state. Reuse the same request ID and arguments when retrying after an interrupted response.",
       "next": "list_workspace_rules",
+      "examples": [
+        {
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe023",
+          "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+          "title": "Keep buckets private",
+          "content": "Every storage bucket must block public access.",
+          "policies": [
+            {
+              "target_format": "terraform",
+              "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+            }
+          ]
+        }
+      ],
       "permission": "workspace.rulesets.manage",
       "toolset": "ruleset_authoring",
       "annotations": {
@@ -39044,6 +40153,40 @@
             "default": false,
             "type": "boolean"
           },
+          "policies": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "target_format": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                "policy": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50000
+                },
+                "coverage_note": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "target_format",
+                "policy"
+              ]
+            }
+          },
           "request_id": {
             "type": "string",
             "minLength": 1,
@@ -39072,6 +40215,22 @@
             "description": "Use the ruleset slug instead of ruleset_id."
           }
         },
+        "examples": [
+          {
+            "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe021",
+            "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "ruleset_id": "01902df9-e8d1-47bb-b83b-f8da70abe023",
+            "request_id": "01902df9-e8d1-47bb-b83b-f8da70abe022",
+            "title": "Keep buckets private",
+            "content": "Every storage bucket must block public access.",
+            "policies": [
+              {
+                "target_format": "terraform",
+                "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+              }
+            ]
+          }
+        ],
         "required": [
           "title",
           "content",
@@ -39211,7 +40370,8 @@
           "/slug": "slug",
           "/order": "order",
           "/enabled": "enabled",
-          "/required": "required"
+          "/required": "required",
+          "/policies": "policies"
         },
         "success": {
           "202": {
@@ -39406,6 +40566,48 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
           },
           "etag": {
             "type": "string"
@@ -42175,6 +43377,48 @@
               "additionalProperties": false
             }
           },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
+          },
           "etag": {
             "type": "string"
           },
@@ -42763,6 +44007,48 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
           },
           "etag": {
             "type": "string"
@@ -49045,6 +50331,16 @@
                 "title": "Encrypt storage at rest",
                 "content": "Every storage account must encrypt data at rest.",
                 "required": true
+              },
+              {
+                "title": "Keep buckets private",
+                "content": "Every storage bucket must block public access.",
+                "policies": [
+                  {
+                    "target_format": "terraform",
+                    "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                  }
+                ]
               }
             ],
             "update": [
@@ -49157,6 +50453,40 @@
                     "required": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "policies": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_format": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "policy": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50000
+                          },
+                          "coverage_note": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_format",
+                          "policy"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -49292,6 +50622,16 @@
                   "title": "Encrypt storage at rest",
                   "content": "Every storage account must encrypt data at rest.",
                   "required": true
+                },
+                {
+                  "title": "Keep buckets private",
+                  "content": "Every storage bucket must block public access.",
+                  "policies": [
+                    {
+                      "target_format": "terraform",
+                      "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                    }
+                  ]
                 }
               ],
               "update": [
@@ -49803,6 +51143,16 @@
                 "title": "Encrypt storage at rest",
                 "content": "Every storage account must encrypt data at rest.",
                 "required": true
+              },
+              {
+                "title": "Keep buckets private",
+                "content": "Every storage bucket must block public access.",
+                "policies": [
+                  {
+                    "target_format": "terraform",
+                    "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                  }
+                ]
               }
             ],
             "update": [
@@ -49911,6 +51261,40 @@
                     "required": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "policies": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_format": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "policy": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50000
+                          },
+                          "coverage_note": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_format",
+                          "policy"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -50038,6 +51422,16 @@
                   "title": "Encrypt storage at rest",
                   "content": "Every storage account must encrypt data at rest.",
                   "required": true
+                },
+                {
+                  "title": "Keep buckets private",
+                  "content": "Every storage bucket must block public access.",
+                  "policies": [
+                    {
+                      "target_format": "terraform",
+                      "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                    }
+                  ]
                 }
               ],
               "update": [
@@ -50576,6 +51970,16 @@
                 "title": "Encrypt storage at rest",
                 "content": "Every storage account must encrypt data at rest.",
                 "required": true
+              },
+              {
+                "title": "Keep buckets private",
+                "content": "Every storage bucket must block public access.",
+                "policies": [
+                  {
+                    "target_format": "terraform",
+                    "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                  }
+                ]
               }
             ],
             "update": [
@@ -50692,6 +52096,40 @@
                     "required": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "policies": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_format": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "policy": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50000
+                          },
+                          "coverage_note": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_format",
+                          "policy"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -50835,6 +52273,16 @@
                   "title": "Encrypt storage at rest",
                   "content": "Every storage account must encrypt data at rest.",
                   "required": true
+                },
+                {
+                  "title": "Keep buckets private",
+                  "content": "Every storage bucket must block public access.",
+                  "policies": [
+                    {
+                      "target_format": "terraform",
+                      "policy": "package main\ndeny contains \"Buckets must be private\" if { input.resource.aws_s3_bucket[_][_].acl == \"public-read\" }"
+                    }
+                  ]
                 }
               ],
               "update": [
@@ -51231,7 +52679,7 @@
     {
       "operation_id": "enterprise.rulesets.rules.policies.test",
       "name": "test_enterprise_rule_policy",
-      "description": "Test a draft Rego policy before its enterprise rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies on update_enterprise_rule. Requires the enterprise.rulesets.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
+      "description": "Test a draft Rego policy before its enterprise rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies when you create the rule, or on update_enterprise_rule for a rule that exists. Requires the enterprise.rulesets.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
       "next": "search_operations",
       "examples": [
         {
@@ -51479,7 +52927,7 @@
     {
       "operation_id": "personal.rulesets.rules.policies.test",
       "name": "test_personal_rule_policy",
-      "description": "Test a draft Rego policy before its personal rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies on update_personal_rule. Use the signed-in person's own credential to access their records. Use search_operations to find related operations and inspect their arguments before making a change.",
+      "description": "Test a draft Rego policy before its personal rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies when you create the rule, or on update_personal_rule for a rule that exists. Use the signed-in person's own credential to access their records. Use search_operations to find related operations and inspect their arguments before making a change.",
       "next": "search_operations",
       "examples": [
         {
@@ -51712,7 +53160,7 @@
     {
       "operation_id": "workspace.rulesets.rules.policies.test",
       "name": "test_workspace_rule_policy",
-      "description": "Test a draft Rego policy before its workspace rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies on update_workspace_rule. Requires the workspace.rulesets.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
+      "description": "Test a draft Rego policy before its workspace rule exists. Pass the target format, the policy and one compliant and one violating example. Each example reports pass or fail and whether that matches what it should do. Nothing is saved. When all_match is true, send the same policy in policies when you create the rule, or on update_workspace_rule for a rule that exists. Requires the workspace.rulesets.manage permission on the target. Use search_operations to find related operations and inspect their arguments before making a change.",
       "next": "search_operations",
       "examples": [
         {
@@ -52431,6 +53879,48 @@
               "additionalProperties": false
             }
           },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
+          },
           "etag": {
             "type": "string"
           }
@@ -52897,6 +54387,48 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
           },
           "etag": {
             "type": "string"
@@ -53423,6 +54955,48 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pending_review": {
+            "type": "object",
+            "properties": {
+              "change_count": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "new_rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "review_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "can_approve": {
+                "type": "boolean"
+              },
+              "action_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change_count",
+              "new_rule_count",
+              "review_ids",
+              "can_approve",
+              "action_path",
+              "message"
+            ],
+            "additionalProperties": false
           },
           "etag": {
             "type": "string"
@@ -71880,6 +73454,53 @@
                 },
                 "required": {
                   "type": "boolean"
+                },
+                "rule_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "pending_review": {
+                  "type": "object",
+                  "properties": {
+                    "change_count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "new_rule_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "review_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "can_approve": {
+                      "type": "boolean"
+                    },
+                    "action_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "change_count",
+                    "new_rule_count",
+                    "review_ids",
+                    "can_approve",
+                    "action_path",
+                    "message"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -71887,7 +73508,8 @@
                 "slug",
                 "name",
                 "description",
-                "required"
+                "required",
+                "rule_count"
               ],
               "additionalProperties": false
             }
@@ -82583,6 +84205,48 @@
             ],
             "additionalProperties": false
           }
+        },
+        "pending_review": {
+          "type": "object",
+          "properties": {
+            "change_count": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "new_rule_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "review_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "can_approve": {
+              "type": "boolean"
+            },
+            "action_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "change_count",
+            "new_rule_count",
+            "review_ids",
+            "can_approve",
+            "action_path",
+            "message"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -92165,6 +93829,27 @@
                   "null"
                 ]
               },
+              "can_decide": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "cannot_decide_reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "not_an_approver",
+                      "own_request",
+                      "needs_person"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "created_at": {
                 "type": "string",
                 "format": "date-time",
@@ -92181,6 +93866,8 @@
               "requested_by",
               "request_number",
               "etag",
+              "can_decide",
+              "cannot_decide_reason",
               "created_at"
             ],
             "additionalProperties": false
@@ -93739,11 +95426,19 @@
             ],
             "additionalProperties": false
           }
+        },
+        "score": {
+          "description": "The layout score of the positions as given, 0 to 100. Null for an empty diagram.",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
         "valid",
-        "issues"
+        "issues",
+        "score"
       ],
       "additionalProperties": false
     },
@@ -94042,6 +95737,65 @@
         "diagram",
         "issues",
         "score"
+      ],
+      "additionalProperties": false
+    },
+    "DiagramReview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "number",
+          "description": "The layout score of the positions as given, 0 to 100."
+        },
+        "target": {
+          "type": "number",
+          "description": "The score a diagram of this size should reach before it is called finished."
+        },
+        "meets_target": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "points": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "points",
+              "max",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Concrete moves that raise the score, most of them naming a node and its new x or y."
+        }
+      },
+      "required": [
+        "score",
+        "target",
+        "meets_target",
+        "checks",
+        "suggestions"
       ],
       "additionalProperties": false
     },
@@ -97056,6 +98810,53 @@
               },
               "required": {
                 "type": "boolean"
+              },
+              "rule_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pending_review": {
+                "type": "object",
+                "properties": {
+                  "change_count": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "new_rule_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "review_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "can_approve": {
+                    "type": "boolean"
+                  },
+                  "action_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "change_count",
+                  "new_rule_count",
+                  "review_ids",
+                  "can_approve",
+                  "action_path",
+                  "message"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -97063,7 +98864,8 @@
               "slug",
               "name",
               "description",
-              "required"
+              "required",
+              "rule_count"
             ],
             "additionalProperties": false
           }
@@ -100480,6 +102282,266 @@
       ],
       "additionalProperties": false
     },
+    "WorkspaceConnectionList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "list"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "const": "workspace_connection"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "connector": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slug"
+                ],
+                "additionalProperties": false
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether the connection is on in this workspace."
+              },
+              "required": {
+                "type": "boolean",
+                "description": "The enterprise requires it in every workspace, so it is always on."
+              },
+              "workflow_only": {
+                "type": "boolean",
+                "description": "Only workflows granted it may use it, so it is never on in a workspace."
+              },
+              "can_change": {
+                "type": "boolean",
+                "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
+              },
+              "mcp": {
+                "type": "boolean",
+                "description": "Whether the enterprise offers its tools over MCP. When false, agents reach it only through its CLI or SDK."
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "description"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The tools its last successful check found. Empty when it has never passed a check."
+              },
+              "tools_checked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "name",
+              "slug",
+              "connector",
+              "enabled",
+              "required",
+              "workflow_only",
+              "can_change",
+              "mcp",
+              "tools",
+              "tools_checked_at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "active_tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "connection_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "connection": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "connection_id",
+              "connection"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Every MCP tool an agent in this workspace can use: the tools of each connection that is on and offered over MCP."
+        }
+      },
+      "required": [
+        "object",
+        "data",
+        "active_tools"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceConnection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "const": "workspace_connection"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "connector": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "slug"
+          ],
+          "additionalProperties": false
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the connection is on in this workspace."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "The enterprise requires it in every workspace, so it is always on."
+        },
+        "workflow_only": {
+          "type": "boolean",
+          "description": "Only workflows granted it may use it, so it is never on in a workspace."
+        },
+        "can_change": {
+          "type": "boolean",
+          "description": "Whether you can turn it on or off here: you manage this workspace's tools, and it is neither required nor workflow-only."
+        },
+        "mcp": {
+          "type": "boolean",
+          "description": "Whether the enterprise offers its tools over MCP. When false, agents reach it only through its CLI or SDK."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The tools its last successful check found. Empty when it has never passed a check."
+        },
+        "tools_checked_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "object",
+        "id",
+        "name",
+        "slug",
+        "connector",
+        "enabled",
+        "required",
+        "workflow_only",
+        "can_change",
+        "mcp",
+        "tools",
+        "tools_checked_at"
+      ],
+      "additionalProperties": false
+    },
     "CustomConnectorDiscovery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -102695,7 +104757,7 @@
       "additionalProperties": false
     }
   },
-  "server_instructions": "Jobs people bring most often, and the tools for each:\n- Write or change infrastructure code: get_workspace_context, then list_modules, write against the rules, push, then get_compliance_evaluation for the pushed commit with wait, or trigger_compliance_evaluation if none started.\n- Fix or explain failing findings: get_compliance_evaluation with include findings, fix the code, or submit_compliance_exceptions after the person agrees to the type and justification.\n- Bring a repository under governance: get_workspace_context, plan_workspace_setup, show the plan, then setup_workspace with its plan_id.\n- Answer what needs me: list_pending_decisions, then decide (approvals toolset) or the item's link.\n- Run a process: list_workflows, run_workflow, then get_workflow_run with wait.\n- Change the rules: get_ruleset_details, then edit_ruleset (ruleset_authoring toolset); test policies first with test_rule_policy.\nEvery result has the same layout: summary, outcome for writes, state for anything that runs, ids under the argument names the next tool takes, data, and next. Follow next: it lists the calls that make sense now with their arguments filled in. When outcome is proposed, tell the person who decides it and give them the link; the change is not done.",
+  "server_instructions": "Jobs people bring most often, and the tools for each:\n- Write or change infrastructure code: get_workspace_context, then list_modules, write against the rules, push, then get_compliance_evaluation for the pushed commit with wait, or trigger_compliance_evaluation if none started.\n- Fix or explain failing findings: get_compliance_evaluation with include findings, fix the code, or submit_compliance_exceptions after the person agrees to the type and justification.\n- Bring a repository under governance: get_workspace_context, plan_workspace_setup, show the plan, then setup_workspace with its plan_id.\n- Answer what needs me: list_pending_decisions, then decide (approvals toolset) or the item's link.\n- Run a process: list_workflows, run_workflow, then get_workflow_run with wait.\n- Draw or change an architecture diagram: get_diagram_guidelines, write the draft, check_diagram layout then review until it meets its target score, then edit_diagram to save it in the repository and get_diagram to show it. Use these rather than a general drawing or artifact tool, so the diagram stays with the workspace.\n- Change the rules: get_ruleset_details, then edit_ruleset (ruleset_authoring toolset); test policies first with test_rule_policy.\nEvery result has the same layout: summary, outcome for writes, state for anything that runs, ids under the argument names the next tool takes, data, and next. Follow next: it lists the calls that make sense now with their arguments filled in. When outcome is proposed, tell the person who decides it and give them the link; the change is not done.",
   "toolsets": {
     "core": {
       "label": "Write governed infrastructure code, check compliance and run workflows",
@@ -104824,6 +106886,19 @@
         }
       ],
       "next": [
+        {
+          "when": {
+            "field": {
+              "path": "pending_review",
+              "exists": true
+            }
+          },
+          "why": "changes to this ruleset are in review and not live; relay pending_review.message instead of treating the ruleset as empty",
+          "person": {
+            "role": "ruleset approver",
+            "action": "decide the review at pending_review.action_path"
+          }
+        },
         {
           "why": "to change this ruleset or its rules, after enabling ruleset_authoring",
           "call": {
@@ -108485,7 +110560,7 @@
       "name": "edit_ruleset",
       "title": "Edit a ruleset",
       "toolset": "ruleset_authoring",
-      "description": "Use to create a ruleset or change one and its rules. Without ruleset_id, creates a ruleset at scope from title, description and tags; add its rules in a second call. With ruleset_id and etag (from get_ruleset_details), rules carries one change set: create (new rules), update (rule_id with changed fields) and remove (rule_ids), plus any ruleset fields; leave rules out to change only the ruleset's fields. Single-rule fields (content to add, rule_id to update, remove_rule_id to remove) still work but open one review each. Test a policy first with test_rule_policy. To choose which workspaces get a ruleset, use set_ruleset_availability; to import from a chat or workbook, use import_rules. Personal changes publish at once; enterprise and workspace changes open one review that another ruleset approver decides. Needs permission to manage rulesets at that scope.",
+      "description": "Use to create a ruleset or change one and its rules. Without ruleset_id, creates a ruleset at scope from title, description and tags; add its rules in a second call. With ruleset_id and etag (from get_ruleset_details), rules carries one change set: create, update (rule_id with changed fields) and remove (rule_ids), plus any ruleset fields; leave rules out to change only the ruleset's fields. Single-rule fields (content, rule_id, remove_rule_id) still work but open one review each. Send a new rule's tested policy in its policies (test with test_rule_policy first); without policies one is drafted from the rule text. To choose which workspaces get a ruleset, use set_ruleset_availability; to import, use import_rules. Personal changes publish at once; enterprise and workspace changes open one review that another approver decides. Needs permission to manage rulesets at that scope.",
       "annotations": {
         "title": "Edit a ruleset",
         "readOnlyHint": false,
@@ -108595,6 +110670,40 @@
                     "required": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "policies": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_format": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "policy": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50000
+                          },
+                          "coverage_note": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 10000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_format",
+                          "policy"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -108776,11 +110885,6 @@
             "maximum": 9007199254740991,
             "description": "Used with scope personal; scope enterprise; scope workspace."
           },
-          "rule_id": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Used with scope personal; scope enterprise; scope workspace."
-          },
           "policies": {
             "maxItems": 10,
             "type": "array",
@@ -108814,6 +110918,11 @@
                 "policy"
               ]
             },
+            "description": "Used with scope personal; scope enterprise; scope workspace."
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1,
             "description": "Used with scope personal; scope enterprise; scope workspace."
           },
           "remove_rule_id": {
@@ -109203,6 +111312,7 @@
             "order": "$input.order",
             "enabled": "$input.enabled",
             "required": "$input.required",
+            "policies": "$input.policies",
             "request_id": "$input.request_id",
             "ruleset_slug": "$input.ruleset_slug"
           },
@@ -109241,6 +111351,7 @@
             "order": "$input.order",
             "enabled": "$input.enabled",
             "required": "$input.required",
+            "policies": "$input.policies",
             "request_id": "$input.request_id",
             "enterprise_slug": "$input.enterprise_slug",
             "ruleset_slug": "$input.ruleset_slug"
@@ -109281,6 +111392,7 @@
             "order": "$input.order",
             "enabled": "$input.enabled",
             "required": "$input.required",
+            "policies": "$input.policies",
             "request_id": "$input.request_id",
             "enterprise_slug": "$input.enterprise_slug",
             "workspace_slug": "$input.workspace_slug",
@@ -110531,7 +112643,7 @@
       "name": "set_ruleset_availability",
       "title": "Choose where a ruleset applies",
       "toolset": "ruleset_authoring",
-      "description": "Use to change which workspaces follow a ruleset, not its rules (for those, use edit_ruleset). action visibility sets which workspaces get an enterprise ruleset, by a condition on workspace properties. Call it first without preview_token: nothing changes, and the result lists the workspaces that gain or lose the ruleset and a preview_token. Show the person, then call again with the same condition and that preview_token. action attach or detach adds or removes an optional enterprise ruleset in workspace_id. action enforce turns an inherited enterprise ruleset on or off in the workspace (enabled), unless it is required. attach, detach and enforce need the attachment etag from get_ruleset_details with include attachment. Changes apply at once. Needs permission to approve rulesets at the enterprise or in the workspace.",
+      "description": "Use to change which workspaces follow a ruleset, not its rules (for those, use edit_ruleset). action visibility sets which workspaces get an enterprise ruleset, by a condition on workspace properties: call it without preview_token to list the workspaces that gain or lose it, show the person, then repeat with the preview_token. action attach or detach adds or removes an optional enterprise ruleset in workspace_id; action enforce turns an inherited one on or off (enabled) unless it is required. All three need the etag from get_ruleset_details with include attachment. Attaching is needed only when coverage.discovery in get_workspace_context is off: automatic checks every applicable ruleset unattached, and manual proposes attachments through plan_coverage (enable_toolsets coverage). Changes apply at once. Needs permission to approve rulesets at the enterprise or in the workspace.",
       "annotations": {
         "title": "Choose where a ruleset applies",
         "readOnlyHint": false,
@@ -115800,7 +117912,7 @@
       "name": "check_diagram",
       "title": "Check a draft diagram",
       "toolset": "diagrams",
-      "description": "Use to check a draft diagram before saving it; nothing is saved. Pass diagram with nodes and edges as get_diagram_guidelines describes. action layout (the default) validates the draft, positions the nodes, sizes the containers and scores the result, returning the laid-out diagram to save. validate only lists errors and warnings, each with a suggested fix. render draws the diagram as a png or svg image (format) for the person to look at. Fix every error before saving. To save, pass the laid-out diagram to edit_diagram, which validates and lays out again. Needs permission to view the workspace's content.",
+      "description": "Use to check a draft diagram before saving it; nothing is saved. Pass diagram with nodes and edges as get_diagram_guidelines describes. action layout (the default) validates the draft, positions the nodes, sizes the containers and scores the result. review scores the positions as given against the target for the diagram's size, with concrete moves that raise the score; apply them and review again until it meets the target. validate lists errors and warnings, each with a fix, and the score. render draws it as a png or svg image (format). Fix every error before saving with edit_diagram. Needs permission to view the workspace's content.",
       "annotations": {
         "title": "Check a draft diagram",
         "readOnlyHint": true,
@@ -115812,6 +117924,7 @@
         "action": {
           "validate": "List errors and warnings in the draft, each with a suggested fix.",
           "layout": "Validate, position nodes, size containers and score the layout.",
+          "review": "Score the positions as given and list the moves that would raise the score.",
           "render": "Draw the draft as a png or svg image."
         }
       },
@@ -115826,9 +117939,10 @@
             "enum": [
               "validate",
               "layout",
+              "review",
               "render"
             ],
-            "description": "validate: List errors and warnings in the draft, each with a suggested fix. layout: Validate, position nodes, size containers and score the layout. render: Draw the draft as a png or svg image. Default layout."
+            "description": "validate: List errors and warnings in the draft, each with a suggested fix. layout: Validate, position nodes, size containers and score the layout. review: Score the positions as given and list the moves that would raise the score. render: Draw the draft as a png or svg image. Default layout."
           },
           "enterprise_id": {
             "type": "string",
@@ -116276,6 +118390,21 @@
         },
         {
           "select": {
+            "action": "review"
+          },
+          "operation_id": "diagrams.review",
+          "args": {
+            "enterprise_id": "$input.enterprise_id",
+            "workspace_id": "$input.workspace_id",
+            "diagram": "$input.diagram",
+            "enterprise_slug": "$input.enterprise_slug",
+            "workspace_slug": "$input.workspace_slug"
+          },
+          "ids": {},
+          "summary": "Reviewed the layout: {data.score} against a target of {data.target}."
+        },
+        {
+          "select": {
             "action": "render"
           },
           "operation_id": "diagrams.render",
@@ -116340,6 +118469,41 @@
               "action": "layout"
             }
           },
+          "why": "to see which moves would raise the score before saving",
+          "call": {
+            "tool": "check_diagram",
+            "arguments": {
+              "action": "review",
+              "workspace_id": "$input.workspace_id",
+              "diagram": "$data.diagram"
+            }
+          }
+        },
+        {
+          "when": {
+            "select": {
+              "action": "review"
+            },
+            "field": {
+              "path": "meets_target",
+              "equals": true
+            }
+          },
+          "why": "to save the diagram with these positions",
+          "call": {
+            "tool": "edit_diagram",
+            "arguments": {
+              "diagram": "$input.diagram",
+              "layout": "keep"
+            }
+          }
+        },
+        {
+          "when": {
+            "select": {
+              "action": "layout"
+            }
+          },
           "why": "to show the person the laid-out diagram as an image",
           "call": {
             "tool": "check_diagram",
@@ -116360,7 +118524,8 @@
           "call": {
             "tool": "edit_diagram",
             "arguments": {
-              "diagram": "$data.diagram"
+              "diagram": "$data.diagram",
+              "layout": "keep"
             }
           }
         },
@@ -116374,7 +118539,8 @@
           "call": {
             "tool": "edit_diagram",
             "arguments": {
-              "diagram": "$input.diagram"
+              "diagram": "$input.diagram",
+              "layout": "keep"
             }
           }
         }
@@ -116445,6 +118611,39 @@
             ]
           },
           "direction": "LR"
+        },
+        {
+          "action": "review",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe002",
+          "diagram": {
+            "name": "Reports service",
+            "nodes": [
+              {
+                "id": "vnet",
+                "label": "Reports VNet",
+                "type": "container"
+              },
+              {
+                "id": "app",
+                "label": "Reports API",
+                "parentId": "vnet",
+                "icon": "azure/app-service"
+              },
+              {
+                "id": "storage",
+                "label": "Reports storage",
+                "icon": "azure/storage-account"
+              }
+            ],
+            "edges": [
+              {
+                "id": "app-storage",
+                "source": "app",
+                "target": "storage",
+                "label": "writes reports"
+              }
+            ]
+          }
         },
         {
           "action": "render",
@@ -122396,7 +124595,7 @@
       "name": "list_notifications",
       "title": "Read your notifications",
       "toolset": "access",
-      "description": "Use when the person asks what happened recently that concerns them: invitations, mentions, finished agent runs and announcements. Lists their notifications, newest first; pass unread true for only the unread ones. Pass notification_id to read one in full with its link. include preferences adds which kinds of notification they receive. For items waiting on their decision, such as exception requests or workflow approvals, list_pending_decisions is the better read. Marking notifications read and changing preferences stay in the product. Reads only the signed-in person's own notifications.",
+      "description": "Use when the person asks what happened recently that concerns them: invitations, mentions, finished agent runs and announcements. Lists their notifications, newest first; pass unread true for only the unread ones. Pass notification_id to read one in full with its link. include preferences adds which kinds of notification they receive. For items waiting on their decision, such as exception requests or workflow approvals, list_pending_decisions is the better read. To mark one read or unread, read it with notification_id, then pass call_operation the tool set_notification_read_state with notification_id, read and the etag it returned. Changing preferences stays in the product. Reads only the signed-in person's own notifications.",
       "annotations": {
         "title": "Read your notifications",
         "readOnlyHint": true,
@@ -123247,7 +125446,7 @@
       "name": "list_connectors",
       "title": "List connectors and connections",
       "toolset": "integrations",
-      "description": "Use to see which tools the enterprise's agents and workflows can reach, and to read a connection before changing it. view connections (the default) lists installed connections; connection_id reads one with its ETag, and include adds its settings, OAuth app and workflow access. view catalog lists connectors that can be added. view custom reads an enterprise-owned connector definition by connector_id. view mine lists your own connected accounts and their status. Credentials are never returned, only which are set. To add or change a connection, use edit_connectors; to define a remote MCP server as a connector, use edit_custom_connectors. Needs permission to view the enterprise's tools; view mine needs only a signed-in person.",
+      "description": "Use to see which tools the enterprise's agents and workflows can reach, and to read a connection before changing it. view connections (the default) lists installed connections; connection_id reads one with its ETag, and include adds its settings, OAuth app and workflow access. view catalog lists connectors that can be added. view custom reads an enterprise-owned connector definition by connector_id. view mine lists your own connected accounts and their status. view workspace (workspace_id) shows which are on in that workspace and the MCP tools agents there can use. Credentials are never returned, only which are set. To add or change a connection, use edit_connectors; to define a remote MCP server as a connector, use edit_custom_connectors. Needs permission to view the enterprise's tools; view workspace needs the workspace's; view mine needs only a signed-in person.",
       "annotations": {
         "title": "List connectors and connections",
         "readOnlyHint": true,
@@ -123260,7 +125459,8 @@
           "connections": "Installed connections, or one with connection_id.",
           "catalog": "Connectors that can be added.",
           "custom": "One enterprise-owned connector definition, by connector_id.",
-          "mine": "Your own connected accounts."
+          "mine": "Your own connected accounts.",
+          "workspace": "Which connections are on in one workspace, and their tools. Needs workspace_id."
         }
       },
       "includes": {
@@ -123280,9 +125480,10 @@
               "connections",
               "catalog",
               "custom",
-              "mine"
+              "mine",
+              "workspace"
             ],
-            "description": "connections: Installed connections, or one with connection_id. catalog: Connectors that can be added. custom: One enterprise-owned connector definition, by connector_id. mine: Your own connected accounts. Default connections."
+            "description": "connections: Installed connections, or one with connection_id. catalog: Connectors that can be added. custom: One enterprise-owned connector definition, by connector_id. mine: Your own connected accounts. workspace: Which connections are on in one workspace, and their tools. Needs workspace_id. Default connections."
           },
           "include": {
             "type": "array",
@@ -123300,7 +125501,7 @@
           "enterprise_id": {
             "type": "string",
             "minLength": 1,
-            "description": "Used with view connections; view catalog; view custom; view mine."
+            "description": "Used with view connections; view catalog; view custom; view mine; view workspace."
           },
           "limit": {
             "default": 50,
@@ -123320,7 +125521,7 @@
             "minLength": 1,
             "maxLength": 200,
             "x-resolves-to": "enterprise_id",
-            "description": "Use the enterprise slug instead of enterprise_id. Used with view connections; view catalog; view custom."
+            "description": "Use the enterprise slug instead of enterprise_id. Used with view connections; view catalog; view custom; view workspace."
           },
           "connection_id": {
             "type": "string",
@@ -123331,6 +125532,18 @@
             "type": "string",
             "minLength": 1,
             "description": "Used with view custom."
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Used with view workspace."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id. Used with view workspace."
           }
         },
         "additionalProperties": false
@@ -123583,6 +125796,23 @@
             "cursor": "$input.cursor"
           },
           "ids": {}
+        },
+        {
+          "select": {
+            "view": "workspace"
+          },
+          "requires": [
+            "workspace_id"
+          ],
+          "operation_id": "connectors.workspace.list",
+          "args": {
+            "enterprise_id": "$input.enterprise_id",
+            "workspace_id": "$input.workspace_id",
+            "enterprise_slug": "$input.enterprise_slug",
+            "workspace_slug": "$input.workspace_slug"
+          },
+          "ids": {},
+          "row_id": "connection_id"
         }
       ],
       "next": [
@@ -123686,6 +125916,26 @@
         {
           "when": {
             "select": {
+              "view": "workspace"
+            },
+            "field": {
+              "path": "data.0.can_change",
+              "equals": true
+            }
+          },
+          "why": "to turn a connection on or off in this workspace, once the person asks",
+          "call": {
+            "tool": "edit_connectors",
+            "arguments": {
+              "action": "set_workspace",
+              "workspace_id": "$input.workspace_id",
+              "connection_id": "$data.data.0.id"
+            }
+          }
+        },
+        {
+          "when": {
+            "select": {
               "view": "mine"
             },
             "field": {
@@ -123724,6 +125974,11 @@
         {
           "view": "mine",
           "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001"
+        },
+        {
+          "view": "workspace",
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe002"
         }
       ]
     },
@@ -123731,12 +125986,12 @@
       "name": "edit_connectors",
       "title": "Add or change a connection",
       "toolset": "integrations",
-      "description": "Use to install a connector or change an installed connection. action add installs connector_id from the catalog; it starts disabled. configure supplies credentials, which are verified before the connection is enabled and never returned. update changes its name, who must use it, auth methods, surfaces and shared fallback. disable turns it off without removing it. recheck tests it again. set_workflow_access limits it to named workflows. set_oauth_app sets the OAuth client it signs in with; changing it can sign people out. Every action but add needs the ETag from list_connectors. Defining a remote MCP server is edit_custom_connectors. Needs permission to manage the enterprise's tools.",
+      "description": "Use to install a connector or change an installed connection. action add installs connector_id from the catalog; it starts disabled. configure supplies credentials, which are verified before the connection is enabled and never returned. update changes its name, who must use it, auth methods, surfaces and shared fallback. disable turns it off without removing it. recheck tests it again. set_workflow_access limits it to named workflows. set_oauth_app sets the OAuth client it signs in with; changing it can sign people out. set_workspace turns a connection on or off (enabled) in one workspace (workspace_id); it needs permission to manage that workspace's tools instead. Every action but add and set_workspace needs the ETag from list_connectors. Defining a remote MCP server is edit_custom_connectors. Needs permission to manage the enterprise's tools.",
       "annotations": {
         "title": "Add or change a connection",
         "readOnlyHint": false,
         "destructiveHint": false,
-        "idempotentHint": true,
+        "idempotentHint": false,
         "openWorldHint": true
       },
       "selectors": {
@@ -123747,7 +126002,8 @@
           "disable": "Turn the connection off without removing it.",
           "recheck": "Test the connection again.",
           "set_workflow_access": "Limit the connection to named workflows.",
-          "set_oauth_app": "Set the OAuth client the connection signs in with."
+          "set_oauth_app": "Set the OAuth client the connection signs in with.",
+          "set_workspace": "Turn the connection on or off in one workspace."
         }
       },
       "inputSchema": {
@@ -123762,9 +126018,10 @@
               "disable",
               "recheck",
               "set_workflow_access",
-              "set_oauth_app"
+              "set_oauth_app",
+              "set_workspace"
             ],
-            "description": "add: Install a connector from the catalog. configure: Supply credentials, verified before enabling. update: Change the connection's name and usage settings. disable: Turn the connection off without removing it. recheck: Test the connection again. set_workflow_access: Limit the connection to named workflows. set_oauth_app: Set the OAuth client the connection signs in with."
+            "description": "add: Install a connector from the catalog. configure: Supply credentials, verified before enabling. update: Change the connection's name and usage settings. disable: Turn the connection off without removing it. recheck: Test the connection again. set_workflow_access: Limit the connection to named workflows. set_oauth_app: Set the OAuth client the connection signs in with. set_workspace: Turn the connection on or off in one workspace."
           },
           "enterprise_id": {
             "type": "string",
@@ -123804,7 +126061,7 @@
           "connection_id": {
             "type": "string",
             "minLength": 1,
-            "description": "Used with action configure; action update; action disable; action recheck; action set_workflow_access; action set_oauth_app."
+            "description": "Used with action configure; action update; action disable; action recheck; action set_workflow_access; action set_oauth_app; action set_workspace."
           },
           "etag": {
             "type": "string",
@@ -123897,6 +126154,22 @@
               "maxLength": 255
             },
             "description": "Used with action set_oauth_app."
+          },
+          "workspace_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Used with action set_workspace."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Used with action set_workspace."
+          },
+          "workspace_slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-resolves-to": "workspace_id",
+            "description": "Use the workspace slug instead of workspace_id. Used with action set_workspace."
           }
         },
         "additionalProperties": false
@@ -124161,6 +126434,28 @@
           },
           "outcome": "applied",
           "summary": "Updated the connection's OAuth app."
+        },
+        {
+          "select": {
+            "action": "set_workspace"
+          },
+          "requires": [
+            "workspace_id"
+          ],
+          "operation_id": "connectors.workspace.update",
+          "args": {
+            "enterprise_id": "$input.enterprise_id",
+            "workspace_id": "$input.workspace_id",
+            "connection_id": "$input.connection_id",
+            "enabled": "$input.enabled",
+            "enterprise_slug": "$input.enterprise_slug",
+            "workspace_slug": "$input.workspace_slug"
+          },
+          "ids": {
+            "connection_id": "id"
+          },
+          "outcome": "applied",
+          "summary": "{data.name} is now {data.enabled} in the workspace."
         }
       ],
       "next": [
@@ -124197,6 +126492,34 @@
           }
         },
         {
+          "when": {
+            "select": {
+              "action": "set_workspace"
+            }
+          },
+          "why": "to confirm which tools agents in the workspace can now use",
+          "call": {
+            "tool": "list_connectors",
+            "arguments": {
+              "view": "workspace",
+              "workspace_id": "$input.workspace_id"
+            }
+          }
+        },
+        {
+          "when": {
+            "select": {
+              "action": [
+                "add",
+                "configure",
+                "update",
+                "disable",
+                "recheck",
+                "set_workflow_access",
+                "set_oauth_app"
+              ]
+            }
+          },
           "why": "to confirm the connection's state",
           "call": {
             "tool": "list_connectors",
@@ -124261,6 +126584,13 @@
           "scopes": [
             "metrics_read"
           ]
+        },
+        {
+          "action": "set_workspace",
+          "enterprise_id": "01902df9-e8d1-47bb-b83b-f8da70abe001",
+          "workspace_id": "01902df9-e8d1-47bb-b83b-f8da70abe002",
+          "connection_id": "01902df9-e8d1-47bb-b83b-f8da70abe043",
+          "enabled": true
         }
       ]
     },
@@ -129197,5 +131527,5 @@
       }
     }
   ],
-  "content_hash": "4ac132a3d733cf564c0c11ae997cbcac27ed3a3e315c8e2ebe1dd7c63c16defc"
+  "content_hash": "3e214741317b59d54ace9ddc8af496d3634167c64da95abe0ffb4ae40ae939f1"
 }

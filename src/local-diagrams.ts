@@ -79,6 +79,7 @@ export async function localDiagram(
   args: z.infer<z.ZodObject<typeof shape>> & {
     diagram?: Record<string, unknown>;
     expected_digest?: string;
+    layout?: "auto" | "keep";
   },
   roots: string[],
   call: Call,
@@ -121,7 +122,7 @@ export async function localDiagram(
   if (mode === "update_local_diagram" && args.expected_digest !== digest(before!))
     throw Error("The local file changed. Read it again before editing.");
   let diagram: unknown = mode === "show_local_diagram" ? JSON.parse(before!) : args.diagram;
-  if (mode !== "show_local_diagram")
+  if (mode !== "show_local_diagram" && args.layout !== "keep")
     diagram = (await invoke("diagrams.layout", { diagram })).diagram;
   const validation = await invoke("diagrams.validate", { diagram });
   if (!validation.valid && mode !== "show_local_diagram")
@@ -197,6 +198,7 @@ export async function localDiagram(
       published: !!published,
       web_url: webUrl ?? null,
       issues: validation.issues,
+      score: typeof validation.score === "number" ? validation.score : null,
     },
     content: [
       { type: "text", text: next + (webUrl ? " " + webUrl : "") },

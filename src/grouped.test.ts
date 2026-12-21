@@ -132,6 +132,44 @@ describe("routes and scope", () => {
 });
 
 describe("executeGrouped", () => {
+  it("fills the repository's workspace only where the operation acts on a workspace", async () => {
+    rememberContext({ enterprise: { id: "ent-1", name: "Acme" }, workspace: { id: "ws-1", name: "payments" } });
+    const pending: GroupedTool = {
+      ...evaluation,
+      name: "list_pending_decisions",
+      includes: undefined,
+      wait: false,
+      inputSchema: { type: "object", properties: { enterprise_id: {}, workspace_id: {} } },
+      routes: [
+        {
+          operation_id: "decisions.pending.list",
+          args: { enterprise_id: "$input.enterprise_id", workspace_id: "$input.workspace_id" },
+          ids: {},
+        },
+      ],
+      next: [],
+    };
+    const paths: Record<string, string[]> = {
+      "decisions.pending.list": ["enterprise_id"],
+      "compliance.evaluations.latest": ["enterprise_id", "workspace_id"],
+    };
+    const { ctx, calls } = context(
+      {
+        "decisions.pending.list": [{ data: [] }],
+        "compliance.evaluations.latest": [{ id: "ev-1", lifecycle: "succeeded", fail_count: 0 }],
+      },
+      { operation: (id) => ({ inputSchema: {}, pathArgs: paths[id] }) },
+    );
+    await executeGrouped(pending, {}, ctx);
+    await executeGrouped(pending, { workspace_id: "ws-2" }, ctx);
+    await executeGrouped(evaluation, { ref: "main" }, ctx);
+    expect(calls.map((c) => c.args)).toEqual([
+      { enterprise_id: "ent-1" },
+      { enterprise_id: "ent-1", workspace_id: "ws-2" },
+      { enterprise_id: "ent-1", workspace_id: "ws-1", ref: "main" },
+    ]);
+  });
+
   it("teaches the selector values and an example when scope can't be inferred", async () => {
     const { ctx, calls } = context({});
     const result = await executeGrouped(ruleset, { ruleset_id: "rs-1" }, ctx);
