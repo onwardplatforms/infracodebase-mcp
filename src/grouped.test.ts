@@ -277,6 +277,23 @@ describe("executeGrouped", () => {
       web_url: "https://app.example.org/approvals/p-1",
     });
   });
+
+  // A direct ruleset edit the enterprise doesn't let agents approve is refused
+  // and saves nothing, but was reported as a proposal waiting for a person.
+  it("reports an approval refusal that saved no proposal as refused, not proposed", async () => {
+    const refusal = new ApiError(
+      403,
+      JSON.stringify({ code: "approval_requires_person", message: "A person must confirm this change.", details: { approval: "ruleset_review" } }),
+      "/x",
+      "https://app.example.org/api/v1",
+    );
+    const { ctx } = context({ "enterprise.rulesets.changes.submit": [refusal] });
+    const result = await executeGrouped(ruleset, { enterprise_id: "ent-1", ruleset_id: "rs-1" }, ctx);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({ outcome: "refused" });
+    expect(String(result.structuredContent.summary)).toContain("Nothing was saved.");
+    expect(JSON.stringify(result.structuredContent)).not.toContain("confirm the proposal");
+  });
 });
 
 describe("computeNext", () => {

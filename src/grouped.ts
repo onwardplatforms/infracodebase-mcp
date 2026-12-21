@@ -24,6 +24,7 @@ type Outcome = "applied" | "proposed" | "queued" | "refused";
 const route = z.object({
   select: z.record(z.string(), z.string()).optional(),
   requires: z.array(z.string()).optional(),
+  refuses: z.record(z.string(), z.string()).optional(),
   include: z.string().optional(),
   operation_id: z.string(),
   args: z.record(z.string(), z.union([z.string(), z.object({ const: z.unknown() })])),
@@ -265,10 +266,13 @@ function stateOf(r: Route, data: unknown): RunState | undefined {
   return typeof raw === "string" ? (r.state.map[raw] as RunState | undefined) : undefined;
 }
 
-function outcomeOf(r: Route, data: unknown, status: number): Outcome | undefined {
+function outcomeOf(r: Route, data: unknown, status: number, input: Args = {}): Outcome | undefined {
   if (!r.outcome) return undefined;
   if (typeof r.outcome === "string") return r.outcome as Outcome;
-  const raw = readPath(data, r.outcome.field);
+  // "$input.mode" reads what the call asked for (a preview changes nothing);
+  // any other field is read from the result.
+  const field = r.outcome.field;
+  const raw = field.startsWith("$input.") ? input[field.slice(7)] : readPath(data, field);
   return ((typeof raw === "string" && r.outcome.map[raw]) || r.outcome.otherwise) as Outcome;
 }
 
@@ -371,7 +375,7 @@ function collectIds(r: Route, data: unknown, args: Args) {
   return ids;
 }
 
-function actedOn(args: Args) {
+export function actedOn(args: Args) {
   const acted: Json = {};
   const enterprise = session.enterprise?.id === args.enterprise_id ? session.enterprise : undefined;
   const workspace = session.workspace?.id === args.workspace_id ? session.workspace : undefined;
@@ -395,15 +399,28 @@ export type GroupedContext = {
 export type LayoutResult = {
   isError?: boolean;
   structuredContent: Json;
-  content: { type: "text"; text: string }[];
+  content: ({ type: "text"; text: string } | { type: "image"; mimeType: string; data: string })[];
 };
+
+const imageTypes = new Set(["image/png", "image/svg+xml"]);
 
 function render(result: Json, isError = false): LayoutResult {
   // Spec 4.6, rule 1: the text carries the whole result, after its summary.
+  // A rendered image goes to the client as an image: as base64 in the text it
+  // is tens of thousands of characters the client can't show or read.
+  const data = result.data as Json | undefined;
+  const image =
+    !isError && data && typeof data.data === "string" && typeof data.mime_type === "string" && imageTypes.has(data.mime_type)
+      ? { type: "image" as const, mimeType: data.mime_type, data: data.data }
+      : undefined;
+  // The image travels once, as the image part. A copy in the JSON (text or
+  // structuredContent) pushes even a small diagram past a client's result limit.
+  const shown = image ? { ...result, data: { ...data, data: "(the image follows)" } } : result;
+  const text = JSON.stringify(shown);
   return {
     ...(isError && { isError: true }),
-    structuredContent: result,
-    content: [{ type: "text", text: String(result.summary) + "\n" + JSON.stringify(result) }],
+    structuredContent: shown,
+    content: [{ type: "text", text: String(result.summary) + "\n" + text }, ...(image ? [image] : [])],
   };
 }
 
@@ -430,6 +447,15 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
       candidates = alternative;
     }
   }
+  if (candidates.length > 1) {
+    // IDs filled in from the repository must not make a route eligible that the
+    // agent's own arguments don't ask for: check_permissions with operations
+    // alone is a check, even though the session supplies an enterprise_id.
+    const given = (field: string) =>
+      raw[field] !== undefined || raw[field.replace(/_id$/, "_slug")] !== undefined;
+    const asked = candidates.filter((r) => (r.requires ?? []).every(given));
+    if (asked.length === 1 || new Set(asked.map((r) => r.operation_id)).size === 1) candidates = asked.slice(0, 1);
+  }
   if (candidates.length !== 1) {
     const help = selectorHelp(tool, input, tool.routes.filter((r) => !r.include));
     const summary =
@@ -449,6 +475,22 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
     );
   }
   const primary = candidates[0];
+  // A field this route can't apply is refused rather than dropped, so an
+  // unfiltered list never reads as a filtered one. Only routes that opt in.
+  const refused = Object.entries(primary.refuses ?? {}).filter(([field]) => input[field] !== undefined);
+  if (refused.length) {
+    const summary = refused.map(([, why]) => why).join(" ") + " Nothing was requested.";
+    const retry = Object.fromEntries(Object.entries(input).filter(([field]) => !(primary.refuses ?? {})[field]));
+    return render(
+      {
+        summary,
+        ids: {},
+        data: { code: "invalid_arguments", message: summary, refused: refused.map(([field]) => field) },
+        next: [{ tool: tool.name, arguments: retry, when: "the same call without " + refused.map(([field]) => field).join(" and ") }],
+      },
+      true,
+    );
+  }
   const info = ctx.operation(primary.operation_id);
   const args = resolveArgs(primary, input);
   let generated: string | undefined;
@@ -531,7 +573,7 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
   for (const [key, value] of Object.entries(parts)) merged[key] = value;
 
   const isWrite = !tool.annotations.readOnlyHint;
-  const outcome = isWrite ? outcomeOf(primary, data, result.status) ?? "applied" : undefined;
+  const outcome = isWrite ? outcomeOf(primary, data, result.status, input) ?? "applied" : undefined;
   const ids = collectIds(primary, data, args);
   const web_url = primary.web_url ? (readPath(data, primary.web_url) as string | undefined) : undefined;
   const next = computeNext(tool, { input, data: merged, ids, state, outcome, web_url }, ctx.directory);
@@ -561,9 +603,29 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
 }
 
 function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, requestId?: string): LayoutResult {
+  const approvalDetails =
+    error instanceof ApiError && error.code === "approval_requires_person"
+      ? ((error.errorResponse as Json | null)?.details as Json | undefined)
+      : undefined;
+  // Only a refusal that saved a proposal is "proposed". Without one nothing
+  // waits for a person, so saying otherwise sends them to confirm nothing.
+  if (error instanceof ApiError && error.code === "approval_requires_person" && !approvalDetails?.proposal_id && !approvalDetails?.action_path) {
+    return render(
+      {
+        summary: String((error.errorResponse as Json | null)?.message ?? error.message) + " Nothing was saved.",
+        outcome: "refused",
+        ids: {},
+        acted_on: actedOn(input),
+        data: error.errorResponse ?? {},
+        next: [{ person: "an enterprise admin", action: "let agents approve this kind of change in Settings, Agent access, or make it in infracodebase", when: "a person must approve this change" }],
+        ...(requestId && { request_id: requestId }),
+      },
+      true,
+    );
+  }
   if (error instanceof ApiError && error.code === "approval_requires_person") {
     // The kernel saved a proposal a person confirms in the product (spec 3.6, 4.6).
-    const details = (error.errorResponse as Json | null)?.details as Json | undefined;
+    const details = approvalDetails;
     const path = (details?.action_path as string | undefined) ?? undefined;
     const web_url = path ? error.baseUrl.replace(/\/api\/v1\/?$/, "") + path : undefined;
     return render({
