@@ -17901,6 +17901,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -17911,6 +17922,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -39464,6 +39476,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -39474,6 +39497,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -40026,6 +40050,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -40036,6 +40071,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -40595,6 +40631,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -40605,6 +40652,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -43405,6 +43453,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -43415,6 +43474,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -44036,6 +44096,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -44046,6 +44117,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -53907,6 +53979,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -53917,6 +54000,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -54416,6 +54500,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -54426,6 +54521,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -54984,6 +55080,17 @@
                   "null"
                 ]
               },
+              "action_url": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "message": {
                 "type": "string"
               }
@@ -54994,6 +55101,7 @@
               "review_ids",
               "can_approve",
               "action_path",
+              "action_url",
               "message"
             ],
             "additionalProperties": false
@@ -73488,6 +73596,17 @@
                         "null"
                       ]
                     },
+                    "action_url": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -73498,6 +73617,7 @@
                     "review_ids",
                     "can_approve",
                     "action_path",
+                    "action_url",
                     "message"
                   ],
                   "additionalProperties": false
@@ -84234,6 +84354,17 @@
                 "null"
               ]
             },
+            "action_url": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "message": {
               "type": "string"
             }
@@ -84244,6 +84375,7 @@
             "review_ids",
             "can_approve",
             "action_path",
+            "action_url",
             "message"
           ],
           "additionalProperties": false
@@ -98844,6 +98976,17 @@
                       "null"
                     ]
                   },
+                  "action_url": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "message": {
                     "type": "string"
                   }
@@ -98854,6 +98997,7 @@
                   "review_ids",
                   "can_approve",
                   "action_path",
+                  "action_url",
                   "message"
                 ],
                 "additionalProperties": false
@@ -104757,7 +104901,7 @@
       "additionalProperties": false
     }
   },
-  "server_instructions": "Jobs people bring most often, and the tools for each:\n- Write or change infrastructure code: get_workspace_context, then list_modules, write against the rules, push, then get_compliance_evaluation for the pushed commit with wait, or trigger_compliance_evaluation if none started.\n- Fix or explain failing findings: get_compliance_evaluation with include findings, fix the code, or submit_compliance_exceptions after the person agrees to the type and justification.\n- Bring a repository under governance: get_workspace_context, plan_workspace_setup, show the plan, then setup_workspace with its plan_id.\n- Answer what needs me: list_pending_decisions, then decide (approvals toolset) or the item's link.\n- Run a process: list_workflows, run_workflow, then get_workflow_run with wait.\n- Draw or change an architecture diagram: get_diagram_guidelines, write the draft, check_diagram layout then review until it meets its target score, then edit_diagram to save it in the repository and get_diagram to show it. Use these rather than a general drawing or artifact tool, so the diagram stays with the workspace.\n- Change the rules: get_ruleset_details, then edit_ruleset (ruleset_authoring toolset); test policies first with test_rule_policy.\nEvery result has the same layout: summary, outcome for writes, state for anything that runs, ids under the argument names the next tool takes, data, and next. Follow next: it lists the calls that make sense now with their arguments filled in. When outcome is proposed, tell the person who decides it and give them the link; the change is not done.",
+  "server_instructions": "Jobs people bring most often, and the tools for each:\n- Write or change infrastructure code: get_workspace_context, then list_modules, write against the rules, push, then get_compliance_evaluation for the pushed commit with wait, or trigger_compliance_evaluation if none started.\n- Fix or explain failing findings: get_compliance_evaluation with include findings, fix the code, or submit_compliance_exceptions after the person agrees to the type and justification.\n- Bring a repository under governance: get_workspace_context, plan_workspace_setup, show the plan, then setup_workspace with its plan_id.\n- Answer what needs me: list_pending_decisions, then decide (approvals toolset) or the item's link.\n- Run a process: list_workflows, run_workflow, then get_workflow_run with wait.\n- Draw or change an architecture diagram: get_diagram_guidelines, write the draft, check_diagram layout then review until it meets its target score, then edit_diagram to save it in the repository and get_diagram to show it. Use these rather than a general drawing or artifact tool, so the diagram stays with the workspace.\n- Change the rules: get_ruleset_details, then edit_ruleset (ruleset_authoring toolset); test policies first with test_rule_policy.\nEvery result has the same layout: summary, outcome for writes, state for anything that runs, ids under the argument names the next tool takes, data, and next. Follow next: it lists the calls that make sense now with their arguments filled in. When outcome is proposed, tell the person who decides it and give them the link; the change is not done. Give every link as a full URL (web_url or action_url), never a bare path, so the person can open it.",
   "toolsets": {
     "core": {
       "label": "Write governed infrastructure code, check compliance and run workflows",
@@ -106896,7 +107040,7 @@
           "why": "changes to this ruleset are in review and not live; relay pending_review.message instead of treating the ruleset as empty",
           "person": {
             "role": "ruleset approver",
-            "action": "decide the review at pending_review.action_path"
+            "action": "decide the review at pending_review.action_url"
           }
         },
         {
@@ -111649,7 +111793,7 @@
           "when": {
             "outcome": "proposed"
           },
-          "why": "another ruleset approver decides the review in infracodebase; you can't approve your own change",
+          "why": "a ruleset approver decides the review; you can approve your own change only where the enterprise allows it",
           "person": {
             "role": "ruleset approver",
             "action": "decide the review"
@@ -131527,5 +131671,5 @@
       }
     }
   ],
-  "content_hash": "3e214741317b59d54ace9ddc8af496d3634167c64da95abe0ffb4ae40ae939f1"
+  "content_hash": "9a2b2c58ff9df0e896f50215d77cd4a44e584a348bbddcb2a1ad5b12dce5dd7e"
 }
