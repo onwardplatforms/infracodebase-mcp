@@ -1,3 +1,4 @@
+import { forgetContext, rememberContext } from "../session-context.js";
 import { ApiError } from "../client.js";
 import {
   parseRemoteRef,
@@ -32,7 +33,7 @@ async function detectRepoBranch(
 
 /** What the agent does with an unlinked repo it can draft for. */
 export const DRAFT_MESSAGE =
-  "No workspace governs this repo yet, but you can draft now: write against `rulesets` (the " +
+  "If the user chooses to draft without a workspace, write against `rulesets` (the " +
   "enterprise's required rules plus any selected optional ones) and `coding_guidelines`, and " +
   "prefer the modules listed. This is not a compliance evaluation of local code.";
 
@@ -43,11 +44,12 @@ export const SELECTION_MESSAGE =
   "chosen ruleset_ids (an empty list if none fit) to read their rules. Required rules are " +
   "already in `rulesets`.";
 
-/** Appended to every unlinked answer: drafting is allowed, governance still needs the link. */
+/** Leads every unlinked answer: the person decides on a workspace before code is written. */
 export const SETUP_OFFER =
-  "Tell the user pushes will not be checked until the repo is linked, and offer to set it up " +
-  "with plan_workspace_setup, then setup_workspace once they confirm; keep setup.enterprise_id " +
-  "and setup.ruleset_ids for it.";
+  "No workspace governs this repo yet. Before writing code, ask the user whether to set one up " +
+  "first: plan_workspace_setup, then setup_workspace once they confirm, which can also create " +
+  "the repository when there is none. Keep setup.enterprise_id and setup.ruleset_ids for it. " +
+  "If they decline, tell them pushes will not be checked until the repo is linked.";
 
 /** The caller belongs to several enterprises and none was named. */
 export const NEEDS_ENTERPRISE_MESSAGE =
@@ -101,6 +103,58 @@ interface DraftingSelectors {
 export const getWorkspaceContext: ToolDef = {
   name: "get_workspace_context",
   async run(ctx, a) {
+    const result = await resolveContext(ctx, a);
+    remember(result);
+    const r = result as Json;
+    const ws = r.workspace as Json | undefined;
+    const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
+    if (a.include?.includes("eval_spec") && r.status === "linked" && ws?.id && ent?.id) {
+      try {
+        r.eval_spec = await ctx.client.getComplianceEvalSpec(String(ent.id), String(ws.id));
+      } catch (error) {
+        r.eval_spec = { error: messageOf(error) };
+      }
+    }
+    return r;
+  },
+};
+
+/** Spec 3.3: later grouped calls default to this enterprise and workspace. An
+ * unlinked repository still names the enterprise it drafted against, so calls
+ * that leave enterprise_id out use that one. */
+export function remember(result: unknown) {
+  if (!result || typeof result !== "object") return;
+  const r = result as Json;
+  if (r.status !== "linked" && r.status !== "unlinked") return;
+  const ws = r.workspace as Json | undefined;
+  const ent = (ws?.enterprise ?? r.enterprise) as Json | undefined;
+  const named = (v: Json | undefined) =>
+    v && typeof v.id === "string"
+      ? { id: v.id, name: String(v.name ?? v.slug ?? v.id), ...(typeof v.slug === "string" && { slug: v.slug }) }
+      : undefined;
+  // A repository no workspace governs leaves no workspace to default to.
+  if (r.status === "unlinked") forgetContext();
+  rememberContext({ workspace: named(ws), enterprise: named(ent) });
+}
+
+async function resolveContext(ctx: Parameters<ToolDef["run"]>[0], a: Parameters<ToolDef["run"]>[1]) {
+  {
+    // Spec 7.7: with no repository, a workspace can be named instead of identified.
+    if (!a.workspace_id && a.workspace) {
+      const found = (await ctx.client.searchResources({ q: String(a.workspace), types: "workspace", limit: 5 })) as Json;
+      const rows = ((found.data as Json[] | undefined) ?? []).filter((row) => row.object === "workspace");
+      const exact = rows.filter((row) => String(row.name).toLowerCase() === String(a.workspace).toLowerCase());
+      const pick = exact.length === 1 ? exact[0] : rows.length === 1 ? rows[0] : undefined;
+      if (!pick)
+        return {
+          status: rows.length ? "ambiguous" : "no_access",
+          message: rows.length
+            ? "Several workspaces match. Ask the person which one, then pass its workspace_id."
+            : "No workspace you can see matches that name. Use search to find it.",
+          candidates: rows.map((row) => ({ workspace_id: row.id, name: row.name })),
+        };
+      a = { ...a, workspace_id: String(pick.id) };
+    }
     if (a.workspace_id) {
       const detected = await detectWorkspaceBranch(ctx, a.workspace_id, {
         branch: a.branch,
@@ -159,8 +213,8 @@ export const getWorkspaceContext: ToolDef = {
       branch: detected.branch ?? undefined,
     });
     return drafting ? mergeDrafting(reported, drafting) : reported;
-  },
-};
+  }
+}
 
 /**
  * The drafting context for an unlinked repo, or null when the server predates
@@ -213,6 +267,21 @@ function mergeDrafting(unlinked: Json, drafting: BuildContext): Json {
   return withDraftingMessage({ ...unlinked, ...drafting });
 }
 
+/** Said when a ruleset in the answer has changes waiting on an approver. */
+export const PENDING_REVIEW_NOTE =
+  "Some rulesets here have changes in review that are not live, so they can read as empty. " +
+  "Read each one's `pending_review`, tell the user what is waiting and who can approve it, and " +
+  "do not write substitute rules.";
+
+function hasPendingReview(drafting: BuildContext) {
+  const lists = drafting as { rulesets?: unknown; available_rulesets?: unknown };
+  return [lists.rulesets, lists.available_rulesets].some(
+    (list) =>
+      Array.isArray(list) &&
+      list.some((r) => Boolean((r as { pending_review?: unknown } | null)?.pending_review)),
+  );
+}
+
 /** The drafting answer with a message that names this server's tools. */
 function withDraftingMessage(drafting: BuildContext): Json {
   if (drafting.status === "needs_enterprise") {
@@ -225,7 +294,8 @@ function withDraftingMessage(drafting: BuildContext): Json {
       ? DRAFT_MESSAGE
       : // The API said what is missing (usually the module catalog): keep it.
         (drafting.message ?? "");
-  return { ...drafting, message: [lead, SETUP_OFFER].filter(Boolean).join(" ") };
+  const pending = hasPendingReview(drafting) && PENDING_REVIEW_NOTE;
+  return { ...drafting, message: [SETUP_OFFER, lead, pending].filter(Boolean).join(" ") };
 }
 
 /**

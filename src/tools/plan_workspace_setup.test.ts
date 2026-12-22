@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
-import { planWorkspaceSetup } from "./plan_workspace_setup.js";
+import {
+  AWAITING_REVIEW_NOTE,
+  PENDING_RULESETS_NOTE,
+  planWorkspaceSetup,
+} from "./plan_workspace_setup.js";
 import { mockClient, mockContext } from "../test-helpers.js";
 import { ApiError } from "../client.js";
 import { RepoDetectionError } from "../repo-detect.js";
@@ -125,6 +129,52 @@ describe("plan_workspace_setup — a single match", () => {
     expect(result.decisions_needed.map((d: any) => d.decision)).toEqual(["workspace", "rulesets"]);
     expect(result.next).toContain("Do not call setup_workspace until they have");
     expect(result.next).toContain('repo_path "acme/infra"');
+  });
+
+  it("holds back a ruleset with nothing published and still offers one with live rules and a review", async () => {
+    const client = happyClient();
+    const first = { new_rule_count: 16, can_approve: true, message: "16 changes are in review." };
+    const more = { new_rule_count: 1, can_approve: true, message: "1 change is in review." };
+    const row = (id: string, rule_count: number, pending_review?: object) => ({
+      id,
+      name: id,
+      description: null,
+      required: false,
+      rule_count,
+      ...(pending_review ? { pending_review } : {}),
+    });
+    client.listEnterpriseResources.mockResolvedValue({
+      rulesets: [row("rs_live", 4), row("rs_grow", 2, more), row("rs_wait", 0, first)],
+    });
+
+    const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
+
+    expect(result.rulesets.optional.map((r: any) => r.id)).toEqual(["rs_live", "rs_grow"]);
+    expect(result.rulesets.awaiting_review).toEqual([
+      { id: "rs_wait", name: "rs_wait", description: null, rule_count: 0, pending_review: first },
+    ]);
+    expect(result.rulesets.awaiting_review_note).toBe(AWAITING_REVIEW_NOTE);
+    const choice = result.decisions_needed.find((d: any) => d.decision === "rulesets");
+    // The held-back ruleset is not a choice; the one with live rules is, with a note.
+    expect(choice.options).toEqual(["rs_live", "rs_grow"]);
+    expect(choice.question).toContain(PENDING_RULESETS_NOTE);
+  });
+
+  it("asks nothing about rulesets when every optional one is waiting on its first review", async () => {
+    const client = happyClient();
+    client.listEnterpriseResources.mockResolvedValue({
+      rulesets: [
+        { id: "rs_wait", name: "App Service", required: false, rule_count: 0, pending_review: {} },
+      ],
+    });
+
+    const result = (await planWorkspaceSetup.run(ctxWith(client), {})) as any;
+
+    expect(result.decisions_needed.map((d: any) => d.decision)).not.toContain("rulesets");
+    expect(result.rulesets.optional).toEqual([]);
+    expect(result.rulesets.awaiting_review.map((r: any) => r.id)).toEqual(["rs_wait"]);
+    expect(result.rulesets.awaiting_review_note).toBe(AWAITING_REVIEW_NOTE);
+    expect(result.proposed.ruleset_ids).toEqual([]);
   });
 
   it("asks for a branch when the provider reports none (empty repo)", async () => {

@@ -1,0 +1,40 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import assert from "node:assert/strict";
+// Checks every operation through its own tool, not the grouped catalog.
+process.env.INFRACODEBASE_CATALOG ??= "operations";
+const client = new Client({name:"settings-acceptance",version:"1"});
+try {
+  await client.connect(new StdioClientTransport({command:process.execPath,args:["dist/index.js"],env:{...process.env,INFRACODEBASE_TOOLSETS:"access",INFRACODEBASE_MCP_ANALYTICS:"0",INFRACODEBASE_OTEL_ENABLED:"0"},stderr:"ignore"}));
+  const invoke=(name,args)=>client.callTool({name,arguments:{enterprise_id:process.env.TEST_EID,...args}});
+  const call=async(name,args)=>{const r=await invoke(name,args);assert(!r.isError,r.content?.[0]?.text);return r.structuredContent;};
+  const settings=await call("get_enterprise_settings",{});
+  const update={etag:settings.etag,name:"Reviewed enterprise"};
+  assert.equal((await call("update_enterprise_settings",update)).name,update.name);
+  assert.equal((await invoke("update_enterprise_settings",update)).structuredContent.code,"resource_changed");
+  const input={request_id:"claim-example",domain:"Example.test"};
+  const claim=await call("claim_sso_domain",input);
+  assert.equal(claim.verified_at,null);
+  assert.deepEqual(await call("claim_sso_domain",input),claim);
+  assert.deepEqual((await call("list_sso_domains",{})).data,[claim]);
+  const target={domain_id:claim.id};
+  assert.deepEqual(await call("get_sso_domain",target),claim);
+  const changed=await call("set_sso_domain_auto_join",{...target,etag:claim.etag,auto_join_enabled:false});
+  assert.equal(changed.auto_join_enabled,false);
+  assert.equal((await invoke("remove_sso_domain",{...target,etag:claim.etag})).structuredContent.code,"resource_changed");
+  await call("remove_sso_domain",{...target,etag:changed.etag});
+  assert.equal((await invoke("get_sso_domain",target)).structuredContent.code,"domain_not_found");
+  const roles=await call("list_roles",{scope:"enterprise"});
+  const role_id=roles.data.find(r=>r.name==="VIEWER").id;
+  const grant={group_key:"Operations",role_id,request_id:"map-operations"};
+  const mapping=await call("create_sso_group_mapping",grant);
+  assert.equal(mapping.group_key,"operations");
+  assert.deepEqual(await call("create_sso_group_mapping",grant),mapping);
+  assert.deepEqual((await call("list_sso_group_mappings",{})).data,[mapping]);
+  const mappingTarget={mapping_id:mapping.id};
+  assert.deepEqual(await call("get_sso_group_mapping",mappingTarget),mapping);
+  const updated=await call("update_sso_group_mapping",{...mappingTarget,etag:mapping.etag,role_id:roles.data.find(r=>r.name==="MEMBER").id});
+  assert.equal((await invoke("delete_sso_group_mapping",{...mappingTarget,etag:mapping.etag})).structuredContent.code,"resource_changed");
+  await call("delete_sso_group_mapping",{...mappingTarget,etag:updated.etag});
+  assert.equal((await invoke("get_sso_group_mapping",mappingTarget)).structuredContent.code,"group_mapping_not_found");
+} finally {await client.close();}

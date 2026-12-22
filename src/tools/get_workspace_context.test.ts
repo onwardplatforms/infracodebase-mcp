@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   DRAFT_MESSAGE,
   NEEDS_ENTERPRISE_MESSAGE,
+  PENDING_REVIEW_NOTE,
   SELECTION_MESSAGE,
   SETUP_OFFER,
   getWorkspaceContext,
@@ -409,8 +410,30 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
     expect(result).toEqual({
       ...UNLINKED,
       ...DRAFTING,
-      message: `${DRAFT_MESSAGE} ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} ${DRAFT_MESSAGE}`,
     });
+  });
+
+  it("says when a ruleset's rules are waiting on an approver instead of leaving it to read as empty", async () => {
+    const pending = { new_rule_count: 16, can_approve: true, message: "16 changes are in review." };
+    const drafting = {
+      ...DRAFTING,
+      available_rulesets: [
+        { id: "rs_opt", title: "App Service", rule_titles: [], pending_review: pending },
+      ],
+    };
+    const client = mockClient({
+      resolveWorkspaceContext: vi.fn().mockResolvedValue(UNLINKED),
+      getBuildContext: vi.fn().mockResolvedValue(drafting),
+    });
+
+    const result = (await getWorkspaceContext.run(mockContext({ client }), {
+      repo_url: "acme/infra",
+      enterprise_id: "ent_1",
+    })) as { message: string; available_rulesets: unknown[] };
+
+    expect(result.message).toBe(`${SETUP_OFFER} ${DRAFT_MESSAGE} ${PENDING_REVIEW_NOTE}`);
+    expect(result.available_rulesets).toEqual(drafting.available_rulesets);
   });
 
   it("keeps the auto-detected repo and branch on the merged answer", async () => {
@@ -460,7 +483,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       status: "unlinked",
       can_generate: false,
       selection_required: true,
-      message: `${SELECTION_MESSAGE} ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} ${SELECTION_MESSAGE}`,
     });
     expect((result as { message: string }).message).not.toContain("get_rules ");
   });
@@ -480,7 +503,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
 
     expect(result).toMatchObject({
       can_generate: false,
-      message: `The module catalog could not be checked. Retry context lookup. ${SETUP_OFFER}`,
+      message: `${SETUP_OFFER} The module catalog could not be checked. Retry context lookup.`,
     });
   });
 
@@ -662,7 +685,7 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       expect(result).toEqual({
         ...DRAFTING,
         repository: null,
-        message: `${DRAFT_MESSAGE} ${SETUP_OFFER}`,
+        message: `${SETUP_OFFER} ${DRAFT_MESSAGE}`,
         repo_detection: expect.stringContaining("Could not detect a git remote"),
       });
     });
@@ -696,5 +719,25 @@ describe("get_workspace_context — drafting context for an unlinked repo", () =
       );
       expect(client.resolveWorkspaceContext).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("get_workspace_context — session defaults", () => {
+  it("remembers the enterprise an unlinked repository drafted against, and no workspace", async () => {
+    const { remember } = await import("./get_workspace_context.js");
+    const { session, forgetContext } = await import("../session-context.js");
+    forgetContext();
+    remember({ status: "linked", workspace: { id: "w1", name: "old", enterprise: { id: "e0", name: "Old" } } });
+    remember({ status: "unlinked", workspace: null, enterprise: { id: "e1", name: "Acme", slug: "acme" } });
+    expect(session.enterprise).toEqual({ id: "e1", name: "Acme", slug: "acme" });
+    expect(session.workspace).toBeUndefined();
+  });
+
+  it("keeps nothing for a result that names no enterprise", async () => {
+    const { remember } = await import("./get_workspace_context.js");
+    const { session, forgetContext } = await import("../session-context.js");
+    forgetContext();
+    remember({ status: "needs_enterprise", workspace: null, enterprise: null });
+    expect(session.enterprise).toBeUndefined();
   });
 });

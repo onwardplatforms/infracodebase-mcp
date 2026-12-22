@@ -1,8 +1,9 @@
 import type { ToolDef } from "./helpers.js";
 
 /**
- * Create a workspace, optionally linking it to a repo (any provider). The repo
- * link is only sent when all three repo fields are present.
+ * Create a workspace linked to an existing repo (any provider). A workspace
+ * without a repository keeps its history in a storage bundle the product is
+ * moving away from, so this tool never creates one.
  */
 export const createWorkspace: ToolDef = {
   name: "create_workspace",
@@ -15,30 +16,15 @@ export const createWorkspace: ToolDef = {
       workflow_ids: a.workflow_ids,
     };
 
-    // The repo link is all-or-nothing. Reject a partial set loudly rather than
-    // silently creating an unlinked workspace and reporting success, which
-    // would leave the repo ungoverned with no signal that anything was missed.
-    // `filter(Boolean)` is safe because the schema constrains each field to a
-    // non-empty string (validation.ts, .min(1)), so only omitted (undefined)
-    // fields are falsy here. The link decision below reuses `provided` so the
-    // guard and the link can never disagree.
-    const repoFields = [a.connection_id, a.repo_path, a.branch];
-    const provided = repoFields.filter(Boolean).length;
-    if (provided > 0 && provided < repoFields.length) {
+    const missing = ["connection_id", "repo_path", "branch"].filter((field) => !a[field]);
+    if (missing.length) {
       throw new Error(
-        "To link a repo, pass all of connection_id, repo_path, and branch. " +
-          "Omit all three to create a workspace without linking a repo."
+        `create_workspace links a repository, so it needs connection_id, repo_path, and branch (missing: ${missing.join(", ")}). ` +
+          "For a repository that does not exist yet, use plan_workspace_setup, then setup_workspace with create_repo."
       );
     }
+    body.repository = { connection_id: a.connection_id, path: a.repo_path, branch: a.branch };
 
-    if (provided === repoFields.length) {
-      body.repository = {
-        connection_id: a.connection_id,
-        path: a.repo_path,
-        branch: a.branch,
-      };
-    }
-
-    return client.createWorkspace(a.enterprise_id, body);
+    return a.request_id ? client.createWorkspace(a.enterprise_id, body, a.request_id) : client.createWorkspace(a.enterprise_id, body);
   },
 };

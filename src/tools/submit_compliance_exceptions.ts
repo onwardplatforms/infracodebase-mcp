@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import { ApiError } from "../client.js";
 import type { ToolContext, ToolDef } from "./helpers.js";
 
@@ -163,6 +164,7 @@ export const submitComplianceExceptions: ToolDef = {
     for (const [i, e] of entries.entries()) {
       try {
         const result = await ctx.client.submitComplianceException(enterpriseId, a.workspace_id, {
+          ...(a.request_id && {request_id:createHash("sha256").update(JSON.stringify([a.request_id,i])).digest("hex")}),
           rule_id: e.rule_id,
           type: e.type,
           justification: e.justification,

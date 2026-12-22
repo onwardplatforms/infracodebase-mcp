@@ -1,0 +1,25 @@
+name: Request paired governance evaluation
+on:
+  pull_request:
+    paths:
+      - src/**
+      - scripts/eval-*.mjs
+      - scripts/governance-*
+permissions:
+  contents: read
+jobs:
+  request:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request comparison in private app CI
+        env:
+          GH_TOKEN: ${{ secrets.GOVERNANCE_DISPATCH_TOKEN }}
+          MCP_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Paired app PRs run this check in the app repository. An MCP-only PR can start that workflow with the MCP commit." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -n --arg sha "$MCP_SHA" '{event_type:"mcp-governance-eval",client_payload:{mcp_sha:$sha}}' |
+            gh api -X POST repos/onwardplatforms/infracodebase/dispatches --input -

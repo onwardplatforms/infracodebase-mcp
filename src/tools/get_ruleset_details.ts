@@ -7,7 +7,10 @@ const RULE_TEXT_FIELDS = ["content"] as const;
 export const getRulesetDetails: ToolDef = {
   name: "get_ruleset_details",
   async run(ctx, a) {
-    const enterpriseId = await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id);
+    const enterpriseId = a.workspace_id
+      ? await ctx.getEnterpriseForWorkspace(a.workspace_id, a.enterprise_id)
+      : a.enterprise_id;
+    if (!enterpriseId) throw new Error("Supply a workspace_id or enterprise_id to read the ruleset.");
     const result = (await ctx.client.getRulesetDetails(enterpriseId, a.ruleset_id)) as {
       rules?: unknown[];
     } & Record<string, unknown>;

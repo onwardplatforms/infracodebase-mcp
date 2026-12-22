@@ -83,7 +83,7 @@ describe("setup_workspace — create a new workspace", () => {
 
     expect(result.status).toBe("linked_with_warning");
     expect(result.next).toContain("webhook registration failed: 403 from GitHub");
-    expect(result.next).toContain("will NOT trigger compliance");
+    expect(result.next).toContain("repository delivery warning");
   });
 
   it("refuses to run without a workspace_name or an existing_workspace_id", async () => {
@@ -414,5 +414,28 @@ describe("setup_workspace — a created repository is never lost", () => {
     expect(result.repository).toEqual(created);
     expect(result.next).toContain("Do not pass create_repo again");
     expect(result.next).not.toContain("push an initial commit");
+  });
+});
+
+describe("setup_workspace without a repository", () => {
+  it("refuses to create a workspace without a repository", async () => {
+    const client = mockClient({ createWorkspace: vi.fn() });
+    await expect(
+      setupWorkspace.run(mockContext({ client }), {
+        enterprise_id: "ent_1",
+        workspace_name: "infra",
+        ruleset_ids: ["rs_req"],
+        request_id: "create-infra-1",
+      })
+    ).rejects.toThrow(/always links a repository.*create_repo/);
+    expect(client.createWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a repository link without a connection", async () => {
+    const client = mockClient({ createWorkspace: vi.fn() });
+    await expect(
+      setupWorkspace.run(mockContext({ client }), { enterprise_id: "ent_1", repo_path: "acme/infra", branch: "main" }),
+    ).rejects.toThrow(/plan_id/);
+    expect(client.createWorkspace).not.toHaveBeenCalled();
   });
 });

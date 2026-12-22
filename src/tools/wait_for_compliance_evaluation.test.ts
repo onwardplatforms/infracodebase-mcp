@@ -52,6 +52,14 @@ describe("wait_for_compliance_evaluation", () => {
     expect(extra.sendNotification).not.toHaveBeenCalled();
   });
 
+  it("uses the API wait on a pinned evaluation that advertises a lifecycle",async()=>{
+    const {ctx,calls}=contextWith({...running,lifecycle:"running"},{...completed,lifecycle:"succeeded"});
+    const extra=extraWith();
+    const result=await waitForComplianceEvaluation.run(ctx,{workspace_id:"ws_1"},extra);
+    expect(result).toMatchObject({id:completed.id,status:"completed",next:COMPLETED_NEXT});
+    expect(calls.mock.calls.at(-1)).toEqual([expect.any(String),"ws_1","eval_1",undefined,{seconds:30,signal:extra.signal}]);
+  });
+
   it("polls by the run's id until it completes, reporting progress on each poll", async () => {
     const { ctx, calls } = contextWith(running, running, completed);
     const extra = extraWith();

@@ -33,7 +33,7 @@ const EXCEPTION_TYPES = ["risk_acceptance", "not_applicable"] as const;
 
 const WORKSPACE_KINDS = ["STANDARD", "TEMPLATE", "MODULE"] as const;
 
-const DETAIL_LEVELS = ["full", "summary"] as const;
+const DETAIL_LEVELS = ["full", "summary", "concise"] as const;
 
 /** Most findings list_compliance_findings returns unless `limit` says otherwise. */
 export const FINDINGS_DEFAULT_LIMIT = 100;
@@ -43,7 +43,7 @@ const detail = (omits: string) =>
   z
     .enum(DETAIL_LEVELS)
     .describe(
-      `full (the default) returns every field. summary omits ${omits}, so a large response ` +
+      `full returns every field. concise (also called summary) omits ${omits}, so a large response ` +
         "fits in context; use it to survey, then ask for full on what matters."
     )
     .optional();
@@ -127,9 +127,11 @@ const branchToLink = z
 const workflowRequestId = z.string().uuid().describe("Generate a UUID before the first call. Keep it and reuse it for every retry of the same request.");
 
 export const TOOL_SHAPES = {
-  list_enterprises: {},
+  list_enterprises: {limit:z.number().int().min(1).max(100).optional(),cursor:z.string().min(1).optional().describe("Use next_cursor from the preceding membership page.")},
 
   list_workspaces: {
+    archived:z.boolean().optional().describe("List archived workspaces instead of active ones."),
+    cursor: z.string().min(1).optional().describe("The next_cursor from a previous workspace page."),
     enterprise_id: chosenEnterpriseId("Enterprise ID from list_enterprises."),
     slug: z
       .string()
@@ -144,7 +146,7 @@ export const TOOL_SHAPES = {
       .min(1)
       .max(WORKSPACE_PAGE_LIMIT)
       .describe(
-        `Page size, 1 to ${WORKSPACE_PAGE_LIMIT} (the default). The API has no cursor, so this is the most one call can return.`
+        `Page size, 1 to ${WORKSPACE_PAGE_LIMIT} (the default).`
       )
       .optional(),
     kinds: z
@@ -162,8 +164,20 @@ export const TOOL_SHAPES = {
     workspace_id: z
       .string()
       .min(1)
-      .describe("Workspace ID, if already known (from list_workspaces or a setup result).")
+      .describe("Workspace ID, if already known (from search or a setup result).")
       .optional(),
+    workspace: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe(
+        "A workspace name, when there is no repository to detect and no workspace_id, as in a chat with no checkout."
+      )
+      .optional(),
+    include: z
+      .array(z.enum(["eval_spec"]))
+      .optional()
+      .describe("eval_spec adds the instructions for running compliance checks yourself."),
     repo_url: z
       .string()
       .min(1)
@@ -211,13 +225,16 @@ export const TOOL_SHAPES = {
   },
 
   get_ruleset_details: {
-    workspace_id: z.string().min(1).describe("Workspace ID."),
+    workspace_id: z.string().min(1).optional().describe("Workspace to resolve the enterprise from. Supply this or enterprise_id."),
     ruleset_id: z.string().min(1).describe("Ruleset ID, from get_workspace_context."),
     detail: detail("each rule's content (the full markdown body)"),
     ...enterpriseHint,
   },
 
   list_workspace_rulesets: {
+    cursor:z.string().min(1).optional(),
+    limit:z.number().int().min(1).max(100).optional(),
+    tag:z.string().optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     branch: z
       .string()
@@ -284,6 +301,8 @@ export const TOOL_SHAPES = {
   },
 
   trigger_compliance_evaluation: {
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).describe("Choose this ID before starting and reuse it when retrying the same evaluation.").optional(),
+    expected_commit_sha: z.string().regex(/^[0-9a-f]{40}$/i).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ref: z
       .string()
@@ -335,11 +354,13 @@ export const TOOL_SHAPES = {
   },
 
   list_compliance_exceptions: {
+    limit:z.number().int().min(1).max(100).optional(),cursor:z.string().max(512).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ...enterpriseHint,
   },
 
   submit_compliance_exceptions: {
+    request_id:z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before submitting. Retry the same ordered batch with this ID to recover the original decisions."),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     exceptions: z
       .array(
@@ -433,6 +454,9 @@ export const TOOL_SHAPES = {
   },
 
   list_modules: {
+    limit:z.number().int().min(1).max(100).optional(),
+    cursor:z.string().optional().describe("Continuation from this catalog. Follow it to see additional modules."),
+    module_id:z.string().uuid().optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID from list_enterprises."),
   },
 
@@ -440,6 +464,8 @@ export const TOOL_SHAPES = {
   list_module_consumers: {...moduleInventoryPage, module_id: z.string().min(1).describe("Module workspace ID returned by list_modules.")},
 
   list_vcs_connections: {
+    cursor:z.string().optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID."),
     provider: z
       .string()
@@ -449,6 +475,8 @@ export const TOOL_SHAPES = {
   },
 
   list_vcs_repos: {
+    cursor:z.string().optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     enterprise_id: chosenEnterpriseId("Enterprise ID."),
     connection_id: z.string().min(1).describe("Connection ID from list_vcs_connections."),
     search: z.string().describe("Optional search query to filter repos by name.").optional(),
@@ -489,8 +517,28 @@ export const TOOL_SHAPES = {
   },
 
   setup_workspace: {
-    enterprise_id: z.string().min(1).describe("Enterprise ID from the plan."),
-    connection_id: z.string().min(1).describe("Version-control connection ID from the plan."),
+    plan_id: z
+      .string()
+      .regex(/^plan_[0-9a-f-]{36}$/)
+      .optional()
+      .describe("The plan_id plan_workspace_setup returned. With it, pass only changes; the plan supplies the rest."),
+    changes: z
+      .object({
+        workspace_name: z.string().min(1).max(200).optional(),
+        description: z.string().optional(),
+        ruleset_ids: z.array(z.string().min(1)).optional(),
+        existing_workspace_id: z.string().min(1).optional(),
+        repo_name: z.string().min(1).optional(),
+        visibility: z.string().min(1).optional(),
+        project: z.string().min(1).optional(),
+        branch: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional()
+      .describe("The person's answers to the plan's decisions. Everything else comes from the plan."),
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before creating a workspace. Reuse it for the same workspace creation. It only covers the workspace, including linking an existing repository."),
+    enterprise_id: z.string().min(1).optional().describe("Enterprise ID from the plan. Not needed with plan_id."),
+    connection_id: z.string().min(1).optional().describe("Version-control connection ID from the plan. Not needed with plan_id."),
     repo_path: repoPath(" from the plan (repo.path). Omit with create_repo").optional(),
     branch: z
       .string()
@@ -557,6 +605,7 @@ export const TOOL_SHAPES = {
   },
 
   create_workspace: {
+    request_id: z.string().min(1).max(255).regex(/^[!-~]+$/).optional().describe("Choose this ID before creating a workspace. Reuse it for the same workspace creation. It only covers the workspace, including linking an existing repository."),
     enterprise_id: z.string().min(1).describe("Enterprise ID."),
     name: z.string().min(1).describe("Workspace name."),
     description: z.string().describe("Optional description.").optional(),
@@ -566,10 +615,9 @@ export const TOOL_SHAPES = {
     connection_id: z
       .string()
       .min(1)
-      .describe("Version-control connection ID from list_vcs_connections (if linking a repo).")
-      .optional(),
-    repo_path: repoPath(" to link").optional(),
-    branch: branchToLink.optional(),
+      .describe("Version-control connection ID from list_vcs_connections."),
+    repo_path: repoPath(" to link"),
+    branch: branchToLink,
   },
 
   link_workspace_to_repo: {
@@ -580,6 +628,7 @@ export const TOOL_SHAPES = {
       .describe("Version-control connection ID from list_vcs_connections."),
     repo_path: repoPath(""),
     branch: branchToLink,
+    etag: z.string().optional().describe("ETag from the repository you reviewed. Required to replace an existing link."),
     ...enterpriseHint,
   },
 
@@ -595,6 +644,8 @@ export const TOOL_SHAPES = {
   },
 
   list_workflows: {
+    cursor:z.string().min(1).optional(),
+    limit:z.number().int().min(1).max(100).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     ...enterpriseHint,
   },
@@ -621,6 +672,7 @@ export const TOOL_SHAPES = {
   },
 
   get_workflow_run: {
+    wait:z.number().int().min(0).max(30).optional(),
     workspace_id: z.string().min(1).describe("Workspace ID."),
     run_id: z.string().uuid().describe("The run's ID, from start_workflow."),
     ...enterpriseHint,
@@ -650,7 +702,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   list_enterprises:
     "List enterprises the caller belongs to. Use this to find an enterprise_id for list_workspaces. Each row's workspace_count only counts STANDARD-kind workspaces — pass kinds: ['STANDARD','TEMPLATE','MODULE'] on list_workspaces if that number doesn't match what you see there.",
   list_workspaces:
-    "List workspaces you have access to in an enterprise. Each workspace includes its linked repo if any. Use this to find workspace IDs. Defaults to STANDARD-kind workspaces only — pass kinds to include template and/or module workspaces too. One call returns at most 100 rows and there is no cursor: when `truncated` is true the enterprise has more, so find a specific workspace with slug, or with get_workspace_context and its repo_url or workspace_id, rather than assuming it is missing.",
+    "List workspaces you have access to in an enterprise. Each workspace includes its linked repo if any. Use this to find workspace IDs. Defaults to STANDARD-kind workspaces only — pass kinds to include template and/or module workspaces too. One call returns at most 100 rows and returns next_cursor when another page is available. Older instances omit the cursor; use slug to look up a specific workspace there.",
   get_workspace_context:
     "Start here before writing or changing any IaC. Returns workspace identity, applicable rulesets, coding guidelines, latest compliance state, and a module catalog summary. Call it with no arguments to auto-detect the repo from the client's workspace root or the server's working directory (the result then carries resolved_repo_url and resolved_from), or pass repo_url (the git remote) or workspace_id. `status` is one of: linked (context returned), unlinked (no workspace governs this repo, but the enterprise's drafting context is returned: when can_generate is true write against `rulesets` and `coding_guidelines` and offer plan_workspace_setup so pushes get checked; when selection_required is true follow `message` first), needs_enterprise (ask the user which of `enterprises` to draft for, then call again with enterprise_id), no_access (a workspace exists but you cannot see it; do not imply it is missing), or ambiguous (the repo matches workspaces in several enterprises; pick from `candidates` and call again with workspace_id). Every non-linked status includes a `message` saying what to do next. With no git remote at all (an empty repo) the enterprise context is still returned, with repo_detection saying why. The rulesets and latest compliance state are scoped to a branch: explicit `branch`, else the checked-out branch of a checkout of this repo (reported as resolved_branch; branch_detection says why none was used and the default branch answered). On a feature branch they come from its latest completed check. Read `coverage.rulesets_source`: `workspace_settings` means no check is visible on the branch yet, and when `coverage.discovery` is automatic a full check will evaluate more rulesets than are listed, so never present the list as the complete set of rules that apply.",
   get_build_rules:
@@ -664,7 +716,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   wait_for_compliance_evaluation:
     "Wait for a compliance evaluation to finish and return its result, in one call. Use it right after trigger_compliance_evaluation (pass the run's id as ref) when the user wants the outcome without having to ask again. The waiting happens inside this tool: it checks the server about every 20 seconds and sends progress notifications, so never poll, sleep, or loop around it yourself. In Claude Code a call that runs past two minutes moves to a background task and the result arrives as a task notification while the user keeps working; other clients may block on it, so only call this when the user wants to wait, and prefer sharing `url` when they do not. Returns the completed evaluation (score, result, counts, url) with a `next` field, or, if the run is still going when max_wait_minutes (25 at most) is reached, the running evaluation with `url` and a `next` saying to share it and stop. The run keeps going on the server either way.",
   trigger_compliance_evaluation:
-    "Start a compliance evaluation of the code already pushed to the linked branch. The platform never sees your local tree: commit and push first, or the run scores stale code while the result looks valid. Pass ref as the branch name you pushed (e.g. 'main'); never omit it (that evaluates a possibly stale checkout) and never pass a bare SHA (it records no branch). Often no manual full run is needed: with CI compliance enabled, a push to the default branch or to a branch with an open pull request auto-runs a full evaluation. After pushing, call get_compliance_evaluation once; if a run for your commit already exists, trigger only a scoped re-check (rule_ids, rule_id, or ruleset_id) for the rules you fixed. Trigger a full run yourself only when no auto-run applies, at most once per task. If the server folds your scoped request into an already-running full run, the response has deduped: true with requested_scope and effective_scope; that is not an error. The call returns immediately with the queued run, a results `url`, and a `next` field telling you what to do: share the url with the user and stop. Never poll, sleep, or estimate how long it will take.",
+    "Start a compliance evaluation of the code already pushed to the linked branch. The platform never sees your local tree: commit and push first, or the run scores stale code while the result looks valid. Pass ref as the branch name you pushed (e.g. 'main'); never omit it (that evaluates a possibly stale checkout) and never pass a bare SHA (it records no branch). Often no manual full run is needed: with CI compliance enabled, every push to a branch auto-runs a full evaluation shortly after it is delivered. After pushing, call get_compliance_evaluation once; if a run for your commit already exists, trigger only a scoped re-check (rule_ids, rule_id, or ruleset_id) for the rules you fixed. Trigger a full run yourself only when no auto-run applies, at most once per task. If the server folds your scoped request into an already-running full run, the response has deduped: true with requested_scope and effective_scope; that is not an error. The call returns immediately with the queued run, a results `url`, and a `next` field telling you what to do: share the url with the user and stop. Never poll, sleep, or estimate how long it will take.",
   list_compliance_findings:
     "Return the per-rule findings from a compliance evaluation. With no ref, uses the workspace's latest completed evaluation. Each finding's `exception` gives the workspace's current exception on the rule, if any. Only `active` is in force: `stale` no longer applies, and `pending` is a request awaiting review. Returns at most `limit` findings (default 100) and reports `findings_total` and `truncated` when more exist; narrow with status or ruleset_id. detail: 'summary' drops the long text fields for a quick survey.",
   list_compliance_exceptions:
@@ -692,7 +744,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   setup_workspace:
     "Apply a plan from plan_workspace_setup after the user has confirmed it. Either creates a workspace (workspace_name + ruleset_ids) linked to the repo, or links the repo to an existing unlinked workspace (existing_workspace_id) and attaches ruleset_ids to it, then reloads the workspace context so you can write against the rules immediately. With create_repo (plus repo_name, and optionally visibility and repo_description; omit repo_path and branch, the created repository decides them) it first creates the repository on the plan's connection as the user, with their own connected account, then links its default branch; the result's `repository` carries the clone_url, and `next` says how to point the local checkout at it. Only for a target whose repository_creation is available: the server refuses any other status (unsupported provider, missing permission, read-only token, enterprise token, unconnected account) and names the fix. If the repository is created but a later step fails, the result is repository_created_but_setup_failed with `repository`: link it as `next` says; never pass create_repo again for it. Check the result: repository_linked false means the workspace exists but the link failed (see repository_error); a `warning` means the link succeeded but the delivery webhook did not register, so pushes will NOT trigger compliance until the repo is re-linked. Relay both to the user; never report an unqualified success over them. Do not call this until the user has confirmed the plan.",
   create_workspace:
-    "Create a workspace with optional rulesets, MCP servers, and workflows. For a repo that came back unlinked, prefer plan_workspace_setup + setup_workspace, which do the lookups below for you. Call list_enterprise_resources first. To also link a repo, pass connection_id + repo_path + branch (from list_vcs_connections / list_vcs_repos). A repo links to at most one workspace, so first confirm with list_workspaces that no workspace already owns this repo — if one does, attach rulesets to it with update_workspace_resources instead of creating a second workspace, since the link here would fail. This tool links an existing repo; it does not create one on the provider. For a repo that does not exist yet, use plan_workspace_setup: it says which connected accounts could hold it and whether setup_workspace can create it there as the user with their own connected account (GitHub today) or whether the user must create it with their own provider credentials first. IMPORTANT: check `repository_linked` in the result whenever you request a link — false means the workspace exists but the link failed (see repository_error). A `warning` means the repo linked but its delivery webhook couldn't be registered, so pushes will NOT trigger compliance until it's re-linked — surface both to the user, never report an unqualified success over them.",
+    "Create a workspace linked to an existing repo, with optional rulesets, MCP servers, and workflows. Every workspace links a repository: connection_id, repo_path, and branch are required (from list_vcs_connections / list_vcs_repos). For a repo that came back unlinked, prefer plan_workspace_setup + setup_workspace, which do the lookups below for you. Call list_enterprise_resources first. A repo links to at most one workspace, so first confirm with list_workspaces that no workspace already owns this repo — if one does, attach rulesets to it with update_workspace_resources instead of creating a second workspace, since the link here would fail. This tool links an existing repo; it does not create one on the provider. For a repo that does not exist yet, use plan_workspace_setup: it says which connected accounts could hold it and whether setup_workspace can create it there as the user with their own connected account (GitHub today) or whether the user must create it with their own provider credentials first. IMPORTANT: check `repository_linked` in the result — false means the workspace exists but the link failed (see repository_error). A `warning` means the repo linked but its delivery webhook couldn't be registered, so pushes will NOT trigger compliance until it's re-linked — surface both to the user, never report an unqualified success over them.",
   link_workspace_to_repo:
     "Link a workspace to a repo (any provider) for compliance evaluations on push. IMPORTANT: a `warning` in the result means the repo linked but its delivery webhook couldn't be registered, so pushes will NOT trigger compliance until it's re-linked — surface it to the user, never report an unqualified success over it.",
   list_workflows:
@@ -792,4 +844,15 @@ export const TOOL_ANNOTATIONS: Record<ToolName, ToolAnnotations> = {
   start_workflow: writes("Start workflow", { destructive: false, idempotent: true }),
   // Starts the next attempt; a retry with the same request ID is a no-op.
   rerun_workflow: writes("Re-run workflow", { destructive: false, idempotent: true }),
+};
+
+/** Descriptions in the grouped catalog (spec 4.1), where the tools they used to
+ * name are replaced. The catalog of an older server keeps the ones above. */
+export const GROUPED_DESCRIPTIONS: Record<string, string> = {
+  get_workspace_context:
+    "Use before writing or changing infrastructure code, on every turn that touches it. Returns whether infracodebase governs this repository and, if it does, the rulesets, coding guidelines, latest compliance state and approved modules that apply on this branch. With no arguments it detects the repository open in your client; pass workspace (a name) or workspace_id to read another. include eval_spec adds how evaluations judge the code. For a workspace's settings rather than what to write against, use get_workspace. status linked: write against the rulesets and guidelines. unlinked: drafting context only; offer plan_workspace_setup. needs_enterprise, no_access or ambiguous: follow message. Reads only.",
+  plan_workspace_setup:
+    "Use to bring a repository under governance, after get_workspace_context says it is unlinked. Works out everything setup needs in one read: the repository (detected when repo_url is left out), the enterprise and connection that can see it, a workspace that already owns it, unlinked workspaces it could join, and the rulesets with the required ones selected. status ready returns a plan with plan_id and decisions_needed; needs_decision asks which enterprise or connection; already_linked names the workspace; no_remote and repo_not_found list where the repository could be created. Show the person the plan and get their answers, then call setup_workspace with plan_id. Changes nothing.",
+  setup_workspace:
+    "Use to apply a plan from plan_workspace_setup once the person has answered its decisions. Pass plan_id and changes holding only their answers: the workspace name, rulesets, an existing workspace to join, or the new repository's name and visibility. It creates the repository when the plan says to, as the person through their own connected account, then creates or links the workspace, attaches the rulesets and returns the context to write against. It refuses a plan that is out of date. If a step fails, finished lists what exists, and a retry with the same plan_id continues from there. Always relay a warning or repository_error. Every workspace links a repository: when there is no repository yet, the plan offers to create one. Needs permission to create workspaces.",
 };
