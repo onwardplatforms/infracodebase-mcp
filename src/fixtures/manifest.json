@@ -27273,7 +27273,7 @@
     {
       "operation_id": "diagrams.branch.save",
       "name": "save_branch_diagram",
-      "description": "Save a reviewed diagram to a branch if it still points at the commit you read. The default branch is never changed directly: pass new_branch to save there as a new branch made from branch at expected_sha. No pull request is opened. The push starts the usual compliance check for that branch. Requires the workspace.content.edit permission on the target. Next, call get_branch_diagrams to inspect the resulting state.",
+      "description": "Save a reviewed diagram to a branch if it still points at the commit you read. The default branch is never changed directly: to change it, pass new_branch, a new branch made from it at expected_sha. No pull request is opened. The push starts the usual compliance check for that branch. Requires the workspace.content.edit permission on the target. Next, call get_branch_diagrams to inspect the resulting state.",
       "next": "get_branch_diagrams",
       "examples": [
         {
@@ -34451,7 +34451,7 @@
                     "workflow_grants",
                     "workspace"
                   ],
-                  "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+                  "description": "Where its state here is decided. Every connection listed is on for the enterprise. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows, even when also required; this workspace can't change it. enterprise: required, so always on. workspace: this workspace's own switch, enabled."
                 },
                 "can_change": {
                   "type": "boolean",
@@ -36981,7 +36981,7 @@
               "workflow_grants",
               "workspace"
             ],
-            "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+            "description": "Where its state here is decided. Every connection listed is on for the enterprise. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows, even when also required; this workspace can't change it. enterprise: required, so always on. workspace: this workspace's own switch, enabled."
           },
           "can_change": {
             "type": "boolean",
@@ -102767,7 +102767,7 @@
                   "workflow_grants",
                   "workspace"
                 ],
-                "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+                "description": "Where its state here is decided. Every connection listed is on for the enterprise. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows, even when also required; this workspace can't change it. enterprise: required, so always on. workspace: this workspace's own switch, enabled."
               },
               "can_change": {
                 "type": "boolean",
@@ -102923,7 +102923,7 @@
             "workflow_grants",
             "workspace"
           ],
-          "description": "Where its state here is decided. Every connection listed is on for the enterprise. enterprise: required, so always on. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows; this workspace can't change it. workspace: this workspace's own switch, enabled."
+          "description": "Where its state here is decided. Every connection listed is on for the enterprise. workflow_grants: workflow-only, so off for agents here and usable only by workflows the enterprise allows, even when also required; this workspace can't change it. enterprise: required, so always on. workspace: this workspace's own switch, enabled."
         },
         "can_change": {
           "type": "boolean",
@@ -107411,7 +107411,7 @@
       "name": "get_compliance_evaluation",
       "title": "Read a compliance evaluation",
       "toolset": "core",
-      "description": "Use after a push to learn whether the code complies. Pass ref (a branch) for the latest evaluation on it, or evaluation_id for one evaluation. Pass wait (seconds, up to 600) to return only when it finishes. Returns the score and failing counts by default. include adds findings (each failing rule with file and line), exceptions, disputes and history (earlier evaluations on the branch). The result says which commit it evaluated; is_head false means a newer commit has no evaluation yet, so trigger one. Evaluations read pushed code, never your local tree. Every push to a branch starts one shortly after the provider delivers it; while it runs this answers evaluation_in_progress with its evaluation_id to wait on.",
+      "description": "Use after a push to learn whether the code complies. Pass ref (a branch) for the latest evaluation on it, or evaluation_id for one evaluation. Pass wait (seconds, up to 600) to return only when it finishes. Returns the score and failing counts by default. include adds findings (each failing rule with file and line), exceptions, disputes and history (earlier evaluations on the branch). The result says which commit it evaluated; is_head false means a newer commit has no evaluation yet, so trigger one. Evaluations read pushed code, never your local tree. With CI compliance enabled, a push to a branch starts one shortly after the provider delivers it; while it runs this answers evaluation_in_progress with its evaluation_id to wait on.",
       "annotations": {
         "title": "Read a compliance evaluation",
         "readOnlyHint": true,
@@ -107852,7 +107852,7 @@
       "name": "trigger_compliance_evaluation",
       "title": "Start, rerun or cancel an evaluation",
       "toolset": "core",
-      "description": "Use to evaluate pushed code when no evaluation started on its own, to rerun one, or to cancel one. action start (the default) evaluates ref; pass rule_ids, rule_id or ruleset_id to evaluate only those, which is faster. action rerun repeats evaluation_id, optionally for one rule. action cancel stops a running evaluation_id. Every push to a branch already starts a full evaluation, so call get_compliance_evaluation first. The result is queued; follow it with get_compliance_evaluation and wait. Evaluations use compliance credits.",
+      "description": "Use to evaluate pushed code when no evaluation started on its own, to rerun one, or to cancel one. action start (the default) evaluates ref; pass rule_ids, rule_id or ruleset_id to evaluate only those, which is faster. action rerun repeats evaluation_id, optionally for one rule. action cancel stops a running evaluation_id. With CI compliance enabled, a push to a branch already starts a full evaluation, so call get_compliance_evaluation first. The result is queued; follow it with get_compliance_evaluation and wait. Evaluations use compliance credits.",
       "annotations": {
         "title": "Start, rerun or cancel an evaluation",
         "readOnlyHint": false,
@@ -132036,5 +132036,5 @@
       }
     }
   ],
-  "content_hash": "f56fed34610a51f56859f076c3196f94e59ba477b0961eb601d082e114dbcccf"
+  "content_hash": "fd9bc24739752b76aabd05b3eb0087540750827054a9cf87bfce527fcca45050"
 }

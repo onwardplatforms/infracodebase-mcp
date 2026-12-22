@@ -268,12 +268,18 @@ function stateOf(r: Route, data: unknown): RunState | undefined {
 
 function outcomeOf(r: Route, data: unknown, status: number, input: Args = {}): Outcome | undefined {
   if (!r.outcome) return undefined;
-  if (typeof r.outcome === "string") return r.outcome as Outcome;
+  if (typeof r.outcome === "string") return known(r.outcome);
   // "$input.mode" reads what the call asked for (a preview changes nothing);
   // any other field is read from the result.
   const field = r.outcome.field;
   const raw = field.startsWith("$input.") ? input[field.slice(7)] : readPath(data, field);
-  return ((typeof raw === "string" && r.outcome.map[raw]) || r.outcome.otherwise) as Outcome;
+  return known((typeof raw === "string" && r.outcome.map[raw]) || r.outcome.otherwise);
+}
+
+const outcomes: readonly Outcome[] = ["applied", "proposed", "queued", "refused"];
+/** An outcome this package knows, or none: a value from a newer manifest is never passed on as if it were one. */
+function known(value: unknown): Outcome | undefined {
+  return outcomes.includes(value as Outcome) ? (value as Outcome) : undefined;
 }
 
 function fill(template: string, data: unknown, input: Args) {
@@ -402,12 +408,15 @@ export type LayoutResult = {
   content: ({ type: "text"; text: string } | { type: "image"; mimeType: string; data: string })[];
 };
 
-const imageTypes = new Set(["image/png", "image/svg+xml"]);
+// Raster images only: an MCP client hands image parts to the model, which takes
+// png, jpeg, gif and webp. An SVG stays in the result as data.
+const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 function render(result: Json, isError = false): LayoutResult {
-  // Spec 4.6, rule 1: the text carries the whole result, after its summary.
-  // A rendered image goes to the client as an image: as base64 in the text it
-  // is tens of thousands of characters the client can't show or read.
+  // Spec 4.6, rule 1: the text carries the whole result, after its summary,
+  // except a rendered raster image, which goes to the client as an image part:
+  // as base64 in the text it is tens of thousands of characters the client can't
+  // show or read.
   const data = result.data as Json | undefined;
   const image =
     !isError && data && typeof data.data === "string" && typeof data.mime_type === "string" && imageTypes.has(data.mime_type)
@@ -476,8 +485,9 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
   }
   const primary = candidates[0];
   // A field this route can't apply is refused rather than dropped, so an
-  // unfiltered list never reads as a filtered one. Only routes that opt in.
-  const refused = Object.entries(primary.refuses ?? {}).filter(([field]) => input[field] !== undefined);
+  // unfiltered list never reads as a filtered one. Only routes that opt in, and
+  // only for what the agent passed: an ID the session filled in is never refused.
+  const refused = Object.entries(primary.refuses ?? {}).filter(([field]) => raw[field] !== undefined);
   if (refused.length) {
     const summary = refused.map(([, why]) => why).join(" ") + " Nothing was requested.";
     const retry = Object.fromEntries(Object.entries(input).filter(([field]) => !(primary.refuses ?? {})[field]));
@@ -509,7 +519,19 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
   try {
     result = await ctx.invoke(primary.operation_id, args, { signal: ctx.signal });
   } catch (error) {
-    return errorResult(tool, input, primary, error, requestId);
+    // A latest read whose only run is still going answers evaluation_in_progress
+    // with that run's ID. Asked to wait, wait on that run.
+    const running = waitFor && primary.poll ? runningEvaluation(error) : undefined;
+    if (!running || !primary.poll) return errorResult(tool, input, primary, error, requestId);
+    try {
+      result = await ctx.invoke(
+        primary.poll.operation_id,
+        { ...args, ...resolveArgs(primary.poll, input, { id: running }) },
+        { signal: ctx.signal },
+      );
+    } catch (pollError) {
+      return errorResult(tool, input, primary, pollError, requestId);
+    }
   }
   let data: unknown = result.data;
   let state = stateOf(primary, data);
@@ -602,43 +624,57 @@ export async function executeGrouped(tool: GroupedTool, raw: Args, ctx: GroupedC
   });
 }
 
-function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, requestId?: string): LayoutResult {
-  const approvalDetails =
-    error instanceof ApiError && error.code === "approval_requires_person"
-      ? ((error.errorResponse as Json | null)?.details as Json | undefined)
-      : undefined;
-  // Only a refusal that saved a proposal is "proposed". Without one nothing
-  // waits for a person, so saying otherwise sends them to confirm nothing.
-  if (error instanceof ApiError && error.code === "approval_requires_person" && !approvalDetails?.proposal_id && !approvalDetails?.action_path) {
-    return render(
-      {
-        summary: String((error.errorResponse as Json | null)?.message ?? error.message) + " Nothing was saved.",
-        outcome: "refused",
-        ids: {},
-        acted_on: actedOn(input),
-        data: error.errorResponse ?? {},
-        next: [{ person: "an enterprise admin", action: "let agents approve this kind of change in Settings, Agent access, or make it in infracodebase", when: "a person must approve this change" }],
-        ...(requestId && { request_id: requestId }),
-      },
-      true,
-    );
-  }
-  if (error instanceof ApiError && error.code === "approval_requires_person") {
-    // The kernel saved a proposal a person confirms in the product (spec 3.6, 4.6).
-    const details = approvalDetails;
-    const path = (details?.action_path as string | undefined) ?? undefined;
-    const web_url = path ? error.baseUrl.replace(/\/api\/v1\/?$/, "") + path : undefined;
+/**
+ * A write a person must confirm (spec 3.6, 4.6). Only a refusal that carries a
+ * proposal_id saved something for a person to confirm: that one is "proposed".
+ * Any other refusal saved nothing. When it carries an action_path, that is where
+ * a person makes the decision themselves; otherwise an admin can let agents
+ * decide this kind of change. Used by grouped tools and by call_operation.
+ */
+export function approvalResult(error: unknown, input: Args, requestId?: string): LayoutResult | undefined {
+  if (!(error instanceof ApiError) || error.code !== "approval_requires_person") return undefined;
+  const body = (error.errorResponse as Json | null) ?? {};
+  const details = body.details as Json | undefined;
+  const path = typeof details?.action_path === "string" ? details.action_path : undefined;
+  const web_url = path ? error.baseUrl.replace(/\/api\/v1\/?$/, "") + path : undefined;
+  if (details?.proposal_id)
     return render({
       summary: "Proposed. A person must confirm this in infracodebase before it takes effect.",
       outcome: "proposed",
-      ids: { ...(details?.proposal_id ? { proposal_id: String(details.proposal_id) } : {}) },
+      ids: { proposal_id: String(details.proposal_id) },
       acted_on: actedOn(input),
-      data: error.errorResponse ?? {},
+      data: body,
       next: [{ person: "an approver", action: "confirm the proposal", when: "the change is not done until a person confirms it", ...(web_url && { web_url }) }],
       ...(web_url && { web_url }),
       ...(requestId && { request_id: requestId }),
     });
-  }
+  return render(
+    {
+      summary: String(body.message ?? error.message) + " Nothing was saved.",
+      outcome: "refused",
+      ids: {},
+      acted_on: actedOn(input),
+      data: body,
+      next: web_url
+        ? [{ person: "a person who can decide", action: "make this decision in infracodebase", when: "agents may not make it", web_url }]
+        : [{ person: "an enterprise admin", action: "let agents approve this kind of change in Settings, Agent access, or make it in infracodebase", when: "a person must approve this change" }],
+      ...(web_url && { web_url }),
+      ...(requestId && { request_id: requestId }),
+    },
+    true,
+  );
+}
+
+/** The run an evaluation_in_progress answer names, if this is one. */
+function runningEvaluation(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== "evaluation_in_progress") return undefined;
+  const id = ((error.errorResponse as Json | null)?.details as Json | undefined)?.evaluation_id;
+  return typeof id === "string" ? id : undefined;
+}
+
+function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, requestId?: string): LayoutResult {
+  const approval = approvalResult(error, input, requestId);
+  if (approval) return approval;
   const body: Json =
     error instanceof ApiError
       ? ((error.errorResponse as Json | null) ?? { message: error.message })
@@ -646,6 +682,9 @@ function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, r
         ? argumentsError(error)
         : { message: error instanceof Error ? error.message : String(error) };
   const next: Json[] = [];
+  const running = runningEvaluation(error);
+  if (running && tool.wait)
+    next.push({ tool: tool.name, arguments: { evaluation_id: running, wait: 300 }, when: "wait for the running evaluation to finish" });
   if (error instanceof ApiError && error.status === 412) {
     // Spec 3.3: a lost race names the read that returns the current version.
     next.push({ tool: "read_operation", arguments: { tool: tool.name, arguments: { ...input, action: undefined } }, when: "read the current version and its ETag, show the person what changed, then retry" });
@@ -653,7 +692,7 @@ function errorResult(tool: GroupedTool, input: Args, r: Route, error: unknown, r
   return render(
     {
       summary: (body.message as string | undefined) ?? "The call failed.",
-      ids: {},
+      ids: running ? { evaluation_id: running } : {},
       acted_on: actedOn(input),
       data: body,
       next,

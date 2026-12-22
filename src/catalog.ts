@@ -15,6 +15,7 @@ import {
   confirmation,
   withClientId,
   type GroupedTool,
+  approvalResult,
   type LayoutResult,
   type RawResult,
   type ToolDirectory,
@@ -220,17 +221,8 @@ export function registerGroupedCatalog(
       };
       return { structuredContent: layout, content: [{ type: "text", text: layout.summary + "\n" + JSON.stringify(layout) }] };
     } catch (error) {
-      if (error instanceof ApiError && error.code === "approval_requires_person") {
-        const layout = {
-          summary: "Proposed. A person must confirm this in infracodebase before it takes effect.",
-          outcome: "proposed",
-          ids: {},
-          acted_on: {},
-          data: error.errorResponse ?? {},
-          next: [{ person: "an approver", action: "confirm the proposal", when: "the change is not done until a person confirms it" }],
-        };
-        return { structuredContent: layout, content: [{ type: "text", text: layout.summary + "\n" + JSON.stringify(layout) }] };
-      }
+      const approval = approvalResult(error, args);
+      if (approval) return approval;
       const body =
         error instanceof ApiError
           ? (error.errorResponse ?? { message: error.message })
@@ -314,12 +306,18 @@ export function registerGroupedCatalog(
   function registerDiagrams() {
     if (!["get_diagram", "edit_diagram"].some((n) => handWritten.has(n))) return;
     // The diagram tools take the IDs get_workspace_context resolved for this
-    // repository when the agent leaves them out, as grouped tools do.
-    const withSession = (args: Args): Args => ({
-      ...args,
-      enterprise_id: args.enterprise_id ?? session.enterprise?.id,
-      workspace_id: args.workspace_id ?? session.workspace?.id,
-    });
+    // repository when the agent leaves them out, as grouped tools do, except a
+    // branch save's workspace_id (below). The session's enterprise fills in only
+    // for the session's own workspace: another workspace may be in another
+    // enterprise, and a guessed one would read as "workspace not found".
+    const withSession = (args: Args): Args => {
+      const sessionWorkspace = args.workspace_id === undefined || args.workspace_id === session.workspace?.id;
+      return {
+        ...args,
+        enterprise_id: args.enterprise_id ?? (sessionWorkspace ? session.enterprise?.id : undefined),
+        workspace_id: args.workspace_id ?? session.workspace?.id,
+      };
+    };
     // An operation takes only its own arguments; source, target, layout and
     // root_uri belong to the tool.
     // `own` is the calling tool's own contract. An argument error from the
@@ -342,6 +340,14 @@ export function registerGroupedCatalog(
       const result = await runOwn(id, args);
       return { ...result, structuredContent: (result.structuredContent.data ?? {}) as Args };
     };
+    // A branch read or save takes neither root_uri nor expected_digest, which
+    // select and guard a local file; its contract is the rest of the tool's input.
+    const branchContract = (shape: Record<string, unknown>, required: string[]) => ({
+      accepts: Object.keys(shape).filter((k) => k !== "root_uri" && k !== "expected_digest"),
+      required,
+    });
+    // A branch save commits to a repository: these are refused when absent, never inferred.
+    const branchSaveNeeds = ["workspace_id", "branch", "expected_sha", "message"] as const;
     const common = {
       enterprise_id: z.string().min(1).optional(),
       workspace_id: z.string().min(1).optional(),
@@ -349,6 +355,7 @@ export function registerGroupedCatalog(
       root_uri: z.string().optional().describe("Select a repository when the client has several workspace roots."),
       branch: z.string().optional().describe("With source or target branch: the branch to read or save."),
     };
+    const getInput = { ...common, source: z.enum(["local", "branch"]).default("local") };
     if (handWritten.has("get_diagram") && !registered.has("get_diagram")) {
       server.registerTool(
         "get_diagram",
@@ -356,51 +363,49 @@ export function registerGroupedCatalog(
           title: "Show a diagram",
           description:
             "Use to show an architecture diagram and render it as an image. source local (the default) reads a .infracodebase/*.json file in the repository open in your client; source branch reads one saved on a branch of the workspace's repository. The result includes the file's digest, which edit_diagram needs to update it. Reading changes nothing. To check a draft you haven't saved, use check_diagram.",
-          inputSchema: { ...common, source: z.enum(["local", "branch"]).default("local") },
+          inputSchema: getInput,
           annotations: { title: "Show a diagram", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         },
         async (args, extra: Extra) =>
           withAgentSession(extra?._meta, async () => {
             if (args.source === "branch")
-              return runOwn("diagrams.branch.get", args as Args, {
-                accepts: ["enterprise_id", "workspace_id", "source", "branch", "path"],
-                required: ["source", "branch", "path"],
-              });
+              return runOwn("diagrams.branch.get", args as Args, branchContract(getInput, ["source", "branch", "path"]));
             return localDiagram("show_local_diagram", withSession(args) as never, await listRoots(), call as never);
           }),
       );
       registered.add("get_diagram");
     }
+    const editInput = {
+      ...common,
+      target: z.enum(["local", "branch"]).default("local"),
+      diagram: z.record(z.string(), z.unknown()),
+      expected_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+      // A branch save commits on top of the commit read, so it needs that
+      // commit and a message; without them here the call loses them.
+      expected_sha: z
+        .string()
+        .regex(/^[0-9a-f]{40}$/)
+        .optional()
+        .describe("With target branch: the commit_sha get_diagram source branch returned. A branch that moved since refuses the save."),
+      message: z.string().min(1).max(2000).optional().describe("With target branch: the commit message."),
+      new_branch: z
+        .string()
+        .max(200)
+        .optional()
+        .describe("With target branch: save to this new branch, created from branch at expected_sha."),
+      layout: z
+        .enum(["auto", "keep"])
+        .default("auto")
+        .describe("auto positions the nodes before saving; keep saves the positions as given."),
+    };
     if (handWritten.has("edit_diagram") && !registered.has("edit_diagram")) {
       server.registerTool(
         "edit_diagram",
         {
           title: "Create or update a diagram",
           description:
-            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to branch in the workspace_id you pass (required, never inferred) on top of expected_sha, the commit_sha get_diagram source branch returned, with message; the default branch is never changed directly, so pass new_branch to save there as a new branch (no pull request is opened, and the push starts that branch's usual compliance check). layout auto (the default) positions the nodes first; layout keep saves the positions you give. Every diagram is validated and an invalid one is not written. Then show it with get_diagram.",
-          inputSchema: {
-            ...common,
-            target: z.enum(["local", "branch"]).default("local"),
-            diagram: z.record(z.string(), z.unknown()),
-            expected_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-            // A branch save commits on top of the commit read, so it needs that
-            // commit and a message; without them here the call loses them.
-            expected_sha: z
-              .string()
-              .regex(/^[0-9a-f]{40}$/)
-              .optional()
-              .describe("With target branch: the commit_sha get_diagram source branch returned. A branch that moved since refuses the save."),
-            message: z.string().min(1).max(2000).optional().describe("With target branch: the commit message."),
-            new_branch: z
-              .string()
-              .max(200)
-              .optional()
-              .describe("With target branch: save to this new branch, created from branch at expected_sha."),
-            layout: z
-              .enum(["auto", "keep"])
-              .default("auto")
-              .describe("auto positions the nodes before saving; keep saves the positions as given."),
-          },
+            "Use to create or change an architecture diagram after the person reviews it. target local (the default) writes a .infracodebase/*.json file in the repository open in your client: leave out expected_digest to create a new file, or pass the digest get_diagram returned to update one, which refuses a file that changed since. target branch saves to branch in the workspace_id you pass (required, never inferred) on top of expected_sha, the commit_sha get_diagram source branch returned, with message; the default branch is never changed directly, so to change it pass new_branch, a new branch made from it at expected_sha (no pull request is opened, and the push starts that branch's usual compliance check). layout auto (the default) positions the nodes first; layout keep saves the positions you give. Every diagram is validated and an invalid one is not written. Then show it with get_diagram.",
+          inputSchema: editInput,
           annotations: { title: "Create or update a diagram", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         },
         async (args, extra: Extra) =>
@@ -409,7 +414,7 @@ export function registerGroupedCatalog(
               // A branch save commits to a repository, so it never falls back to
               // the session's workspace: a dropped workspace_id would otherwise
               // commit to whichever repository this folder is linked to.
-              const absent = (["workspace_id", "branch", "expected_sha", "message"] as const).filter((k) => !args[k]);
+              const absent = branchSaveNeeds.filter((k) => !args[k]);
               if (absent.length)
                 return refuse(
                   "Pass " + absent.join(", ").replace(/, ([^,]*)$/, " and $1") +
@@ -421,10 +426,11 @@ export function registerGroupedCatalog(
                 if (laidOut.isError) return laidOut;
                 diagram = laidOut.structuredContent.diagram;
               }
-              return runOwn("diagrams.branch.save", { ...(args as Args), diagram }, {
-                accepts: ["enterprise_id", "workspace_id", "target", "branch", "new_branch", "path", "expected_sha", "message", "diagram", "layout"],
-                required: ["target", "workspace_id", "branch", "path", "expected_sha", "message", "diagram"],
-              });
+              return runOwn(
+                "diagrams.branch.save",
+                { ...(args as Args), diagram },
+                branchContract(editInput, ["target", ...branchSaveNeeds, "path", "diagram"]),
+              );
             }
             const mode = args.expected_digest ? "update_local_diagram" : "create_local_diagram";
             return localDiagram(mode, withSession(args) as never, await listRoots(), call as never);
@@ -544,8 +550,8 @@ export function registerGroupedCatalog(
         const rank = tool.name === term ? 100 : score(tool.name.toLowerCase() + " " + tool.title.toLowerCase(), tool.description.toLowerCase());
         if (rank) candidates.push({ key: "tool:" + tool.name, rank: rank + 1, row: { tool: tool.name, title: tool.title, toolset: tool.toolset, loaded: registered.has(tool.name), selectors: tool.selectors } });
       }
-      // Hand-written tools (get_diagram, edit_diagram, ...) are found by name
-      // and title too, with the toolset that loads them.
+      // Hand-written tools (get_diagram, edit_diagram, ...) are found by name,
+      // title and toolset name too, with the toolset that loads them.
       for (const tool of handWritten.values()) {
         const rank = tool.name === term ? 100 : score(tool.name.toLowerCase() + " " + tool.title.toLowerCase(), tool.toolset.toLowerCase());
         if (rank) candidates.push({ key: "tool:" + tool.name, rank: rank + 1, row: { tool: tool.name, title: tool.title, toolset: tool.toolset, loaded: registered.has(tool.name), ...(!registered.has(tool.name) && { load_with: { tool: "enable_toolsets", arguments: { toolsets: [tool.toolset] } } }) } });

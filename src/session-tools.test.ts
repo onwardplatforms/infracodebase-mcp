@@ -28,6 +28,7 @@ async function connect(
   respond: (call: Call) => Record<string, unknown> | ApiError,
   roots: string[] = [],
   manifest: unknown = snapshot,
+  toolsets: string[] = ["diagrams"],
 ) {
   const calls: Call[] = [];
   const api = {
@@ -47,7 +48,7 @@ async function connect(
   const client = new Client({ name: "session-tools", version: "1.0.0" });
   const [s, c] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(s), client.connect(c)]);
-  await client.callTool({ name: "enable_toolsets", arguments: { toolsets: ["diagrams"] } });
+  if (toolsets.length) await client.callTool({ name: "enable_toolsets", arguments: { toolsets } });
   const call = async (name: string, args: Record<string, unknown>) =>
     (await client.callTool({ name, arguments: args })) as {
       isError?: boolean;
@@ -224,6 +225,56 @@ describe("in a session linked to a workspace", () => {
     }
   });
 
+  // Every branch-save test used layout keep, so the default never ran.
+  it("edit_diagram target branch with the default layout lays the diagram out, then saves that", async () => {
+    linked();
+    const laidOut = { ...draft, nodes: [{ id: "a", label: "A", position: { x: 40, y: 80 } }] };
+    const t = await connect((c) => (c.path.endsWith("/diagrams/layout") ? { diagram: laidOut } : { branch: "main", commit_sha: sha, changed: true }));
+    try {
+      const saved = await t.call("edit_diagram", {
+        target: "branch",
+        workspace_id: WORKSPACE,
+        branch: "main",
+        path: ".infracodebase/test.json",
+        expected_sha: sha,
+        message: "Lay it out",
+        diagram: draft,
+      });
+      expect(saved.isError, JSON.stringify(saved.content)).toBeFalsy();
+      expect(t.calls.map((c) => c.path.split("/").slice(-2).join("/"))).toEqual(["diagrams/layout", "diagrams/branch"].map((p) => p));
+      expect(t.calls[0].body).not.toHaveProperty("expected_sha");
+      expect(t.calls[0].body).not.toHaveProperty("message");
+      expect(t.calls[1].body).toMatchObject({ diagram: laidOut, expected_sha: sha, message: "Lay it out" });
+    } finally {
+      await t.close();
+    }
+  });
+
+  // Another workspace may be in another enterprise: the session's enterprise
+  // filled in silently and the read came back "workspace not found".
+  it("takes the session's enterprise only for the session's own workspace", async () => {
+    linked();
+    const other = "0b5e0000-0000-4000-8000-0000000000a2";
+    const otherEnterprise = "0b5e0000-0000-4000-8000-0000000000e2";
+    const t = await connect((c) =>
+      c.path.startsWith("/workspace-context")
+        ? { status: "linked", workspace: { id: other, enterprise: { id: otherEnterprise } } }
+        : { diagram: draft, commit_sha: sha },
+    );
+    try {
+      const own = await t.call("get_diagram", { source: "branch", branch: "main", path: ".infracodebase/t.json" });
+      expect(own.isError, JSON.stringify(own.content)).toBeFalsy();
+      expect(t.calls[0].path).toContain("/enterprises/" + ENTERPRISE + "/workspaces/" + WORKSPACE);
+      const elsewhere = await t.call("get_diagram", { source: "branch", workspace_id: other, branch: "main", path: ".infracodebase/t.json" });
+      expect(elsewhere.isError, JSON.stringify(elsewhere.content)).toBeFalsy();
+      const read = t.calls.at(-1)!.path;
+      expect(read).toContain("/enterprises/" + otherEnterprise + "/workspaces/" + other);
+      expect(read).not.toContain(ENTERPRISE);
+    } finally {
+      await t.close();
+    }
+  });
+
   it("edit_diagram target branch without the commit or message refuses before calling the instance", async () => {
     linked();
     const t = await connect(() => ({}));
@@ -366,6 +417,22 @@ describe("edit_enterprise_properties", () => {
 
 // view available has no slug filter. The slug was dropped, and every optional
 // workflow came back looking like the one asked for.
+describe("a hand-written tool whose toolset isn't loaded", () => {
+  it("is reached by loading its toolset, and search says how", async () => {
+    const t = await connect(() => ({}), [], snapshot, []);
+    try {
+      const read = await t.call("read_operation", { tool: "get_diagram", arguments: {} });
+      expect(read.isError).toBe(true);
+      expect(JSON.stringify(read.content)).toContain('enable_toolsets with toolsets [\\"diagrams\\"]');
+      const found = await t.call("search_operations", { query: "get_diagram" });
+      expect(JSON.stringify(found.structuredContent)).toContain('"load_with"');
+      expect(t.calls).toHaveLength(0);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
 describe("list_workflows with a slug", () => {
   const linkedSession = () =>
     rememberContext({ enterprise: { id: ENTERPRISE, name: "Acme" }, workspace: { id: WORKSPACE, name: "app-service" } });
@@ -382,6 +449,8 @@ describe("list_workflows with a slug", () => {
         data: { code: "invalid_arguments", refused: ["slug"] },
         next: [{ tool: "list_workflows", arguments: expect.not.objectContaining({ slug: expect.anything() }) }],
       });
+      // The retry keeps the rest of the call.
+      expect((refused.structuredContent!.next as { arguments: Record<string, unknown> }[])[0].arguments).toMatchObject({ view: "available", workspace_id: WORKSPACE });
       expect(String(refused.structuredContent!.summary)).toContain("view definitions");
     } finally {
       await t.close();

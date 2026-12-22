@@ -74,7 +74,7 @@ async function checkout(roots: string[], requested?: string) {
     throw Error("Open the Git repository root to edit its diagrams.");
   return top;
 }
-/** A local diagram call; a refusal from the instance comes back as its own result. */
+/** A local diagram call; any error result from the instance comes back as its own result. */
 export async function localDiagram(...args: Parameters<typeof runLocalDiagram>): Promise<CallToolResult> {
   try {
     return await runLocalDiagram(...args);
@@ -183,8 +183,16 @@ async function runLocalDiagram(
       });
     }
   }
+  // Compared with the upstream branch as of the last fetch. A branch with no
+  // upstream has not been pushed at all, which is not the same as differing.
+  const upstream = branch
+    ? await git("git", ["-C", root, "rev-parse", "--verify", "--quiet", "@{upstream}"], { timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )
+    : false;
   const published =
-    branch &&
+    upstream &&
     (await git("git", ["-C", root, "show", "@{upstream}:" + args.path], {
       maxBuffer: 1_000_000,
       timeout: 5000,
@@ -204,7 +212,13 @@ async function runLocalDiagram(
     "The local working copy of " +
     args.path +
     (branch ? " on " + branch : "") +
-    (published ? ", the same as the pushed branch. " : branch ? ", not yet the same as the pushed branch. " : ". ");
+    (published
+      ? ", the same as the pushed branch as of the last fetch. "
+      : !branch
+        ? ". "
+        : upstream
+          ? ", not the same as the pushed branch as of the last fetch. "
+          : ", a branch that has not been pushed. ");
   return {
     structuredContent: {
       source: "local",

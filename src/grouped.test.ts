@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./client.js";
 import {
   computeNext,
+  approvalResult,
   argumentsError,
   confirmation,
   confirmDecision,
@@ -293,6 +294,106 @@ describe("executeGrouped", () => {
     expect(result.structuredContent).toMatchObject({ outcome: "refused" });
     expect(String(result.structuredContent.summary)).toContain("Nothing was saved.");
     expect(JSON.stringify(result.structuredContent)).not.toContain("confirm the proposal");
+  });
+});
+
+describe("refusals that save nothing, and runs still going", () => {
+  const refusal = (details: Record<string, unknown>) =>
+    new ApiError(
+      403,
+      JSON.stringify({ code: "approval_requires_person", message: "An authorized person must confirm this decision in the product.", details }),
+      "/x",
+      "https://app.example.org/api/v1",
+    );
+
+  // An exception decision an agent may not make carries the page where a person
+  // decides it, but saves nothing: it was reported as a proposal to confirm.
+  it("reports a refusal with only a link as refused, pointing the person at the page", async () => {
+    const { ctx } = context({ "enterprise.rulesets.changes.submit": [refusal({ action_path: "/w/exceptions/e-1" })] });
+    const result = await executeGrouped(ruleset, { enterprise_id: "ent-1", ruleset_id: "rs-1" }, ctx);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      outcome: "refused",
+      ids: {},
+      web_url: "https://app.example.org/w/exceptions/e-1",
+      next: [{ person: "a person who can decide", web_url: "https://app.example.org/w/exceptions/e-1" }],
+    });
+    expect(String(result.structuredContent.summary)).toContain("Nothing was saved.");
+    expect(JSON.stringify(result.structuredContent)).not.toContain("confirm the proposal");
+  });
+
+  it("gives the same answer through call_operation's helper", () => {
+    const saved = approvalResult(refusal({ proposal_id: "p-2" }), {});
+    expect(saved?.structuredContent).toMatchObject({ outcome: "proposed", ids: { proposal_id: "p-2" } });
+    expect(saved?.isError).toBeUndefined();
+    const linkOnly = approvalResult(refusal({ action_path: "/w/exceptions/e-1" }), {});
+    expect(linkOnly?.structuredContent).toMatchObject({ outcome: "refused" });
+    expect(linkOnly?.isError).toBe(true);
+    expect(approvalResult(new ApiError(404, JSON.stringify({ code: "not_found" }), "/x"), {})).toBeUndefined();
+  });
+
+  const inProgress = new ApiError(
+    409,
+    JSON.stringify({ code: "evaluation_in_progress", message: "The check of feature/x is still running.", details: { evaluation_id: "ev-run", commit_sha: "abc" } }),
+    "/x",
+  );
+
+  // The push hint asks for ref plus wait; the latest read answers 409 while the
+  // branch's only check runs, and wait never engaged.
+  it("waits on the running evaluation a latest read names", async () => {
+    const { ctx, calls } = context({
+      "compliance.evaluations.latest": [inProgress],
+      "compliance.evaluations.get": [{ id: "ev-run", lifecycle: "running" }, { id: "ev-run", lifecycle: "succeeded", score: 90 }],
+    });
+    const result = await executeGrouped(evaluation, { workspace_id: "ws-1", ref: "feature/x", wait: 60 }, ctx);
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({ state: "succeeded", ids: { evaluation_id: "ev-run" } });
+    expect(calls.map((c) => c.id)).toEqual(["compliance.evaluations.latest", "compliance.evaluations.get", "compliance.evaluations.get"]);
+    expect(calls[1].args).toMatchObject({ evaluation_id: "ev-run" });
+  });
+
+  it("without wait, names the running evaluation and how to wait on it", async () => {
+    const { ctx, calls } = context({ "compliance.evaluations.latest": [inProgress] });
+    const result = await executeGrouped(evaluation, { workspace_id: "ws-1", ref: "feature/x" }, ctx);
+    expect(result.isError).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(result.structuredContent).toMatchObject({
+      ids: { evaluation_id: "ev-run" },
+      next: [{ tool: "get_compliance_evaluation", arguments: { evaluation_id: "ev-run", wait: 300 } }],
+    });
+  });
+});
+
+describe("rendering", () => {
+  const render = (format: string, mime: string, error?: Error) => {
+    const tool: GroupedTool = { ...evaluation, name: "check_diagram", wait: false, routes: [{ operation_id: "diagrams.render", args: { format: "$input.format" }, ids: {} }] };
+    const { ctx } = context({ "diagrams.render": [error ?? { mime_type: mime, data: "QUJD" }] });
+    return executeGrouped(tool, { format }, ctx);
+  };
+
+  it("sends a PNG as an image part and an SVG as data the model can read", async () => {
+    const png = await render("png", "image/png");
+    expect(png.content.filter((c) => c.type === "image")).toEqual([{ type: "image", mimeType: "image/png", data: "QUJD" }]);
+    const svg = await render("svg", "image/svg+xml");
+    expect(svg.content.some((c) => c.type === "image")).toBe(false);
+    expect(svg.structuredContent.data).toMatchObject({ mime_type: "image/svg+xml", data: "QUJD" });
+  });
+
+  it("sends no image part with an error", async () => {
+    const failed = await render("png", "image/png", new ApiError(503, JSON.stringify({ code: "snapshot_unavailable", message: "Try again." }), "/x"));
+    expect(failed.isError).toBe(true);
+    expect(failed.content.some((c) => c.type === "image")).toBe(false);
+  });
+});
+
+describe("outcome values", () => {
+  // A manifest from a newer app may name an outcome this package doesn't know;
+  // it is not passed on as if it were one.
+  it("never reports an outcome it doesn't know", async () => {
+    const tool: GroupedTool = { ...ruleset, routes: ruleset.routes.map((r) => ({ ...r, outcome: { field: "outcome", map: { staged: "deferred" }, otherwise: "postponed" } })) };
+    const { ctx } = context({ "enterprise.rulesets.changes.submit": [{ outcome: "staged" }] });
+    const result = await executeGrouped(tool, { enterprise_id: "ent-1", ruleset_id: "rs-1" }, ctx);
+    expect(["applied", "proposed", "queued", "refused"]).toContain(result.structuredContent.outcome);
   });
 });
 

@@ -104,11 +104,12 @@ function bind(tool: Tool, args: Args) {
     .filter((arg) => !usable(args[arg]));
   if (missing.length) {
     const ids = missing.join(" and ");
-    const source = missing.includes("workspace_id")
-      ? " get_workspace_context for this repository gives " + (missing.length > 1 ? "them" : "it") + "."
-      : missing.includes("enterprise_id")
-        ? " list_enterprises or get_workspace_context gives it."
-        : "";
+    // Say where the session's own IDs come from; any other ID comes from the
+    // read that lists it.
+    const session = missing.filter((arg) => arg === "workspace_id" || arg === "enterprise_id");
+    const source = session.length
+      ? " get_workspace_context for this repository gives " + session.join(" and ") + ", or list_enterprises and list_workspaces."
+      : "";
     throw new Error("Pass " + ids + ": " + tool.name + " needs " + (missing.length > 1 ? "them" : "it") + "." + source);
   }
   const path = binding.path.replace(/\{(\w+)\}/g, (_, key: string) =>
