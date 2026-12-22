@@ -315,7 +315,8 @@ jobs:
 
           __DIFF__
 
-          Return ONLY the JSON object. No other text.
+          Return ONLY the JSON object. No code fences or other text.
+          Escape line breaks inside the notes string as \n.
           TEMPLATE
 
           # Build the payload with jq + file inputs (avoids ARG_MAX limits).
@@ -332,13 +333,27 @@ jobs:
               # overflow a small budget and the response is truncated mid-string,
               # producing invalid JSON that fails the parse below.
               max_tokens: 8192,
+              output_config: {
+                format: {
+                  type: "json_schema",
+                  schema: {
+                    type: "object",
+                    properties: {
+                      version: { type: "string" },
+                      summary: { type: "string" },
+                      notes: { type: "string" }
+                    },
+                    required: ["version", "summary", "notes"],
+                    additionalProperties: false
+                  }
+                }
+              },
               messages: [
                 { role: "user", content: ($template | gsub("__VERSION__"; $ver) | gsub("__PREV_NOTES__"; $prev) | gsub("__COMMITS__"; $commits) | gsub("__DIFF__"; $diff)) }
               ]
             }' > /tmp/payload.json
 
           # Call the API with retry (up to 3 attempts with backoff).
-          RESPONSE=""
           for ATTEMPT in 1 2 3; do
             HTTP_CODE=$(curl -s -o /tmp/api_response.json -w "%{http_code}" \
               https://api.anthropic.com/v1/messages \
@@ -348,7 +363,6 @@ jobs:
               -d @/tmp/payload.json)
 
             if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
-              RESPONSE=$(cat /tmp/api_response.json)
               break
             fi
 
@@ -362,48 +376,7 @@ jobs:
             fi
           done
 
-          # Extract the text and parse JSON (strip markdown fences if present).
-          RAW_TEXT=$(echo "$RESPONSE" | jq -r '.content[0].text')
-          JSON=$(echo "$RAW_TEXT" | sed -n '/^{/,/^}/p')
-
-          if ! echo "$JSON" | jq empty 2>/dev/null; then
-            echo "::error::API returned invalid JSON"
-            echo "$RAW_TEXT" >&2
-            exit 1
-          fi
-
-          VERSION=$(echo "$JSON" | jq -r '.version')
-          SUMMARY=$(echo "$JSON" | jq -r '.summary')
-          NOTES=$(echo "$JSON" | jq -r '.notes')
-
-          # Validate semver.
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid version from API: $VERSION"
-            exit 1
-          fi
-
-          # Validate the version is newer than the current one.
-          if [[ "$CURRENT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            if [[ "$(printf '%s\n' "$CURRENT_VERSION" "$VERSION" | sort -V | tail -1)" == "$CURRENT_VERSION" && "$VERSION" != "$CURRENT_VERSION" ]]; then
-              echo "::error::Returned version $VERSION is not newer than current $CURRENT_VERSION"
-              exit 1
-            fi
-          fi
-
-          {
-            echo "version=$VERSION"
-            echo "summary=$SUMMARY"
-            echo "notes<<EOF"
-            echo "$NOTES"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-          # Surface results for dry-run visibility.
-          echo "::notice::Version: $VERSION"
-          echo "::notice::Summary: $SUMMARY"
-          echo "------- Release Notes -------"
-          echo "$NOTES"
-          echo "-----------------------------"
+          python3 scripts/release-response.py "$CURRENT_VERSION" < /tmp/api_response.json
 
       # Skipped on a republish — the tag and Release already exist.
       - name: Create tag and release
