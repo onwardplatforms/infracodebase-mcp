@@ -53,6 +53,14 @@ interface ToolCall {
   waitUntil?: number;
   /** Set once sign-in did not finish, so later requests in the call don't wait again. */
   error?: SignInRequiredError;
+  /** Which login this call last used, counted by SignInSession. */
+  login: number;
+  /** It fills in an enterprise or workspace the agent left out, remembered under that login. */
+  filledIn?: boolean;
+  /** Requests that got past sign-in, not counting ones sent again after a refusal. */
+  requests: number;
+  /** Different logins answered parts of it. */
+  mixed?: boolean;
 }
 
 const activeToolCall = new AsyncLocalStorage<ToolCall>();
@@ -61,6 +69,12 @@ const activeToolCall = new AsyncLocalStorage<ToolCall>();
 export function noteChangeSent(): void {
   const call = activeToolCall.getStore();
   if (call) call.mayHaveChanged = true;
+}
+
+/** Record that the current tool call uses an enterprise or workspace remembered for this login. */
+export function noteFilledIn(): void {
+  const call = activeToolCall.getStore();
+  if (call) call.filledIn = true;
 }
 
 /** Sign-in is needed and did not finish within this tool call. */
@@ -316,6 +330,8 @@ export class SignInSession {
   private attempt?: Attempt;
   /** Why the last sign-in here ended. While set, only sign_in opens another one. */
   private ended?: string;
+  /** Whether other apps can see that too. A later sign-in, in any app, removes the record. */
+  private endedShared = false;
   /** The shared record the user has since overridden by asking to sign in. */
   private dismissed?: string;
   /** Whether a login has worked here, and whether it stopped working since. */
@@ -323,6 +339,8 @@ export class SignInSession {
   private lost = false;
   /** The saved login last seen here. Another app may replace it at any time. */
   private loginId?: string;
+  /** Goes up whenever the login may have become another one. */
+  private login = 0;
   /** The last token the API refused. Its saved expiry may still look fine. */
   private refused?: string;
 
@@ -349,7 +367,7 @@ export class SignInSession {
     try {
       const token = await this.useLogin();
       // Renewing a session takes a moment, and the client may have given up.
-      if (call) failIfCancelled(call);
+      if (call) this.continueWithLogin(call, options?.rejected !== undefined);
       return token;
     } catch (error) {
       if (!needsSignIn(error)) throw error;
@@ -358,9 +376,30 @@ export class SignInSession {
     }
     await this.signInDuring(call);
     const token = await this.useLogin();
-    failIfCancelled(call);
+    this.continueWithLogin(call, options?.rejected !== undefined);
     return token;
   };
+
+  /**
+   * Stop a call before it uses the last account's enterprise or workspace under
+   * a new login, which could change something the agent never named.
+   */
+  private continueWithLogin(call: ToolCall, refused: boolean): void {
+    failIfCancelled(call);
+    if (call.login !== this.login) {
+      if (call.filledIn) {
+        fail(
+          call,
+          "The InfraCodebase login changed while this tool ran.",
+          "The user has signed in to InfraCodebase, perhaps with another account. This tool was about to use the enterprise or workspace remembered from before, so it stopped. Call get_workspace_context, or name the enterprise and workspace, then run this tool again."
+        );
+      }
+      // A refused request got no answer from the earlier login.
+      call.mixed ||= call.requests > (refused ? 1 : 0);
+      call.login = this.login;
+    }
+    if (!refused) call.requests += 1;
+  }
 
   /** The saved login's token, forgetting what belonged to the login it replaced. */
   private async useLogin(): Promise<string> {
@@ -379,6 +418,7 @@ export class SignInSession {
    * working here counts as well.
    */
   private noticeLogin(loginId: string | undefined): void {
+    if (this.lost || loginId !== this.loginId) this.login += 1;
     if (this.lost || (this.used && loginId !== this.loginId)) this.options.onLoginReplaced?.();
     this.lost = false;
     this.loginId = loginId;
@@ -390,18 +430,19 @@ export class SignInSession {
     run: () => CallToolResult | Promise<CallToolResult>
   ): Promise<CallToolResult> {
     // Before the tool fills in an enterprise or workspace the last account used.
-    if (this.used) {
-      await savedLoginId(this.options.apiUrl, this.credentialPath).then(
-        (loginId) => loginId !== this.loginId && this.noticeLogin(loginId),
-        () => undefined // The tool reports it, if it needs a login.
-      );
-    }
-    const call: ToolCall = { signal, mayHaveChanged: false };
+    await savedLoginId(this.options.apiUrl, this.credentialPath).then(
+      (loginId) => loginId !== this.loginId && this.noticeLogin(loginId),
+      () => undefined // The tool reports it, if it needs a login.
+    );
+    const call: ToolCall = { signal, mayHaveChanged: false, requests: 0, login: this.login };
     let result: CallToolResult | undefined;
     try {
       result = await activeToolCall.run(call, async () => run());
     } catch (error) {
       if (!call.error) throw error;
+    } finally {
+      // Answers for an earlier login may have been remembered after it was forgotten.
+      if (call.mixed || call.login !== this.login) this.options.onLoginReplaced?.();
     }
     if (!call.error) return result as CallToolResult;
 
@@ -582,7 +623,12 @@ export class SignInSession {
           ? this.endedText(reason)
           : `The InfraCodebase sign-in did not finish: ${messageOf(error)} ${RETRY_HINT}`;
       // Before the claim is released, so an app waiting on it sees why it ended.
-      if (reason !== "stopped") await this.recordEnded(reason).catch(() => undefined);
+      this.endedShared =
+        reason !== "stopped" &&
+        (await this.recordEnded(reason).then(
+          () => true,
+          () => false
+        ));
       throw new SignInRequiredError(this.ended);
     } finally {
       watching.abort();
@@ -620,8 +666,10 @@ export class SignInSession {
   private async endedMessage(): Promise<string | undefined> {
     // A sign-in that is open now was asked for since. Join it.
     if ((await SignInClaim.live(this.claimPath)).length > 0) return undefined;
-    if (this.ended) return this.ended;
     const record = await this.readEnded();
+    // The user has signed in since, in another app, and may have signed out again.
+    if (this.endedShared && !record) this.ended = undefined;
+    if (this.ended) return this.ended;
     if (!record || record.id === this.dismissed) return undefined;
     // An age below zero means a clock moved, so the record can't be judged.
     const age = Date.now() - record.at;

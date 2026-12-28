@@ -10,8 +10,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { InfracodebaseClient } from "./client.js";
+import { chosenEnterpriseResolver } from "./enterprise-choice.js";
+import { inferScope, type GroupedTool } from "./grouped.js";
 import { createStoredOAuthTokenProvider, login } from "./oauth.js";
-import { canOpenBrowser, enableSignIn, SignInClaim, SignInSession, type SignInOptions } from "./sign-in.js";
+import { forgetContext, rememberContext } from "./session-context.js";
+import { saveEnterprise } from "./settings.js";
+import { canOpenBrowser, enableSignIn, noteFilledIn, SignInClaim, SignInSession, type SignInOptions } from "./sign-in.js";
 
 /** A stand-in instance: OAuth endpoints plus an API that records what it received. */
 let instance: http.Server;
@@ -106,6 +110,11 @@ async function editor(options: Partial<SignInOptions> = {}) {
     await api.getMe().catch(() => undefined);
     return { content: [{ type: "text" as const, text: "This repo is not linked." }] };
   });
+  server.registerTool("write_to_remembered", {}, async () => {
+    noteFilledIn(); // As the tools do when the agent names no workspace.
+    await api.callManifestResource("POST", "/workspaces/ws_old/things", {}, { a: 1 });
+    return done;
+  });
   server.registerTool("offline", {}, async () => done);
   // Like the real catalog, whose tools publish the shape of their results.
   server.registerTool(
@@ -132,7 +141,7 @@ async function editor(options: Partial<SignInOptions> = {}) {
       text: (result.content as Array<{ text: string }>).map((part) => part.text).join("\n"),
     };
   };
-  return { call, openBrowser, session, api };
+  return { call, openBrowser, session, api, server };
 }
 
 async function saveLogin(accessToken: string, expiresAt: number) {
@@ -514,6 +523,72 @@ describe("review findings", () => {
     expect(idle.openBrowser).toHaveBeenCalledTimes(1);
   });
 
+  it("clears again after a call that was still running as the previous account", async () => {
+    const remembered = { workspace: undefined as string | undefined };
+    let answer = () => {};
+    const { call, server, api } = await editor({
+      onLoginReplaced: () => (remembered.workspace = undefined),
+    });
+    server.registerTool("slow_read", {}, async () => {
+      await api.getMe();
+      await new Promise<void>((resolve) => (answer = resolve));
+      remembered.workspace = "the first account's";
+      return { content: [] };
+    });
+    await call("read");
+    const slow = call("slow_read");
+    await vi.waitFor(() => expect(received).toHaveLength(2));
+    await login(apiUrl, { credentialPath, openBrowser: approve }); // The old login still works.
+    await call("read");
+    answer();
+    await slow;
+    expect(remembered.workspace).toBeUndefined();
+  });
+
+  it("never sends the previous account's workspace with a new login", async () => {
+    const { call, openBrowser } = await editor();
+    await call("read");
+    validTokens.clear();
+    received = [];
+    const stopped = await call("write_to_remembered");
+    expect(stopped).toMatchObject({ isError: true });
+    expect(stopped.text).toContain("run this tool again");
+    expect(stopped.text).toContain("made no changes");
+    expect(received).toEqual(["POST /api/v1/workspaces/ws_old/things"]); // Refused, never repeated.
+    expect(await call("write_to_remembered")).toMatchObject({ isError: false });
+    expect(openBrowser).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["the workspace of this repository", () => {
+      rememberContext({ workspace: { id: "ws_old", name: "Old" } });
+      const tool = { selectors: { scope: { workspace: "" } }, inputSchema: { properties: { workspace_id: {} } } };
+      inferScope(tool as unknown as GroupedTool, {});
+    }],
+    ["the saved enterprise", async (client: InfracodebaseClient) => {
+      const settingsPath = path.join(directory, "settings.json");
+      await saveEnterprise(apiUrl, { id: "ent_old" }, settingsPath);
+      await chosenEnterpriseResolver({ apiUrl, authKind: "oauth", client, settingsPath })();
+    }],
+  ])("stops when the tools themselves filled in %s", async (_what, fillIn) => {
+    cleanups.push(forgetContext);
+    await saveLogin("revoked", Date.now() + 3_600_000);
+    const { call, server, api } = await editor();
+    server.registerTool("filled_in", {}, async () => {
+      await fillIn(api);
+      await api.getMe();
+      return { content: [] };
+    });
+    expect((await call("filled_in")).text).toContain("remembered from before");
+  });
+
+  it("does the same in an editor that just started with a revoked login", async () => {
+    await saveLogin("revoked", Date.now() + 3_600_000);
+    const { call } = await editor();
+    expect(await call("write_to_remembered")).toMatchObject({ isError: true });
+    expect(received).toHaveLength(1);
+  });
+
   it("keeps what it remembers when another editor only renews the login", async () => {
     const onLoginReplaced = vi.fn();
     const { call } = await editor({ onLoginReplaced });
@@ -571,9 +646,9 @@ describe("review findings", () => {
   });
 
   it("does not take over with a window nobody is waiting for", async () => {
-    const owner = await editor({ openBrowser: async () => undefined, callWaitMs: 50 });
+    const owner = await editor({ openBrowser: async () => undefined, callWaitMs: 750 });
     await owner.call("read");
-    const follower = await editor({ callWaitMs: 50 });
+    const follower = await editor({ callWaitMs: 750 });
     expect(await follower.call("read")).toMatchObject({ isError: true });
     await owner.session.close();
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -649,12 +724,19 @@ describe("review findings", () => {
   });
 
   it("forgets a decline once the user has signed in, even after signing out again", async () => {
-    await (await editor({ openBrowser: decline })).call("read");
+    const answers = [decline, approve];
+    const declined = await editor({ openBrowser: (url) => answers.shift()!(url) });
+    await declined.call("read");
     await login(apiUrl, { credentialPath, openBrowser: approve }); // From a terminal.
     await rm(credentialPath);
     const later = await editor();
     expect(await later.call("read")).toMatchObject({ isError: false });
     expect(later.openBrowser).toHaveBeenCalledTimes(1);
+
+    // The editor where it was declined knows too.
+    await rm(credentialPath);
+    expect(await declined.call("read")).toMatchObject({ isError: false });
+    expect(declined.openBrowser).toHaveBeenCalledTimes(2);
   });
 
   it("says which account signed in", async () => {

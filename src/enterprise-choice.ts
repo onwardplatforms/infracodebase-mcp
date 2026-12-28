@@ -6,7 +6,7 @@
  */
 
 import type { InfracodebaseClient } from "./client.js";
-import { SignInRequiredError } from "./sign-in.js";
+import { noteFilledIn, SignInRequiredError } from "./sign-in.js";
 import { readSavedEnterprise, saveEnterprise, type SavedEnterprise } from "./settings.js";
 
 export interface EnterpriseRow {
@@ -124,13 +124,19 @@ export function chosenEnterpriseResolver(options: {
     if (fromEnv) return fromEnv;
     if (options.authKind === "oauth") {
       const saved = await readSavedEnterprise(options.apiUrl, options.settingsPath);
-      if (saved) return saved.id;
+      if (saved) {
+        noteFilledIn();
+        return saved.id;
+      }
     }
     // Remember the answer, not the request. Calls sharing a request would also
     // share its cancellation and its wait for sign-in. An answer that arrives
     // after the login was replaced lands in the old object, and is forgotten.
     const cache = remembered;
-    if (cache.only) return cache.only.id;
+    if (cache.only) {
+      noteFilledIn();
+      return cache.only.id;
+    }
     try {
       const rows = await listEnterpriseRows(options.client);
       cache.only = { id: rows.length === 1 ? rows[0].id : undefined };
