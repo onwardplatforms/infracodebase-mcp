@@ -513,7 +513,7 @@ describe("registerTool", () => {
       const { handler, run } = registered("list_modules", undefined);
       const result = await handler({});
       expect(result.isError).toBe(true);
-      expect(result.content[0].text).toContain("infracodebase enterprise use");
+      expect(result.content[0].text).toContain("npx -y @infracodebase/mcp@latest enterprise use");
       expect(run).not.toHaveBeenCalled();
     });
 

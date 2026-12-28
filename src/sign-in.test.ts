@@ -618,6 +618,25 @@ describe("review findings", () => {
     expect((await slow).text).toBe("undefined");
   });
 
+  it("stops when an enterprise looked up earlier in the call belongs to the previous account", async () => {
+    const { call, server, api } = await editor();
+    await call("read");
+    server.registerTool("look_up", {}, async () => {
+      const client = { listEnterprises: async () => ({ data: [{ id: "ent_old" }] }) };
+      await chosenEnterpriseResolver({
+        apiUrl,
+        authKind: "oauth",
+        client: client as unknown as InfracodebaseClient,
+        settingsPath: path.join(directory, "settings.json"),
+      })();
+      await login(apiUrl, { credentialPath, openBrowser: approve });
+      await api.getMe();
+      return { content: [] };
+    });
+    expect((await call("look_up")).text).toContain("remembered from before");
+    expect(received).toHaveLength(1);
+  });
+
   it("does the same in an editor that just started with a revoked login", async () => {
     await saveLogin("revoked", Date.now() + 3_600_000);
     const { call } = await editor();
