@@ -7,7 +7,13 @@
 
 import type { InfracodebaseClient } from "./client.js";
 import { noteFilledIn, SignInRequiredError } from "./sign-in.js";
-import { readSavedEnterprise, saveEnterprise, type SavedEnterprise } from "./settings.js";
+import {
+  currentLoginId,
+  readCurrentEnterprise,
+  readSavedEnterprise,
+  saveEnterprise,
+  type SavedEnterprise,
+} from "./settings.js";
 
 export interface EnterpriseRow {
   id: string;
@@ -52,23 +58,21 @@ export type EnterpriseChoice =
  * Settle the enterprise after sign-in. `ask` is only called with two or more
  * rows; without it (no terminal) a still-valid earlier choice is kept and
  * otherwise nothing is saved, so tools keep asking for enterprise_id. A failed
- * enterprise lookup returns "unavailable": a preference is never worth failing
- * sign-in or setup over. It leaves the saved choice alone, unless
- * `forgetUnconfirmed` is set because nobody would see a warning that the choice
- * may be another account's.
+ * enterprise lookup leaves the saved choice alone and returns "unavailable":
+ * a preference is never worth failing sign-in or setup over.
  */
 export async function settleEnterprise(options: {
   apiUrl: string;
   client: InfracodebaseClient;
   ask?: (rows: EnterpriseRow[], current: string | undefined) => Promise<EnterpriseRow | null>;
   settingsPath?: string;
-  forgetUnconfirmed?: boolean;
 }): Promise<EnterpriseChoice> {
+  // Before the lookup, so a login that lands during it can't inherit this answer.
+  const loginId = await currentLoginId(options.apiUrl, options.settingsPath);
   let rows: EnterpriseRow[];
   try {
     rows = await listEnterpriseRows(options.client);
   } catch (error) {
-    if (options.forgetUnconfirmed) await saveEnterprise(options.apiUrl, null, options.settingsPath);
     return { kind: "unavailable", error: error instanceof Error ? error.message : String(error) };
   }
   const saved = await readSavedEnterprise(options.apiUrl, options.settingsPath);
@@ -79,21 +83,21 @@ export async function settleEnterprise(options: {
     return { kind: "none" };
   }
   if (rows.length === 1) {
-    const enterprise = toSaved(rows[0]);
+    const enterprise = { ...toSaved(rows[0]), loginId };
     await saveEnterprise(options.apiUrl, enterprise, options.settingsPath);
     return { kind: "only", enterprise };
   }
   if (options.ask) {
     const picked = await options.ask(rows, stillValid?.id);
     if (picked) {
-      const enterprise = toSaved(picked);
+      const enterprise = { ...toSaved(picked), loginId };
       await saveEnterprise(options.apiUrl, enterprise, options.settingsPath);
       return { kind: "chosen", enterprise };
     }
   }
   if (stillValid) {
     // Refresh the cached name and slug in case either changed.
-    const enterprise = toSaved(stillValid);
+    const enterprise = { ...toSaved(stillValid), loginId };
     await saveEnterprise(options.apiUrl, enterprise, options.settingsPath);
     return { kind: "kept", enterprise };
   }
@@ -123,7 +127,7 @@ export function chosenEnterpriseResolver(options: {
     const fromEnv = process.env.INFRACODEBASE_ENTERPRISE_ID?.trim();
     if (fromEnv) return fromEnv;
     if (options.authKind === "oauth") {
-      const saved = await readSavedEnterprise(options.apiUrl, options.settingsPath);
+      const saved = await readCurrentEnterprise(options.apiUrl, options.settingsPath);
       if (saved) {
         noteFilledIn();
         return saved.id;
@@ -140,6 +144,7 @@ export function chosenEnterpriseResolver(options: {
     try {
       const rows = await listEnterpriseRows(options.client);
       cache.only = { id: rows.length === 1 ? rows[0].id : undefined };
+      if (cache.only.id) noteFilledIn();
       return cache.only.id;
     } catch (error) {
       if (error instanceof SignInRequiredError) throw error;

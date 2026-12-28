@@ -7,12 +7,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { defaultCredentialPath } from "./oauth.js";
+import { defaultCredentialPath, savedLoginId } from "./oauth.js";
 
 export interface SavedEnterprise {
   id: string;
   name?: string;
   slug?: string;
+  /** The sign-in it was chosen under. Missing on choices saved by older versions. */
+  loginId?: string;
 }
 
 interface SettingsFile {
@@ -44,6 +46,27 @@ export async function readSavedEnterprise(
   const settings = await readSettings(filePath);
   const saved = settings.instances[new URL(apiUrl).origin]?.enterprise;
   return saved && typeof saved.id === "string" && saved.id ? saved : null;
+}
+
+/** The sign-in saved beside these settings, to stamp a choice with before making it. */
+export async function currentLoginId(
+  apiUrl: string,
+  filePath = defaultSettingsPath()
+): Promise<string | undefined> {
+  const credentialPath = path.join(path.dirname(filePath), path.basename(defaultCredentialPath()));
+  return savedLoginId(apiUrl, credentialPath).catch(() => undefined);
+}
+
+/**
+ * The saved enterprise, unless it was chosen under another sign-in. A new login
+ * is saved before its enterprise is settled, and may be another account's.
+ */
+export async function readCurrentEnterprise(
+  apiUrl: string,
+  filePath = defaultSettingsPath()
+): Promise<SavedEnterprise | null> {
+  const saved = await readSavedEnterprise(apiUrl, filePath);
+  return saved && saved.loginId === (await currentLoginId(apiUrl, filePath)) ? saved : null;
 }
 
 /** Save (or with null, forget) the enterprise for this instance. */

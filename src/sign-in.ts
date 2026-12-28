@@ -55,6 +55,8 @@ interface ToolCall {
   error?: SignInRequiredError;
   /** Which login this call last used, counted by SignInSession. */
   login: number;
+  /** Whether that is still the login in use. */
+  isCurrent: () => boolean;
   /** It fills in an enterprise or workspace the agent left out, remembered under that login. */
   filledIn?: boolean;
   /** Requests that got past sign-in, not counting ones sent again after a refusal. */
@@ -75,6 +77,11 @@ export function noteChangeSent(): void {
 export function noteFilledIn(): void {
   const call = activeToolCall.getStore();
   if (call) call.filledIn = true;
+}
+
+/** False in a tool call whose answers came from a login that has since been replaced. */
+export function answersAreCurrent(): boolean {
+  return activeToolCall.getStore()?.isCurrent() ?? true;
 }
 
 /** Sign-in is needed and did not finish within this tool call. */
@@ -403,9 +410,15 @@ export class SignInSession {
 
   /** The saved login's token, forgetting what belonged to the login it replaced. */
   private async useLogin(): Promise<string> {
-    // Read first. If a new login lands in between, the next look notices it.
-    const loginId = await savedLoginId(this.options.apiUrl, this.credentialPath);
-    const token = await this.stored({ rejected: this.refused });
+    const currentId = () => savedLoginId(this.options.apiUrl, this.credentialPath);
+    // Getting a token can wait for another app to renew or replace the login.
+    // Go again until both came from the same one.
+    let loginId: string | undefined;
+    let token: string;
+    do {
+      loginId = await currentId();
+      token = await this.stored({ rejected: this.refused });
+    } while (loginId !== (await currentId()));
     this.noticeLogin(loginId);
     this.used = true;
     this.ended = undefined;
@@ -434,7 +447,13 @@ export class SignInSession {
       (loginId) => loginId !== this.loginId && this.noticeLogin(loginId),
       () => undefined // The tool reports it, if it needs a login.
     );
-    const call: ToolCall = { signal, mayHaveChanged: false, requests: 0, login: this.login };
+    const call: ToolCall = {
+      signal,
+      mayHaveChanged: false,
+      requests: 0,
+      login: this.login,
+      isCurrent: () => call.login === this.login,
+    };
     let result: CallToolResult | undefined;
     try {
       result = await activeToolCall.run(call, async () => run());
@@ -442,7 +461,7 @@ export class SignInSession {
       if (!call.error) throw error;
     } finally {
       // Answers for an earlier login may have been remembered after it was forgotten.
-      if (call.mixed || call.login !== this.login) this.options.onLoginReplaced?.();
+      if (call.mixed || !call.isCurrent()) this.options.onLoginReplaced?.();
     }
     if (!call.error) return result as CallToolResult;
 

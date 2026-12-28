@@ -13,7 +13,7 @@ import { InfracodebaseClient } from "./client.js";
 import { chosenEnterpriseResolver } from "./enterprise-choice.js";
 import { inferScope, type GroupedTool } from "./grouped.js";
 import { createStoredOAuthTokenProvider, login } from "./oauth.js";
-import { forgetContext, rememberContext } from "./session-context.js";
+import { forgetContext, rememberContext, session } from "./session-context.js";
 import { saveEnterprise } from "./settings.js";
 import { canOpenBrowser, enableSignIn, noteFilledIn, SignInClaim, SignInSession, type SignInOptions } from "./sign-in.js";
 
@@ -144,7 +144,7 @@ async function editor(options: Partial<SignInOptions> = {}) {
   return { call, openBrowser, session, api, server };
 }
 
-async function saveLogin(accessToken: string, expiresAt: number) {
+async function saveLogin(accessToken: string, expiresAt: number, loginId?: string) {
   await mkdir(path.dirname(credentialPath), { recursive: true });
   const { origin } = new URL(apiUrl);
   await writeFile(
@@ -152,7 +152,7 @@ async function saveLogin(accessToken: string, expiresAt: number) {
     JSON.stringify({
       version: 1,
       instances: {
-        [origin]: { clientId: "c", resource: apiUrl, accessToken, refreshToken: "r", expiresAt },
+        [origin]: { clientId: "c", resource: apiUrl, accessToken, refreshToken: "r", expiresAt, loginId },
       },
     })
   );
@@ -580,6 +580,42 @@ describe("review findings", () => {
       return { content: [] };
     });
     expect((await call("filled_in")).text).toContain("remembered from before");
+  });
+
+  it("notices a login that lands while the call waits for another app to renew", async () => {
+    for (const token of ["a", "b"]) validTokens.add(token);
+    await saveLogin("a", Date.now() + 3_600_000, "first");
+    const { call } = await editor();
+    await call("read");
+    await saveLogin("a", 1, "first");
+    const lock = `${credentialPath}.lock`;
+    await writeFile(lock, "another app");
+    const waiting = call("write_to_remembered");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await saveLogin("b", Date.now() + 3_600_000, "second");
+    await rm(lock);
+    expect(await waiting).toMatchObject({ isError: true });
+    expect(received).toEqual(["GET /api/v1/me"]);
+  });
+
+  it("never lets a late answer for the previous account reach another call", async () => {
+    cleanups.push(forgetContext);
+    let answer = () => {};
+    const { call, server, api } = await editor({ onLoginReplaced: forgetContext });
+    server.registerTool("slow_context", {}, async () => {
+      await api.getMe();
+      await new Promise<void>((resolve) => (answer = resolve));
+      rememberContext({ workspace: { id: "ws_old", name: "Old" } });
+      // Still running, so nothing has cleaned up after it yet.
+      return { content: [{ type: "text", text: String(session.workspace?.id) }] };
+    });
+    await call("read");
+    const slow = call("slow_context");
+    await vi.waitFor(() => expect(received).toHaveLength(2));
+    await login(apiUrl, { credentialPath, openBrowser: approve });
+    await call("read");
+    answer();
+    expect((await slow).text).toBe("undefined");
   });
 
   it("does the same in an editor that just started with a revoked login", async () => {

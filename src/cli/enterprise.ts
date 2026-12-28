@@ -13,7 +13,7 @@ import {
   listEnterpriseRows,
   type EnterpriseRow,
 } from "../enterprise-choice.js";
-import { readSavedEnterprise, saveEnterprise } from "../settings.js";
+import { currentLoginId, readCurrentEnterprise, saveEnterprise } from "../settings.js";
 import { askEnterprise } from "../setup/init.js";
 
 export async function runEnterpriseCommand(args: string[], config: Config): Promise<void> {
@@ -22,8 +22,9 @@ export async function runEnterpriseCommand(args: string[], config: Config): Prom
     getAccessToken: config.getAccessToken,
     authKind: config.authKind,
   });
+  const loginId = await currentLoginId(config.apiUrl);
   const rows = await listEnterpriseRows(client);
-  const saved = await readSavedEnterprise(config.apiUrl);
+  const saved = await readCurrentEnterprise(config.apiUrl);
 
   if (args[0] !== "use") {
     console.error(describeCurrent(rows, saved?.id, config.authKind));
@@ -49,7 +50,12 @@ export async function runEnterpriseCommand(args: string[], config: Config): Prom
         : "Pass the enterprise's slug: infracodebase enterprise use <slug>"
     );
   }
-  await saveEnterprise(config.apiUrl, { id: picked.id, name: picked.name, slug: picked.slug });
+  await saveEnterprise(config.apiUrl, {
+    id: picked.id,
+    name: picked.name,
+    slug: picked.slug,
+    loginId,
+  });
   console.error(`Working in ${enterpriseLabel(picked)}.`);
   const override = overrideNote(config.authKind);
   if (override) console.error(override);

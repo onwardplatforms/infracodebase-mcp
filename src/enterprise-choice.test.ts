@@ -83,10 +83,6 @@ describe("settleEnterprise", () => {
 
     expect(choice).toEqual({ kind: "unavailable", error: "503 Service Unavailable" });
     expect((await readSavedEnterprise(API, settingsPath))?.id).toBe("ent_b");
-
-    // Signed in from an editor, nobody sees the warning, and the account may have changed.
-    await settleEnterprise({ apiUrl: API, client, settingsPath, forgetUnconfirmed: true });
-    expect(await readSavedEnterprise(API, settingsPath)).toBeNull();
   });
 
   it("keeps choices per instance", async () => {
@@ -161,6 +157,25 @@ describe("chosenEnterpriseResolver", () => {
       settingsPath,
     });
     expect(await resolve()).toBe("ent_b");
+  });
+
+  it("ignores a choice made under an earlier sign-in until it is settled again", async () => {
+    const signIn = (loginId: string) =>
+      fs.writeFile(
+        path.join(dir, "credentials.json"),
+        JSON.stringify({ version: 1, instances: { [new URL(API).origin]: { loginId } } })
+      );
+    const client = clientWith([MINE_A, MINE_B]);
+    const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "oauth", client, settingsPath });
+    await signIn("first");
+    await settleEnterprise({ apiUrl: API, client, settingsPath, ask: async () => MINE_B });
+    expect(await resolve()).toBe("ent_b");
+
+    // A new login is saved first. Its enterprise follows once the person has answered.
+    await signIn("second");
+    expect(await resolve()).toBeUndefined();
+    await settleEnterprise({ apiUrl: API, client, settingsPath, ask: async () => MINE_A });
+    expect(await resolve()).toBe("ent_a");
   });
 
   it("ignores the saved choice under a token, which may be someone else's", async () => {
