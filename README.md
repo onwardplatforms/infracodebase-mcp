@@ -23,7 +23,7 @@ Signs you in through your browser and adds InfraCodebase to the MCP clients on y
 
 ### Manual
 
-**1. Authenticate**, in one of two ways:
+**1. Authenticate.** You can skip this step: the first tool call that needs it opens your browser, then continues once you approve access. To sign in ahead of time, or where nobody can:
 
 - **CLI.** Opens your browser and saves a renewable session on this machine, so your client config stays free of secrets.
 
@@ -214,7 +214,7 @@ cd infracodebase-mcp && npm install && npm run build
 
 ## Configuration
 
-Browser login stores OAuth credentials in `~/.config/infracodebase/credentials.json` (or under `XDG_CONFIG_HOME`) with mode `0600`. Sessions are scoped per InfraCodebase instance and refresh automatically. Active sessions remain signed in; login is required again after 90 days without a successful refresh or when access is revoked. Temporary network or service failures are retried and do not remove the saved login. Your MCP client only needs the command; self-hosted clients also provide their API URL. The server talks to your client over stdio.
+Browser login stores OAuth credentials in `~/.config/infracodebase/credentials.json` (or under `XDG_CONFIG_HOME`) with mode `0600`. Sessions are scoped per InfraCodebase instance and refresh automatically. Active sessions remain signed in; you sign in again after 90 days without a successful refresh or when access is revoked. Temporary network or service failures are retried and do not remove the saved login. Your MCP client only needs the command; self-hosted clients also provide their API URL. The server talks to your client over stdio.
 
 | Flag              | Env var                 | Default                            |
 | ----------------- | ----------------------- | ---------------------------------- |
@@ -249,7 +249,9 @@ The export contains operation names, registered tool names, route templates, tim
 
 ## Troubleshooting
 
-- Missing or expired session. Run `npx -y @infracodebase/mcp@latest init` (or `login`). If a browser cannot open, add `--no-open` and open the printed URL yourself. In Devin or another cloud agent, use a token instead; see [manual setup](#manual).
+- Missing or expired session. The next tool call opens your browser to sign in. If you cancelled or it timed out, ask your agent to try signing in again; it won't reopen the browser on its own.
+- Browser on another computer (SSH, a dev container, a remote editor). Your agent gives you a sign-in link instead. After you approve access, your browser ends on a `http://127.0.0.1` page that won't load. Copy that page's full address back to your agent to finish. Add `--no-open` to the server's arguments to always get the link.
+- To sign in from a terminal instead, run `npx -y @infracodebase/mcp@latest init` (or `login`). In Devin or another cloud agent, use a token instead; see [manual setup](#manual).
 - `npx: command not found`, or the server never starts. Node.js 20.12 or newer isn't installed where the server runs. Install it and restart your client. For Devin, add Node to the organization blueprint. If a client can't find `npx` even though it's installed (common with `nvm`), set the command to the full path from `which npx` (macOS and Linux) or `where npx` (Windows).
 - TLS errors against a self-hosted instance. If your instance uses a private certificate authority, set `NODE_EXTRA_CA_CERTS` to the path of your root certificate.
 - `get_workspace_context` returns `unlinked`. No workspace governs the repo yet, so pushes are not checked. The agent can still draft: the answer carries the enterprise's required rulesets, coding guidelines, and modules (`can_generate` says whether it is complete, and `selection_required` asks the agent to pick optional rulesets first). To get pushes checked, ask the agent to set the repo up: `plan_workspace_setup` finds the right enterprise and connection, proposes a workspace and rulesets, and lists the decisions that are yours. Once you confirm, `setup_workspace` creates and links the workspace and reloads the rules. On a self-hosted instance that predates drafting context, `unlinked` comes back without rules and the agent waits for setup, as before.

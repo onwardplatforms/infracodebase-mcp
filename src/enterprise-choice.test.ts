@@ -12,6 +12,7 @@ import {
 } from "./enterprise-choice.js";
 import { describeCurrent } from "./cli/enterprise.js";
 import { readSavedEnterprise, saveEnterprise } from "./settings.js";
+import { SignInRequiredError } from "./sign-in.js";
 
 const API = "https://infracodebase.example/api/v1";
 const ACME = { id: "ent_acme", name: "Acme", slug: "acme", role: "MEMBER" };
@@ -112,6 +113,39 @@ describe("findEnterprise", () => {
 describe("chosenEnterpriseResolver", () => {
   afterEach(() => {
     delete process.env.INFRACODEBASE_ENTERPRISE_ID;
+  });
+
+  it("gives each call its own lookup, so none inherits another's wait or cancellation", async () => {
+    const answers: Array<(error?: Error) => void> = [];
+    const client = {
+      listEnterprises: () =>
+        new Promise((resolve, reject) =>
+          answers.push((error) => (error ? reject(error) : resolve({ data: [{ id: "ent-1" }] })))
+        ),
+    } as unknown as InfracodebaseClient;
+    const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "legacy_token", client });
+    const results = Promise.allSettled([resolve(), resolve()]);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[0](new SignInRequiredError("cancelled"));
+    answers[1]();
+    expect(await results).toMatchObject([
+      { status: "rejected" },
+      { status: "fulfilled", value: "ent-1" },
+    ]);
+    expect(await resolve()).toBe("ent-1");
+    expect(answers).toHaveLength(2);
+  });
+
+  it("forgets the only enterprise when the login is replaced, even one still being looked up", async () => {
+    let id = "ent-old";
+    const client = { listEnterprises: async () => ({ data: [{ id }] }) } as unknown as InfracodebaseClient;
+    const onLoginReplaced = new Set<() => void>();
+    const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "legacy_token", client, onLoginReplaced });
+    const inFlight = resolve();
+    id = "ent-new";
+    onLoginReplaced.forEach((clear) => clear());
+    await inFlight;
+    expect(await resolve()).toBe("ent-new");
   });
 
   it("uses the saved choice under browser sign-in", async () => {

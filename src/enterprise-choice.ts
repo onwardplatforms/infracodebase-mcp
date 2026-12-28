@@ -6,6 +6,7 @@
  */
 
 import type { InfracodebaseClient } from "./client.js";
+import { SignInRequiredError } from "./sign-in.js";
 import { readSavedEnterprise, saveEnterprise, type SavedEnterprise } from "./settings.js";
 
 export interface EnterpriseRow {
@@ -101,16 +102,19 @@ export async function settleEnterprise(options: {
  * INFRACODEBASE_ENTERPRISE_ID, then (browser sign-in only) the saved choice,
  * then the caller's only enterprise when they belong to exactly one. The saved
  * choice belongs to whoever ran `login`, so it is ignored under a token, which
- * may be someone else's. The single-enterprise lookup is made once per process
- * and retried after a failure.
+ * may be someone else's. The single-enterprise answer is kept for the process,
+ * and looked up again after a failure.
  */
 export function chosenEnterpriseResolver(options: {
   apiUrl: string;
   authKind: "oauth" | "legacy_token";
   client: InfracodebaseClient;
   settingsPath?: string;
+  /** Collects what to clear when another login replaces this one. */
+  onLoginReplaced?: Set<() => void>;
 }): () => Promise<string | undefined> {
-  let onlyEnterprise: Promise<string | undefined> | undefined;
+  let remembered: { only?: { id?: string } } = {};
+  options.onLoginReplaced?.add(() => (remembered = {}));
   return async () => {
     const fromEnv = process.env.INFRACODEBASE_ENTERPRISE_ID?.trim();
     if (fromEnv) return fromEnv;
@@ -118,14 +122,19 @@ export function chosenEnterpriseResolver(options: {
       const saved = await readSavedEnterprise(options.apiUrl, options.settingsPath);
       if (saved) return saved.id;
     }
-    onlyEnterprise ??= listEnterpriseRows(options.client).then(
-      (rows) => (rows.length === 1 ? rows[0].id : undefined),
-      () => {
-        onlyEnterprise = undefined;
-        return undefined;
-      }
-    );
-    return onlyEnterprise;
+    // Remember the answer, not the request. Calls sharing a request would also
+    // share its cancellation and its wait for sign-in. An answer that arrives
+    // after the login was replaced lands in the old object, and is forgotten.
+    const cache = remembered;
+    if (cache.only) return cache.only.id;
+    try {
+      const rows = await listEnterpriseRows(options.client);
+      cache.only = { id: rows.length === 1 ? rows[0].id : undefined };
+      return cache.only.id;
+    } catch (error) {
+      if (error instanceof SignInRequiredError) throw error;
+      return undefined;
+    }
   };
 }
 

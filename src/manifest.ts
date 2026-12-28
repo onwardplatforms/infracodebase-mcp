@@ -417,7 +417,16 @@ export async function registerManifestTools(
   // A bundled snapshot only shows the tools. Each call first finds the
   // operation in the live instance's manifest and runs that binding.
   const liveBinding = async (operationId: string) => {
-    const live = decodeManifest(await client.getManifest()).tools.find(
+    const manifest = await client.getManifest().catch((error: unknown) => {
+      // Signed out, this server couldn't tell that the instance is too old to
+      // publish its tools. Only a new start can load the ones that work there.
+      if (error instanceof ApiError && error.status === 404)
+        throw new Error(
+          "This InfraCodebase instance needs a different set of tools, which load when the server starts. Ask the user to restart or reconnect this MCP server, then try again.",
+        );
+      throw error;
+    });
+    const live = decodeManifest(manifest).tools.find(
       (tool) => tool.operation_id === operationId,
     );
     if (!live) throw new Error("This operation is unavailable on the connected instance.");

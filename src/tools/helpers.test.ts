@@ -33,6 +33,27 @@ describe("createToolContext — listAllWorkspaces", () => {
     expect(ctx.workspaceEnterpriseMap.get("ws_2")).toBe("ent_2");
   });
 
+  it("forgets the workspaces of a login that was replaced", async () => {
+    let account = "old";
+    const onLoginReplaced = new Set<() => void>();
+    const ctx = {
+      ...serverContext({
+        listEnterprises: vi.fn(async () => ({ data: [{ id: `ent_${account}` }] })),
+        listWorkspaces: vi.fn(async () => ({
+          data: [{ id: "ws", linked_repository: { owner: account, name: "infra" } }],
+        })),
+      }),
+      onLoginReplaced,
+    };
+    const tools = createToolContext(ctx);
+    expect(await tools.getWorkspaceRepo("ws")).toEqual({ owner: "old", name: "infra" });
+    account = "new";
+    onLoginReplaced.forEach((clear) => clear());
+    // Repo first: looking up the enterprise would list everything afresh.
+    expect(await tools.getWorkspaceRepo("ws")).toEqual({ owner: "new", name: "infra" });
+    expect(await tools.getEnterpriseForWorkspace("ws")).toBe("ent_new");
+  });
+
   it("skips an enterprise whose workspace list fails instead of failing every lookup", async () => {
     const ctx = serverContext({
       listEnterprises: vi.fn().mockResolvedValue({ data: [{ id: "ent_blocked" }, { id: "ent_2" }] }),

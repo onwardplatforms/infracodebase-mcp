@@ -318,6 +318,12 @@ export function createToolContext(context: ServerContext): ToolContext {
     return null;
   }
 
+  context.onLoginReplaced?.add(() => {
+    workspaceEnterpriseMap.clear();
+    workspaceRepoMap.clear();
+    unlistedWorkspaces.clear();
+  });
+
   function forgetWorkspaceRepo(workspaceId: string) {
     workspaceRepoMap.delete(workspaceId);
     unlistedWorkspaces.delete(workspaceId);

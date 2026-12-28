@@ -11,7 +11,9 @@ import type { Config } from "./config.js";
 import { FleetAnalytics, fleetAnalyticsDisabled } from "./fleet-analytics.js";
 import { InfracodebaseClient } from "./client.js";
 import { AuthSessionError } from "./oauth.js";
-import { chosenEnterpriseResolver } from "./enterprise-choice.js";
+import { enableSignIn, SignInSession } from "./sign-in.js";
+import { chosenEnterpriseResolver, settleEnterprise } from "./enterprise-choice.js";
+import { forgetContext } from "./session-context.js";
 import { manifestInstructions } from "./instructions.js";
 import { enableTelemetry, observePreflight, ObservedStdioTransport } from "./telemetry.js";
 import { curatedToolLoader } from "./tools/index.js";
@@ -28,6 +30,8 @@ export interface ServerContext {
    * when the client does not support roots.
    */
   listRoots?: () => Promise<string[]>;
+  /** Clears what is remembered about the signed-in account when its login is replaced. */
+  onLoginReplaced?: Set<() => void>;
   /** The enterprise to use when a read tool is called without enterprise_id. */
   chosenEnterpriseId?: () => Promise<string | undefined>;
 }
@@ -39,6 +43,9 @@ export async function createServer(
   config: Config,
   observe = false,
   fleet?: FleetAnalytics,
+  /** Lets tool calls open a browser sign-in. Absent when a token is configured. */
+  signIn?: SignInSession,
+  onLoginReplaced: Set<() => void> = new Set([forgetContext]),
 ): Promise<{
   server: McpServer;
   transport: StdioServerTransport;
@@ -46,7 +53,7 @@ export async function createServer(
 }> {
   const client = new InfracodebaseClient({
     baseUrl: config.apiUrl,
-    getAccessToken: config.getAccessToken,
+    getAccessToken: signIn?.getAccessToken ?? config.getAccessToken,
     authKind: config.authKind,
   });
 
@@ -59,6 +66,7 @@ export async function createServer(
   const context: ServerContext = {
     client,
     workspaceEnterpriseMap: new Map(),
+    onLoginReplaced,
     listRoots: async () => {
       if (!server.server.getClientCapabilities()?.roots) return [];
       const { roots } = await server.server.listRoots();
@@ -68,10 +76,12 @@ export async function createServer(
       apiUrl: config.apiUrl,
       authKind: config.authKind,
       client,
+      onLoginReplaced,
     }),
   };
 
   const registered = new Set<string>();
+  if (signIn) enableSignIn(server, signIn, registered);
   const curated = curatedToolLoader(server, context, registered);
   await registerManifestTools(server, client, registered, curated, context.listRoots, negotiated);
 
@@ -102,6 +112,10 @@ async function preflight(client: InfracodebaseClient, apiUrl: string): Promise<v
     log(`Ready - connected to ${apiUrl}${who}${enterprises}`);
   } catch (err) {
     if (err instanceof AuthSessionError) {
+      if (err.kind === "missing" || err.kind === "expired") {
+        log("Not signed in. The first tool call that needs it starts a browser sign-in.");
+        return;
+      }
       log(`⚠ ${err.message}`);
       return;
     }
@@ -115,10 +129,38 @@ async function preflight(client: InfracodebaseClient, apiUrl: string): Promise<v
   }
 }
 
+function createSignIn(
+  config: Config,
+  onLoginReplaced: Set<() => void>,
+  noOpen?: boolean,
+): SignInSession {
+  // Reads the saved login directly, so using it can't open another sign-in.
+  const client = new InfracodebaseClient({
+    baseUrl: config.apiUrl,
+    getAccessToken: config.getAccessToken,
+    authKind: "oauth",
+    requestTimeoutMs: 5_000,
+  });
+  return new SignInSession({
+    apiUrl: config.apiUrl,
+    noOpen,
+    onLoginReplaced: () => onLoginReplaced.forEach((clear) => clear()),
+    describeUser: async () => (await client.verifyToken()).email,
+    // As `infracodebase login` does: a saved enterprise must belong to whoever
+    // just signed in.
+    onSignedIn: async () => {
+      await settleEnterprise({ apiUrl: config.apiUrl, client });
+    },
+  });
+}
+
 /**
  * Start the MCP server
  */
-export async function startServer(config: Config): Promise<void> {
+export async function startServer(
+  config: Config,
+  options: { noOpen?: boolean } = {},
+): Promise<void> {
   let shutdownTelemetry: (() => Promise<void>) | undefined;
   if (process.env.INFRACODEBASE_OTEL_ENABLED === "1") {
     try {
@@ -133,10 +175,19 @@ export async function startServer(config: Config): Promise<void> {
   const fleet = fleetAnalyticsDisabled(process.env.INFRACODEBASE_MCP_ANALYTICS)
     ? undefined
     : new FleetAnalytics(config, log);
+  const onLoginReplaced = new Set([forgetContext]);
+  const signIn =
+    config.authKind === "oauth"
+      ? createSignIn(config, onLoginReplaced, options.noOpen)
+      : undefined;
+  // Without this an open sign-in keeps the process alive after its client quits.
+  process.stdin.once("end", () => void signIn?.close());
   const { server, transport, context } = await createServer(
     config,
     Boolean(shutdownTelemetry),
     fleet,
+    signIn,
+    onLoginReplaced,
   );
   if (shutdownTelemetry || fleet) {
     let exiting = false;
