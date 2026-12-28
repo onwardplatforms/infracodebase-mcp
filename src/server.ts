@@ -149,7 +149,7 @@ function createSignIn(
     // As `infracodebase login` does: a saved enterprise must belong to whoever
     // just signed in.
     onSignedIn: async () => {
-      await settleEnterprise({ apiUrl: config.apiUrl, client });
+      await settleEnterprise({ apiUrl: config.apiUrl, client, forgetUnconfirmed: true });
     },
   });
 }

@@ -22,6 +22,8 @@ interface StoredCredential {
   expiresAt: number;
   /** Scopes the user approved. Missing on logins saved by older versions. */
   scopes?: string[];
+  /** Set at sign-in and kept through renewals. Missing on logins saved by older versions. */
+  loginId?: string;
 }
 
 interface CredentialFile {
@@ -384,6 +386,18 @@ export async function savedLoginFingerprint(apiUrl: string, filePath: string): P
   return crypto.createHash("sha256").update(`${accessToken} ${refreshToken}`).digest("hex").slice(0, 16);
 }
 
+/** Which sign-in the saved login came from. Unlike the fingerprint, renewals keep it. */
+export async function savedLoginId(apiUrl: string, filePath: string): Promise<string | undefined> {
+  return (await readCredentialFile(filePath)).instances[instanceOrigin(apiUrl)]?.loginId;
+}
+
+/** Where apps on this computer coordinate one sign-in for an instance. */
+export function signInPaths(apiUrl: string, filePath: string): { claim: string; ended: string } {
+  const origin = crypto.createHash("sha256").update(instanceOrigin(apiUrl)).digest("hex");
+  const claim = `${filePath}.sign-in-${origin.slice(0, 12)}`;
+  return { claim, ended: `${claim}-ended` };
+}
+
 export async function logout(apiUrl: string, options: OAuthOptions = {}): Promise<boolean> {
   const filePath = options.credentialPath ?? defaultCredentialPath();
   const fetchImpl = options.fetch ?? fetch;
@@ -720,9 +734,12 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
         refreshRecoveryKey: randomUrlSafe(),
         expiresAt: now() + tokens.expires_in * 1000,
         scopes: tokens.scope?.split(/\s+/).filter(Boolean),
+        loginId: crypto.randomUUID(),
       };
       await writeCredentialFile(filePath, credentials);
     });
+    // An earlier decline is answered now. Left behind, it would count again after a sign-out.
+    await fs.rm(signInPaths(apiUrl, filePath).ended, { force: true }).catch(() => undefined);
   } finally {
     // close() waits for every open socket, and browsers keep spare connections
     // to the callback port open, so drop them or login never returns.

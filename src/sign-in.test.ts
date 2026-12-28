@@ -10,6 +10,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { InfracodebaseClient } from "./client.js";
+import { createStoredOAuthTokenProvider, login } from "./oauth.js";
 import { canOpenBrowser, enableSignIn, SignInClaim, SignInSession, type SignInOptions } from "./sign-in.js";
 
 /** A stand-in instance: OAuth endpoints plus an API that records what it received. */
@@ -500,6 +501,35 @@ describe("review findings", () => {
     expect(onLoginReplaced).toHaveBeenCalledTimes(1);
   });
 
+  it("clears it when another editor signs in as someone else, before the next tool runs", async () => {
+    const remembered = { enterprise: "first account's" as string | undefined };
+    const idle = await editor({ onLoginReplaced: () => (remembered.enterprise = undefined) });
+    await idle.call("read");
+    validTokens.clear(); // The login ends while this editor is idle.
+    const other = await editor();
+    expect(await other.call("read")).toMatchObject({ isError: false });
+    // Even a tool that sends nothing sees the change, so no argument is filled in from before.
+    expect(await idle.call("offline")).toMatchObject({ isError: false });
+    expect(remembered.enterprise).toBeUndefined();
+    expect(idle.openBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what it remembers when another editor only renews the login", async () => {
+    const onLoginReplaced = vi.fn();
+    const { call } = await editor({ onLoginReplaced });
+    await call("read");
+    const file = JSON.parse(await readFile(credentialPath, "utf8"));
+    file.instances[new URL(apiUrl).origin].expiresAt = 1;
+    await writeFile(credentialPath, JSON.stringify(file));
+    validTokens.add("renewed");
+    refresh = { status: 200, body: { access_token: "renewed", refresh_token: "r2", expires_in: 3600 } };
+    const other = await editor();
+    expect(await other.call("read")).toMatchObject({ isError: false });
+    expect(await call("read")).toMatchObject({ isError: false });
+    expect(other.openBrowser).not.toHaveBeenCalled();
+    expect(onLoginReplaced).not.toHaveBeenCalled();
+  });
+
   it("clears it too when the user approves after the call gave up", async () => {
     let link = "";
     const onLoginReplaced = vi.fn();
@@ -604,6 +634,29 @@ describe("review findings", () => {
     }
   });
 
+  it("signs in again when asked to, if the saved login was revoked elsewhere", async () => {
+    await saveLogin("revoked", Date.now() + 3_600_000);
+    const direct = new InfracodebaseClient({
+      baseUrl: apiUrl,
+      getAccessToken: createStoredOAuthTokenProvider(apiUrl, { credentialPath }),
+      authKind: "oauth",
+    });
+    const { call, openBrowser } = await editor({
+      describeUser: async () => (await direct.getMe()) && "ada@example.test",
+    });
+    expect((await call("sign_in")).text).toContain("as ada@example.test");
+    expect(openBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a decline once the user has signed in, even after signing out again", async () => {
+    await (await editor({ openBrowser: decline })).call("read");
+    await login(apiUrl, { credentialPath, openBrowser: approve }); // From a terminal.
+    await rm(credentialPath);
+    const later = await editor();
+    expect(await later.call("read")).toMatchObject({ isError: false });
+    expect(later.openBrowser).toHaveBeenCalledTimes(1);
+  });
+
   it("says which account signed in", async () => {
     const { call } = await editor({ describeUser: async () => "ada@example.test" });
     expect((await call("sign_in")).text).toContain("as ada@example.test");
@@ -623,6 +676,16 @@ describe("without a browser on this computer", () => {
     expect(await call("write")).toMatchObject({ isError: false });
     expect(received).toEqual(["POST /api/v1/things"]);
     expect(openBrowser).not.toHaveBeenCalled();
+  });
+
+  it("still mentions a token after nobody finished the sign-in", async () => {
+    const { call } = await editor({ canOpenBrowser: () => false, attemptTimeoutMs: 50 });
+    await call("read");
+    await vi.waitFor(async () => {
+      const { text } = await call("read");
+      expect(text).toContain("timed out");
+      expect(text).toContain("INFRACODEBASE_TOKEN");
+    });
   });
 
   it("finishes from a second editor that shares the sign-in", async () => {

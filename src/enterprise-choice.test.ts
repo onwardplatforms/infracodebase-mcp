@@ -83,6 +83,10 @@ describe("settleEnterprise", () => {
 
     expect(choice).toEqual({ kind: "unavailable", error: "503 Service Unavailable" });
     expect((await readSavedEnterprise(API, settingsPath))?.id).toBe("ent_b");
+
+    // Signed in from an editor, nobody sees the warning, and the account may have changed.
+    await settleEnterprise({ apiUrl: API, client, settingsPath, forgetUnconfirmed: true });
+    expect(await readSavedEnterprise(API, settingsPath)).toBeNull();
   });
 
   it("keeps choices per instance", async () => {

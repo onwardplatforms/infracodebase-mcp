@@ -22,6 +22,8 @@ import {
   defaultCredentialPath,
   ensureCredentialDirectory,
   savedLoginFingerprint,
+  savedLoginId,
+  signInPaths,
   launchBrowser,
   login,
   LoginEndedError,
@@ -319,6 +321,8 @@ export class SignInSession {
   /** Whether a login has worked here, and whether it stopped working since. */
   private used = false;
   private lost = false;
+  /** The saved login last seen here. Another app may replace it at any time. */
+  private loginId?: string;
   /** The last token the API refused. Its saved expiry may still look fine. */
   private refused?: string;
 
@@ -328,9 +332,9 @@ export class SignInSession {
       credentialPath: this.credentialPath,
       fetch: options.fetch,
     });
-    const origin = crypto.createHash("sha256").update(new URL(options.apiUrl).origin).digest("hex");
-    this.claimPath = `${this.credentialPath}.sign-in-${origin.slice(0, 12)}`;
-    this.endedPath = `${this.claimPath}-ended`;
+    const paths = signInPaths(options.apiUrl, this.credentialPath);
+    this.claimPath = paths.claim;
+    this.endedPath = paths.ended;
   }
 
   /**
@@ -343,10 +347,9 @@ export class SignInSession {
     if (call) failIfCancelled(call);
     this.refused = options?.rejected ?? this.refused;
     try {
-      const token = await this.stored({ rejected: this.refused });
+      const token = await this.useLogin();
       // Renewing a session takes a moment, and the client may have given up.
       if (call) failIfCancelled(call);
-      this.useLogin();
       return token;
     } catch (error) {
       if (!needsSignIn(error)) throw error;
@@ -354,18 +357,31 @@ export class SignInSession {
       if (!call) throw error;
     }
     await this.signInDuring(call);
-    const token = await this.stored({ rejected: this.refused });
+    const token = await this.useLogin();
     failIfCancelled(call);
-    this.useLogin();
     return token;
   };
 
-  /** A login works. The new one may be another account's, whichever call or app signed in. */
-  private useLogin(): void {
-    if (this.lost) this.options.onLoginReplaced?.();
-    this.lost = false;
+  /** The saved login's token, forgetting what belonged to the login it replaced. */
+  private async useLogin(): Promise<string> {
+    // Read first. If a new login lands in between, the next look notices it.
+    const loginId = await savedLoginId(this.options.apiUrl, this.credentialPath);
+    const token = await this.stored({ rejected: this.refused });
+    this.noticeLogin(loginId);
     this.used = true;
     this.ended = undefined;
+    return token;
+  }
+
+  /**
+   * The new login may be another account's. It shows as a new ID, whichever app
+   * signed in. Logins saved by older versions have none, so one that stopped
+   * working here counts as well.
+   */
+  private noticeLogin(loginId: string | undefined): void {
+    if (this.lost || (this.used && loginId !== this.loginId)) this.options.onLoginReplaced?.();
+    this.lost = false;
+    this.loginId = loginId;
   }
 
   /** Run a tool with sign-in available to it, and report a sign-in it could not finish. */
@@ -373,6 +389,13 @@ export class SignInSession {
     signal: AbortSignal | undefined,
     run: () => CallToolResult | Promise<CallToolResult>
   ): Promise<CallToolResult> {
+    // Before the tool fills in an enterprise or workspace the last account used.
+    if (this.used) {
+      await savedLoginId(this.options.apiUrl, this.credentialPath).then(
+        (loginId) => loginId !== this.loginId && this.noticeLogin(loginId),
+        () => undefined // The tool reports it, if it needs a login.
+      );
+    }
     const call: ToolCall = { signal, mayHaveChanged: false };
     let result: CallToolResult | undefined;
     try {
@@ -408,8 +431,14 @@ export class SignInSession {
     }
     this.dismissed = record?.id;
     if (this.ended === ended) this.ended = undefined;
-    await this.getAccessToken();
-    const user = await this.options.describeUser?.().catch(() => undefined);
+    const token = await this.getAccessToken();
+    const describe = async () => this.options.describeUser?.();
+    const user = await describe().catch(async (error) => {
+      if (!needsSignIn(error)) return undefined;
+      // Access was revoked, though the saved login still looked fine.
+      await this.getAccessToken({ rejected: token });
+      return describe().catch(() => undefined);
+    });
     return user
       ? `Signed in to InfraCodebase as ${user}. Tell the user which account this is, then continue with what they asked for.`
       : "The user is signed in to InfraCodebase. Continue with what they asked for.";
@@ -550,7 +579,7 @@ export class SignInSession {
       const reason = error instanceof LoginEndedError ? error.reason : "failed";
       this.ended =
         reason === "declined" || reason === "timed_out"
-          ? ENDED_MESSAGES[reason]
+          ? this.endedText(reason)
           : `The InfraCodebase sign-in did not finish: ${messageOf(error)} ${RETRY_HINT}`;
       // Before the claim is released, so an app waiting on it sees why it ended.
       if (reason !== "stopped") await this.recordEnded(reason).catch(() => undefined);
@@ -597,7 +626,15 @@ export class SignInSession {
     // An age below zero means a clock moved, so the record can't be judged.
     const age = Date.now() - record.at;
     const holds = age >= 0 && age < ENDED_SHARED_MS[record.reason];
-    return holds && record.login === (await this.savedLogin()) ? ENDED_MESSAGES[record.reason] : undefined;
+    return holds && record.login === (await this.savedLogin()) ? this.endedText(record.reason) : undefined;
+  }
+
+  private endedText(reason: EndedRecord["reason"]): string {
+    const message = ENDED_MESSAGES[reason];
+    // Without a browser here, there may be nobody to ask.
+    return reason === "timed_out" && !this.canOpen()
+      ? `${message} ${tokenAdvice(this.options.apiUrl)}`
+      : message;
   }
 
   private async readEnded(): Promise<EndedRecord | undefined> {
@@ -724,7 +761,6 @@ function needsSignIn(error: unknown): boolean {
 }
 
 function waitingMessage(attempt: Attempt, apiUrl: string): string {
-  const { origin } = new URL(apiUrl);
   if (!attempt.url) {
     return "InfraCodebase sign-in is still starting. Wait a moment, then run this tool again.";
   }
@@ -732,7 +768,11 @@ function waitingMessage(attempt: Attempt, apiUrl: string): string {
     "If their browser is on a different computer from this server, the last page won't load. Ask for that page's full address and pass it to sign_in as callback_url.";
   return attempt.browserOpened
     ? `The user needs to sign in to InfraCodebase. A browser window is open and waiting for them. Ask them to finish there, then run this tool again. If no window appeared, give them this link:\n${attempt.url}\n\n${remote}`
-    : `The user needs to sign in to InfraCodebase. Give them this link, then run this tool again once they have approved access:\n${attempt.url}\n\n${remote}\n\nWhere nobody can sign in, such as CI, set INFRACODEBASE_TOKEN to a token from ${origin}/settings/tokens instead.`;
+    : `The user needs to sign in to InfraCodebase. Give them this link, then run this tool again once they have approved access:\n${attempt.url}\n\n${remote}\n\n${tokenAdvice(apiUrl)}`;
+}
+
+function tokenAdvice(apiUrl: string): string {
+  return `Where nobody can sign in, such as CI, set INFRACODEBASE_TOKEN to a token from ${new URL(apiUrl).origin}/settings/tokens instead.`;
 }
 
 function messageOf(error: unknown): string {

@@ -52,19 +52,23 @@ export type EnterpriseChoice =
  * Settle the enterprise after sign-in. `ask` is only called with two or more
  * rows; without it (no terminal) a still-valid earlier choice is kept and
  * otherwise nothing is saved, so tools keep asking for enterprise_id. A failed
- * enterprise lookup leaves the saved choice alone and returns "unavailable":
- * a preference is never worth failing sign-in or setup over.
+ * enterprise lookup returns "unavailable": a preference is never worth failing
+ * sign-in or setup over. It leaves the saved choice alone, unless
+ * `forgetUnconfirmed` is set because nobody would see a warning that the choice
+ * may be another account's.
  */
 export async function settleEnterprise(options: {
   apiUrl: string;
   client: InfracodebaseClient;
   ask?: (rows: EnterpriseRow[], current: string | undefined) => Promise<EnterpriseRow | null>;
   settingsPath?: string;
+  forgetUnconfirmed?: boolean;
 }): Promise<EnterpriseChoice> {
   let rows: EnterpriseRow[];
   try {
     rows = await listEnterpriseRows(options.client);
   } catch (error) {
+    if (options.forgetUnconfirmed) await saveEnterprise(options.apiUrl, null, options.settingsPath);
     return { kind: "unavailable", error: error instanceof Error ? error.message : String(error) };
   }
   const saved = await readSavedEnterprise(options.apiUrl, options.settingsPath);
