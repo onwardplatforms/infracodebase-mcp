@@ -8,6 +8,7 @@
 import { InfracodebaseClient } from "../client.js";
 import type { Config } from "../config.js";
 import {
+  confirmSavedEnterprise,
   enterpriseLabel,
   findEnterprise,
   listEnterpriseRows,
@@ -24,7 +25,11 @@ export async function runEnterpriseCommand(args: string[], config: Config): Prom
   });
   const loginId = await currentLoginId(config.apiUrl);
   const rows = await listEnterpriseRows(client);
-  const saved = await readCurrentEnterprise(config.apiUrl);
+  // Under a token, `rows` may be someone else's and can't confirm the choice.
+  const saved =
+    config.authKind === "oauth"
+      ? await confirmSavedEnterprise({ apiUrl: config.apiUrl, rows, loginId })
+      : await readCurrentEnterprise(config.apiUrl);
 
   if (args[0] !== "use") {
     console.error(describeCurrent(rows, saved?.id, config.authKind));

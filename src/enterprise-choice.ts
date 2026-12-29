@@ -106,6 +106,31 @@ export async function settleEnterprise(options: {
 }
 
 /**
+ * The saved enterprise, for someone whose enterprises are `rows`. One chosen
+ * under an earlier sign-in counts once they are known to belong to it, and is
+ * saved under this one: settling it right after sign-in can fail or be cut
+ * short. `loginId` is the sign-in `rows` was looked up with.
+ */
+export async function confirmSavedEnterprise(options: {
+  apiUrl: string;
+  rows: EnterpriseRow[];
+  loginId: string | undefined;
+  settingsPath?: string;
+}): Promise<SavedEnterprise | null> {
+  const { apiUrl, rows, loginId, settingsPath } = options;
+  const saved = await readSavedEnterprise(apiUrl, settingsPath);
+  // A login that landed since may be another account's, with other enterprises.
+  if (!saved || loginId !== (await currentLoginId(apiUrl, settingsPath))) return null;
+  if (saved.loginId === loginId) return saved;
+  const row = rows.find((candidate) => candidate.id === saved.id);
+  if (!row) return null;
+  const enterprise = { ...toSaved(row), loginId };
+  // Unsaved, it is only checked again next time.
+  await saveEnterprise(apiUrl, enterprise, settingsPath).catch(() => undefined);
+  return enterprise;
+}
+
+/**
  * The enterprise a read tool falls back to when enterprise_id is omitted:
  * INFRACODEBASE_ENTERPRISE_ID, then (browser sign-in only) the saved choice,
  * then the caller's only enterprise when they belong to exactly one. The saved
@@ -141,8 +166,23 @@ export function chosenEnterpriseResolver(options: {
       noteFilledIn();
       return cache.only.id;
     }
+    const { apiUrl, settingsPath } = options;
+    const oauth = options.authKind === "oauth";
     try {
+      const loginId = oauth ? await currentLoginId(apiUrl, settingsPath) : undefined;
       const rows = await listEnterpriseRows(options.client);
+      if (oauth) {
+        const saved = await confirmSavedEnterprise({ apiUrl, rows, loginId, settingsPath });
+        if (saved) {
+          noteFilledIn();
+          return saved.id;
+        }
+        // The lookup itself can sign someone in. Look again next time rather
+        // than remember an answer that never considered their saved choice.
+        if (loginId !== (await currentLoginId(apiUrl, settingsPath))) {
+          return rows.length === 1 ? rows[0].id : undefined;
+        }
+      }
       cache.only = { id: rows.length === 1 ? rows[0].id : undefined };
       if (cache.only.id) noteFilledIn();
       return cache.only.id;

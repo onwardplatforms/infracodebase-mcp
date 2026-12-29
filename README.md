@@ -23,7 +23,7 @@ Signs you in through your browser and adds InfraCodebase to the MCP clients on y
 
 ### Manual
 
-**1. Authenticate.** You can skip this step: the first tool call that needs it opens your browser, then continues once you approve access. To sign in ahead of time, or where nobody can:
+**1. Authenticate.** You can skip this step: the first tool call that needs it opens your browser, then continues once you approve access. If it was relying on your saved enterprise or workspace, or approval takes longer than 45 seconds, it stops and your agent runs it again. To sign in ahead of time, or where nobody can:
 
 - **CLI.** Opens your browser and saves a renewable session on this machine, so your client config stays free of secrets.
 

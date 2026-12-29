@@ -159,12 +159,49 @@ describe("chosenEnterpriseResolver", () => {
     expect(await resolve()).toBe("ent_b");
   });
 
-  it("ignores a choice made under an earlier sign-in until it is settled again", async () => {
-    const signIn = (loginId: string) =>
-      fs.writeFile(
-        path.join(dir, "credentials.json"),
-        JSON.stringify({ version: 1, instances: { [new URL(API).origin]: { loginId } } })
-      );
+  const signIn = (loginId: string) =>
+    fs.writeFile(
+      path.join(dir, "credentials.json"),
+      JSON.stringify({ version: 1, instances: { [new URL(API).origin]: { loginId } } })
+    );
+
+  it("keeps using the saved choice after a sign-in whose enterprise lookup failed", async () => {
+    await signIn("first");
+    await saveEnterprise(API, { id: "ent_b", loginId: "first" }, settingsPath);
+    await signIn("second");
+    const listEnterprises = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("503 Service Unavailable"))
+      .mockResolvedValue({ data: [MINE_A, MINE_B] });
+    const client = { listEnterprises } as unknown as InfracodebaseClient;
+    expect(await settleEnterprise({ apiUrl: API, client, settingsPath })).toMatchObject({
+      kind: "unavailable",
+    });
+
+    const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "oauth", client, settingsPath });
+    expect(await resolve()).toBe("ent_b");
+    expect(await readSavedEnterprise(API, settingsPath)).toMatchObject({
+      id: "ent_b",
+      loginId: "second",
+    });
+    // Confirmed once, then read from the file.
+    expect(await resolve()).toBe("ent_b");
+    expect(listEnterprises).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers the saved choice when the lookup itself signed the person in", async () => {
+    await saveEnterprise(API, { id: "ent_b", loginId: "first" }, settingsPath);
+    const listEnterprises = vi.fn(async () => {
+      await signIn("second");
+      return { data: [MINE_A, MINE_B] };
+    });
+    const client = { listEnterprises } as unknown as InfracodebaseClient;
+    const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "oauth", client, settingsPath });
+    expect(await resolve()).toBeUndefined();
+    expect(await resolve()).toBe("ent_b");
+  });
+
+  it("ignores a choice made under an earlier sign-in that the new account can't open", async () => {
     const client = clientWith([MINE_A, MINE_B]);
     const resolve = chosenEnterpriseResolver({ apiUrl: API, authKind: "oauth", client, settingsPath });
     await signIn("first");
@@ -173,7 +210,9 @@ describe("chosenEnterpriseResolver", () => {
 
     // A new login is saved first. Its enterprise follows once the person has answered.
     await signIn("second");
+    vi.mocked(client.listEnterprises).mockResolvedValue({ data: [MINE_A, ACME] });
     expect(await resolve()).toBeUndefined();
+    expect((await readSavedEnterprise(API, settingsPath))?.loginId).toBe("first");
     await settleEnterprise({ apiUrl: API, client, settingsPath, ask: async () => MINE_A });
     expect(await resolve()).toBe("ent_a");
   });

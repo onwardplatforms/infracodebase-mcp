@@ -613,7 +613,14 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
   callback.catch(() => undefined);
 
   const server = http.createServer((request, response) => {
-    const callbackUrl = new URL(request.url || "/", "http://127.0.0.1");
+    // Any program on this computer can call this port, and an error thrown here
+    // would end a running MCP server.
+    const target = request.url || "/";
+    if (!URL.canParse(target, "http://127.0.0.1")) {
+      response.writeHead(400).end("Bad request");
+      return;
+    }
+    const callbackUrl = new URL(target, "http://127.0.0.1");
     if (callbackUrl.pathname !== "/oauth/callback") {
       response.writeHead(404).end("Not found");
       return;

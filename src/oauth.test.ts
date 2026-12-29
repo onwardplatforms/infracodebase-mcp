@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, stat, writeFile, mkdir, utimes } from "node:fs/promises";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -677,6 +678,41 @@ describe("stored OAuth sessions", () => {
       })
     ).resolves.toBeUndefined();
     expect(authorizationUrl).toContain("/mcp/authorize");
+  });
+
+  it("answers a malformed callback request and keeps waiting for the real one", async () => {
+    const credentialPath = await temporaryCredentialPath();
+    const statuses: Array<number | undefined> = [];
+    // fetch would tidy these paths up before sending them.
+    const requestPath = (port: string, target: string) =>
+      new Promise<void>((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port, path: target }, (response) => {
+            statuses.push(response.statusCode);
+            response.resume().once("end", resolve);
+          })
+          .once("error", reject);
+      });
+
+    await login("https://example.com/api/v1", {
+      credentialPath,
+      fetch: (async (input: string | URL | Request) =>
+        String(input).endsWith("/api/mcp/oauth/token")
+          ? Response.json({ access_token: "access-1", refresh_token: "refresh-1", expires_in: 600 })
+          : Response.json({ client_id: "client-1" })) as typeof fetch,
+      timeoutMs: 5_000,
+      openBrowser: async (url) => {
+        const authorize = new URL(url);
+        const callback = new URL(authorize.searchParams.get("redirect_uri")!);
+        await requestPath(callback.port, "//");
+        await requestPath(callback.port, "http://[");
+        callback.searchParams.set("code", "authorization-code");
+        callback.searchParams.set("state", authorize.searchParams.get("state")!);
+        await requestPath(callback.port, `${callback.pathname}${callback.search}`);
+      },
+    });
+
+    expect(statuses).toEqual([400, 400, 200]);
   });
 
   it("revokes the server grant before removing only the selected instance on logout", async () => {
