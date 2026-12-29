@@ -40,3 +40,18 @@ it("keeps the text summary bounded while leaving complete visible data in struct
   expect(result.data.body).toBe(body);
   expect(result.warnings).toEqual([]);
 });
+
+// A parser that reads these elements as plain text would pass on what a person can't see.
+it.each([
+  ["iframe", "<iframe>X</iframe>"],
+  ["noembed", "<noembed>X</noembed>"],
+  ["noframes", "<noframes>X</noframes>"],
+  ["plaintext", "<plaintext>X"],
+  ["SVG CDATA", "<svg><![CDATA[X]]></svg>"],
+])("removes hidden text and comments inside %s", (_name, wrapper) => {
+  const schema = { properties: { body: { type: "string", "x-untrusted": true } } };
+  for (const hidden of ["<span hidden>secret</span>", "<!--secret-->"]) {
+    const body = `Before ${wrapper.replace("X", hidden)}`;
+    expect(JSON.stringify(renderResult("work.get", { body }, schema))).not.toContain("secret");
+  }
+});
