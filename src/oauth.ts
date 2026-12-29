@@ -22,6 +22,8 @@ interface StoredCredential {
   expiresAt: number;
   /** Scopes the user approved. Missing on logins saved by older versions. */
   scopes?: string[];
+  /** Set at sign-in and kept through renewals. Missing on logins saved by older versions. */
+  loginId?: string;
 }
 
 interface CredentialFile {
@@ -67,6 +69,17 @@ export class AuthSessionError extends Error {
   }
 }
 
+/** A browser sign-in that opened but ended without a login. */
+export class LoginEndedError extends Error {
+  constructor(
+    readonly reason: "declined" | "timed_out" | "stopped" | "failed",
+    message: string
+  ) {
+    super(message);
+    this.name = "LoginEndedError";
+  }
+}
+
 interface RegistrationResponse {
   client_id: string;
 }
@@ -81,6 +94,8 @@ export interface LoginOptions extends OAuthOptions {
   openBrowser?: (url: string) => Promise<void>;
   onAuthorizationUrl?: (url: string) => void;
   timeoutMs?: number;
+  /** Stop waiting for the browser and close the callback listener. */
+  signal?: AbortSignal;
 }
 
 function instanceOrigin(apiUrl: string): string {
@@ -115,7 +130,7 @@ async function readCredentialFile(filePath: string): Promise<CredentialFile> {
   }
 }
 
-async function ensureCredentialDirectory(filePath: string): Promise<void> {
+export async function ensureCredentialDirectory(filePath: string): Promise<void> {
   const directory = path.dirname(filePath);
   await fs.mkdir(path.dirname(directory), { recursive: true });
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
@@ -307,48 +322,80 @@ export function createStoredOAuthTokenProvider(
     if (isCurrent(initial, rejected)) return initial.accessToken;
 
     return withCredentialLock(filePath, async () => {
-      const credentials = await readCredentialFile(filePath);
-      let current = credentials.instances[origin];
-      if (!current) {
-        throw new AuthSessionError(
-          "missing",
-          missingLoginMessage(origin, apiUrl)
-        );
-      }
-      // Another process may have refreshed while this one waited for the lock.
-      if (isCurrent(current, rejected)) return current.accessToken;
+      for (;;) {
+        const credentials = await readCredentialFile(filePath);
+        let current = credentials.instances[origin];
+        if (!current) {
+          throw new AuthSessionError("missing", missingLoginMessage(origin, apiUrl));
+        }
+        // Another process may have refreshed while this one waited for the lock.
+        if (isCurrent(current, rejected)) return current.accessToken;
 
-      // Persist the recovery key before making the request. If the server
-      // commits rotation but the response is lost, the next process can prove
-      // it is retrying the same logical refresh operation.
-      if (!current.refreshRecoveryKey) {
-        current = { ...current, refreshRecoveryKey: randomUrlSafe() };
-        credentials.instances[origin] = current;
-        await writeCredentialFile(filePath, credentials);
-      }
+        // Persist the recovery key before making the request. If the server
+        // commits rotation but the response is lost, the next process can prove
+        // it is retrying the same logical refresh operation.
+        if (!current.refreshRecoveryKey) {
+          current = { ...current, refreshRecoveryKey: randomUrlSafe() };
+          credentials.instances[origin] = current;
+          await writeCredentialFile(filePath, credentials);
+        }
 
-      let refreshed: StoredCredential;
-      try {
-        refreshed = await refreshCredentialWithRetry(apiUrl, current, fetchImpl, now);
-      } catch (error) {
-        if (!requiresNewLogin(error)) {
+        let refreshed: StoredCredential | undefined;
+        let failure: unknown;
+        try {
+          refreshed = await refreshCredentialWithRetry(apiUrl, current, fetchImpl, now);
+        } catch (error) {
+          failure = error;
+        }
+
+        // The lock can expire while this process is suspended, for example when a
+        // laptop sleeps during the request. If a login, a logout or another
+        // refresh changed the credential meanwhile, go by that one instead, and
+        // never write this one over it.
+        const latest = await readCredentialFile(filePath);
+        if (latest.instances[origin]?.refreshToken !== current.refreshToken) continue;
+
+        if (refreshed) {
+          latest.instances[origin] = refreshed;
+          await writeCredentialFile(filePath, latest);
+          return refreshed.accessToken;
+        }
+        if (!requiresNewLogin(failure)) {
           throw new AuthSessionError(
             "transient",
             "InfraCodebase could not renew your session right now. Your login is still saved; try again in a moment.",
-            { cause: error }
+            { cause: failure }
           );
         }
         throw new AuthSessionError(
           "expired",
           `Your InfraCodebase session has expired. Run \`infracodebase login --api-url ${apiUrl}\` again.`,
-          { cause: error }
+          { cause: failure }
         );
       }
-      credentials.instances[origin] = refreshed;
-      await writeCredentialFile(filePath, credentials);
-      return refreshed.accessToken;
     });
   };
+}
+
+/** Changes whenever this instance's saved login does. Doesn't reveal it. */
+export async function savedLoginFingerprint(apiUrl: string, filePath: string): Promise<string> {
+  const file = await readCredentialFile(filePath).catch(() => undefined);
+  const saved = file?.instances[instanceOrigin(apiUrl)];
+  if (!saved) return "none";
+  const { accessToken, refreshToken } = saved;
+  return crypto.createHash("sha256").update(`${accessToken} ${refreshToken}`).digest("hex").slice(0, 16);
+}
+
+/** Which sign-in the saved login came from. Unlike the fingerprint, renewals keep it. */
+export async function savedLoginId(apiUrl: string, filePath: string): Promise<string | undefined> {
+  return (await readCredentialFile(filePath)).instances[instanceOrigin(apiUrl)]?.loginId;
+}
+
+/** Where apps on this computer coordinate one sign-in for an instance. */
+export function signInPaths(apiUrl: string, filePath: string): { claim: string; ended: string } {
+  const origin = crypto.createHash("sha256").update(instanceOrigin(apiUrl)).digest("hex");
+  const claim = `${filePath}.sign-in-${origin.slice(0, 12)}`;
+  return { claim, ended: `${claim}-ended` };
 }
 
 export async function logout(apiUrl: string, options: OAuthOptions = {}): Promise<boolean> {
@@ -438,15 +485,15 @@ function callbackPage(kind: CallbackPageKind): string {
   const copy = {
     success: {
       title: "Device authorized",
-      message: "You can return to your terminal.",
+      message: "You can close this tab and return to your editor or terminal.",
     },
     oauth_error: {
       title: "Device not authorized",
-      message: "Return to your terminal for details, then try again.",
+      message: "Return to your editor or terminal for details, then try again.",
     },
     invalid_callback: {
       title: "This sign-in link is invalid",
-      message: "Return to your terminal and start the sign-in flow again.",
+      message: "Return to your editor or terminal and start signing in again.",
     },
   }[kind];
   return `<!doctype html>
@@ -498,14 +545,23 @@ function sendCallbackPage(
   response.end(callbackPage(kind), onSent);
 }
 
+function requestSignal(signal: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(OAUTH_FETCH_TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 /**
  * The CLI's built-in client ID, when this deployment has one. Older
  * deployments answer 404, and the CLI registers itself there instead.
  */
-async function builtInClientId(origin: string, fetchImpl: typeof fetch): Promise<string | null> {
+async function builtInClientId(
+  origin: string,
+  fetchImpl: typeof fetch,
+  signal?: AbortSignal
+): Promise<string | null> {
   try {
     const response = await fetchImpl(`${origin}/api/mcp/oauth/cli`, {
-      signal: AbortSignal.timeout(OAUTH_FETCH_TIMEOUT_MS),
+      signal: requestSignal(signal),
     });
     if (!response.ok) return null;
     const body = (await response.json()) as { client_id?: unknown };
@@ -518,11 +574,12 @@ async function builtInClientId(origin: string, fetchImpl: typeof fetch): Promise
 async function registerClient(
   origin: string,
   redirectUri: string,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  signal?: AbortSignal
 ): Promise<string> {
   const response = await fetchImpl(`${origin}/api/mcp/oauth/register`, {
     method: "POST",
-    signal: AbortSignal.timeout(OAUTH_FETCH_TIMEOUT_MS),
+    signal: requestSignal(signal),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       client_name: "InfraCodebase CLI",
@@ -551,9 +608,19 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
     resolveCallback = resolve;
     rejectCallback = reject;
   });
+  // The browser can answer before the wait below starts. Unhandled, that
+  // rejection would end a running MCP server.
+  callback.catch(() => undefined);
 
   const server = http.createServer((request, response) => {
-    const callbackUrl = new URL(request.url || "/", "http://127.0.0.1");
+    // Any program on this computer can call this port, and an error thrown here
+    // would end a running MCP server.
+    const target = request.url || "/";
+    if (!URL.canParse(target, "http://127.0.0.1")) {
+      response.writeHead(400).end("Bad request");
+      return;
+    }
+    const callbackUrl = new URL(target, "http://127.0.0.1");
     if (callbackUrl.pathname !== "/oauth/callback") {
       response.writeHead(404).end("Not found");
       return;
@@ -573,7 +640,10 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
         response,
         400,
         "oauth_error",
-        () => rejectCallback(new Error(description))
+        () =>
+          rejectCallback(
+            new LoginEndedError(oauthError === "access_denied" ? "declined" : "failed", description)
+          )
       );
       return;
     }
@@ -604,8 +674,10 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
     if (!address || typeof address === "string") throw new Error("Could not start OAuth callback.");
     const redirectUri = `http://127.0.0.1:${address.port}/oauth/callback`;
     const clientId =
-      (await builtInClientId(origin, fetchImpl)) ??
-      (await registerClient(origin, redirectUri, fetchImpl));
+      (await builtInClientId(origin, fetchImpl, options.signal)) ??
+      (await registerClient(origin, redirectUri, fetchImpl, options.signal));
+    // Whoever asked may have gone while that was in flight. Don't open a browser for nobody.
+    if (options.signal?.aborted) throw new LoginEndedError("stopped", "Login was stopped.");
     const authorizationUrl = new URL("/mcp/authorize", origin);
     authorizationUrl.search = new URLSearchParams({
       client_id: clientId,
@@ -623,16 +695,26 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
     await (options.openBrowser ?? launchBrowser)(authorizationUrlString).catch(() => undefined);
     const timeoutMs = options.timeoutMs ?? LOGIN_TIMEOUT_MS;
     let timeout: NodeJS.Timeout | undefined;
+    const stop = () => rejectCallback(new LoginEndedError("stopped", "Login was stopped."));
+    if (options.signal?.aborted) stop();
+    options.signal?.addEventListener("abort", stop, { once: true });
     const result = await Promise.race([
       callback,
       new Promise<never>((_, reject) => {
         timeout = setTimeout(
-          () => reject(new Error("Login timed out. Run `infracodebase login` to try again.")),
+          () =>
+            reject(
+              new LoginEndedError(
+                "timed_out",
+                "Login timed out. Run `infracodebase login` to try again."
+              )
+            ),
           timeoutMs
         );
       }),
     ]).finally(() => {
       if (timeout) clearTimeout(timeout);
+      options.signal?.removeEventListener("abort", stop);
     });
 
     const tokenResponse = await fetchImpl(`${origin}/api/mcp/oauth/token`, {
@@ -659,9 +741,12 @@ export async function login(apiUrl: string, options: LoginOptions = {}): Promise
         refreshRecoveryKey: randomUrlSafe(),
         expiresAt: now() + tokens.expires_in * 1000,
         scopes: tokens.scope?.split(/\s+/).filter(Boolean),
+        loginId: crypto.randomUUID(),
       };
       await writeCredentialFile(filePath, credentials);
     });
+    // An earlier decline is answered now. Left behind, it would count again after a sign-out.
+    await fs.rm(signInPaths(apiUrl, filePath).ended, { force: true }).catch(() => undefined);
   } finally {
     // close() waits for every open socket, and browsers keep spare connections
     // to the callback port open, so drop them or login never returns.

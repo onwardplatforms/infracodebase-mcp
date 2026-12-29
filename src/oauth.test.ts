@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, stat, writeFile, mkdir, utimes } from "node:fs/promises";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -271,6 +272,101 @@ describe("stored OAuth sessions", () => {
     expect(stored.instances["https://example.com"].refreshToken).toBe("refresh-1");
   });
 
+  it.each([
+    ["succeeds", 200, { access_token: "old-user", refresh_token: "old-2", expires_in: 3600 }],
+    ["is refused", 400, { error: "invalid_grant" }],
+  ])("keeps a login saved while its refresh was suspended, when that refresh %s", async (_, status, body) => {
+    const credentialPath = await temporaryCredentialPath();
+    await mkdir(path.dirname(credentialPath), { recursive: true });
+    const save = (instances: Record<string, unknown>) =>
+      writeFile(credentialPath, JSON.stringify({ version: 1, instances }));
+    const entry = (accessToken: string, refreshToken: string, expiresAt: number) => ({
+      clientId: "client-1",
+      resource: "https://example.com/api/v1",
+      accessToken,
+      refreshToken,
+      expiresAt,
+    });
+    const other = entry("other", "other-refresh", 9_999_999);
+    await save({ "https://example.com": entry("expired", "old-1", 1) });
+    const getAccessToken = createStoredOAuthTokenProvider("https://example.com/api/v1", {
+      credentialPath,
+      now: () => 10_000,
+      fetch: (async () => {
+        await save({
+          "https://example.com": entry("new-user", "new-1", 9_999_999),
+          "https://other.example": other,
+        });
+        return Response.json(body, { status });
+      }) as typeof fetch,
+    });
+    await expect(getAccessToken()).resolves.toBe("new-user");
+    const saved = JSON.parse(await readFile(credentialPath, "utf8")).instances;
+    expect(saved["https://example.com"].accessToken).toBe("new-user");
+    expect(saved["https://other.example"]).toEqual(other);
+  });
+
+  it.each([
+    ["succeeds", 200],
+    ["is refused", 400],
+  ])("renews the login saved meanwhile if it needs it, when the old refresh %s", async (_, status) => {
+    const credentialPath = await temporaryCredentialPath();
+    await mkdir(path.dirname(credentialPath), { recursive: true });
+    const save = (accessToken: string, refreshToken: string) => {
+      const saved = { clientId: "c", resource: "r", accessToken, refreshToken, expiresAt: 1 };
+      return writeFile(
+        credentialPath,
+        JSON.stringify({ version: 1, instances: { "https://example.com": saved } })
+      );
+    };
+    await save("old", "old-1");
+    const sent: Array<string | null> = [];
+    const getAccessToken = createStoredOAuthTokenProvider("https://example.com/api/v1", {
+      credentialPath,
+      now: () => 10_000,
+      fetch: (async (_url: string, init: RequestInit) => {
+        sent.push(new URLSearchParams(String(init.body)).get("refresh_token"));
+        if (sent.length === 2) {
+          return Response.json({ access_token: "new-user", refresh_token: "new-2", expires_in: 3600 });
+        }
+        await save("new-expired", "new-1");
+        return status === 200
+          ? Response.json({ access_token: "old-user", refresh_token: "old-2", expires_in: 3600 })
+          : Response.json({ error: "invalid_grant" }, { status });
+      }) as typeof fetch,
+    });
+    await expect(getAccessToken()).resolves.toBe("new-user");
+    expect(sent).toEqual(["old-1", "new-1"]);
+    const saved = JSON.parse(await readFile(credentialPath, "utf8")).instances;
+    expect(saved["https://example.com"]).toMatchObject({ accessToken: "new-user", refreshToken: "new-2" });
+  });
+
+  it("does not restore a login removed while its refresh was suspended", async () => {
+    const credentialPath = await temporaryCredentialPath();
+    await mkdir(path.dirname(credentialPath), { recursive: true });
+    const save = (instances: Record<string, unknown>) =>
+      writeFile(credentialPath, JSON.stringify({ version: 1, instances }));
+    await save({
+      "https://example.com": {
+        clientId: "client-1",
+        resource: "https://example.com/api/v1",
+        accessToken: "expired",
+        refreshToken: "old-1",
+        expiresAt: 1,
+      },
+    });
+    const getAccessToken = createStoredOAuthTokenProvider("https://example.com/api/v1", {
+      credentialPath,
+      now: () => 10_000,
+      fetch: (async () => {
+        await save({});
+        return Response.json({ access_token: "a", refresh_token: "b", expires_in: 3600 });
+      }) as typeof fetch,
+    });
+    await expect(getAccessToken()).rejects.toMatchObject({ kind: "missing" });
+    expect(JSON.parse(await readFile(credentialPath, "utf8")).instances).toEqual({});
+  });
+
   it("asks for a new login only when the server rejects the refresh grant", async () => {
     const credentialPath = await temporaryCredentialPath();
     await mkdir(path.dirname(credentialPath), { recursive: true });
@@ -498,7 +594,7 @@ describe("stored OAuth sessions", () => {
           pageAssertion = fetch(callback).then(async (response) => {
             const page = await response.text();
             expect(response.status).toBe(400);
-            expect(page).toContain("Return to your terminal for details");
+            expect(page).toContain("Return to your editor or terminal for details");
             expect(page).not.toContain(maliciousDescription);
             expect(page).not.toContain("&lt;script&gt;");
           });
@@ -582,6 +678,41 @@ describe("stored OAuth sessions", () => {
       })
     ).resolves.toBeUndefined();
     expect(authorizationUrl).toContain("/mcp/authorize");
+  });
+
+  it("answers a malformed callback request and keeps waiting for the real one", async () => {
+    const credentialPath = await temporaryCredentialPath();
+    const statuses: Array<number | undefined> = [];
+    // fetch would tidy these paths up before sending them.
+    const requestPath = (port: string, target: string) =>
+      new Promise<void>((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port, path: target }, (response) => {
+            statuses.push(response.statusCode);
+            response.resume().once("end", resolve);
+          })
+          .once("error", reject);
+      });
+
+    await login("https://example.com/api/v1", {
+      credentialPath,
+      fetch: (async (input: string | URL | Request) =>
+        String(input).endsWith("/api/mcp/oauth/token")
+          ? Response.json({ access_token: "access-1", refresh_token: "refresh-1", expires_in: 600 })
+          : Response.json({ client_id: "client-1" })) as typeof fetch,
+      timeoutMs: 5_000,
+      openBrowser: async (url) => {
+        const authorize = new URL(url);
+        const callback = new URL(authorize.searchParams.get("redirect_uri")!);
+        await requestPath(callback.port, "//");
+        await requestPath(callback.port, "http://[");
+        callback.searchParams.set("code", "authorization-code");
+        callback.searchParams.set("state", authorize.searchParams.get("state")!);
+        await requestPath(callback.port, `${callback.pathname}${callback.search}`);
+      },
+    });
+
+    expect(statuses).toEqual([400, 400, 200]);
   });
 
   it("revokes the server grant before removing only the selected instance on logout", async () => {

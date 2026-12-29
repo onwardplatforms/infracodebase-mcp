@@ -6,6 +6,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AccessTokenProvider } from "./oauth.js";
+import { noteChangeSent } from "./sign-in.js";
 import { apiRouteTemplate, observeApi } from "./telemetry.js";
 import { VERSION } from "./version.js";
 
@@ -116,8 +117,11 @@ export class InfracodebaseClient {
       // Each attempt gets its own deadline, so the 401 retry below is not
       // charged for the time the first attempt spent.
       const send = async (token: string) => {
+        // Until the API refuses it, a change may have been made: a timeout or a
+        // 5xx leaves that unknown.
+        let refused = method === "GET";
         try {
-          return await fetch(url, {
+          const response = await fetch(url, {
             method,
             headers: {
               ...traceHeaders,
@@ -131,6 +135,8 @@ export class InfracodebaseClient {
             body: options?.body ? JSON.stringify(options.body) : undefined,
             signal: options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs),
           });
+          refused ||= response.status >= 400 && response.status < 500;
+          return response;
         } catch (err) {
           if (isTimeout(err)) throw new ApiTimeoutError(method, url, timeoutMs);
           if (err instanceof TypeError && err.message === "fetch failed") {
@@ -144,6 +150,8 @@ export class InfracodebaseClient {
             );
           }
           throw err;
+        } finally {
+          if (!refused) noteChangeSent();
         }
       };
 

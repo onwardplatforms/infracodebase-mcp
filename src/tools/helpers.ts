@@ -46,7 +46,7 @@ import {
 } from "./validation.js";
 
 const NO_ENTERPRISE_CHOSEN =
-  "No enterprise chosen. Pass enterprise_id (from list_enterprises), or have the user run `infracodebase enterprise use <slug>`.";
+  "No enterprise chosen. Pass enterprise_id (from list_enterprises), or have the user run `npx -y @infracodebase/mcp@latest enterprise use <slug>`.";
 
 export type Args = Record<string, any>;
 
@@ -317,6 +317,12 @@ export function createToolContext(context: ServerContext): ToolContext {
     unlistedWorkspaces.add(workspaceId);
     return null;
   }
+
+  context.onLoginReplaced?.add(() => {
+    workspaceEnterpriseMap.clear();
+    workspaceRepoMap.clear();
+    unlistedWorkspaces.clear();
+  });
 
   function forgetWorkspaceRepo(workspaceId: string) {
     workspaceRepoMap.delete(workspaceId);

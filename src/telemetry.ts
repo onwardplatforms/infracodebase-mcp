@@ -202,7 +202,7 @@ const networkErrors = new Map<string, FleetFailure>([
 
 export function classifyApiError(error: unknown): FleetFailure | undefined {
   const e = error as { status?: number; name?: string; cause?: { code?: string } } | null;
-  if (e?.status === 401) return "authentication";
+  if (e?.status === 401 || e?.name === "SignInRequiredError") return "authentication";
   if (e?.status === 403) return "permission";
   if (e?.status === 429) return "rate_limited";
   if (e?.status === 408 || e?.status === 504 || (e?.name === "TimeoutError" || e?.name === "ApiTimeoutError")) return "timeout";

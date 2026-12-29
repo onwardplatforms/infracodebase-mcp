@@ -28,7 +28,8 @@ Options:
           .map((client) => client.id)
           .join(", ")}
   --no-open
-        Print the sign-in URL instead of opening a browser (init and login).
+        Print the sign-in URL instead of opening a browser. When the server is
+        started with it, the agent hands the user the link.
   INFRACODEBASE_TOKEN / --token <token>
         Personal access token. Use it where browser login can't work: cloud
         agents such as Devin, CI, and other machines without your browser.

@@ -375,7 +375,7 @@ export const CLIENTS: McpClient[] = [
   }),
   jsonClient({
     id: "cursor",
-    label: "Cursor",
+    label: "Grok Build (formerly Cursor)",
     installDir: (env) => path.join(env.home, ".cursor"),
     configFile: (env) => path.join(env.home, ".cursor", "mcp.json"),
     key: "mcpServers",

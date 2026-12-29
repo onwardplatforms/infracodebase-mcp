@@ -23,6 +23,7 @@ import {
 import { importRulesTool, runImportRules } from "./import-rules.js";
 import { localDiagram } from "./local-diagrams.js";
 import { session } from "./session-context.js";
+import { noteFilledIn } from "./sign-in.js";
 import { GROUPED_DESCRIPTIONS } from "./tools/validation.js";
 import type { prepare, Tool } from "./manifest.js";
 
@@ -312,6 +313,8 @@ export function registerGroupedCatalog(
     // enterprise, and a guessed one would read as "workspace not found".
     const withSession = (args: Args): Args => {
       const sessionWorkspace = args.workspace_id === undefined || args.workspace_id === session.workspace?.id;
+      if ((args.workspace_id === undefined && session.workspace) || (sessionWorkspace && !args.enterprise_id && session.enterprise))
+        noteFilledIn();
       return {
         ...args,
         enterprise_id: args.enterprise_id ?? (sessionWorkspace ? session.enterprise?.id : undefined),

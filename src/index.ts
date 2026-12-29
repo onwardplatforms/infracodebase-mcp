@@ -76,7 +76,7 @@ async function main() {
       case undefined:
       case "start": {
         const config = loadConfig(overrides);
-        await startServer(config);
+        await startServer(config, { noOpen });
         return;
       }
 

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 import { ApiError } from "./client.js";
 import { session } from "./session-context.js";
+import { noteFilledIn } from "./sign-in.js";
 
 type Args = Record<string, unknown>;
 type Json = Record<string, unknown>;
@@ -216,10 +217,14 @@ export function inferScope(tool: GroupedTool, input: Args): Args {
   const accepts = (field: string) =>
     (tool.inputSchema.properties as Json | undefined)?.[field] !== undefined;
   if (args.scope !== "personal") {
-    if (!has("workspace_id") && session.workspace && accepts("workspace_id") && args.scope !== "enterprise")
+    if (!has("workspace_id") && session.workspace && accepts("workspace_id") && args.scope !== "enterprise") {
       args.workspace_id = session.workspace.id;
-    if (!has("enterprise_id") && session.enterprise && accepts("enterprise_id"))
+      noteFilledIn();
+    }
+    if (!has("enterprise_id") && session.enterprise && accepts("enterprise_id")) {
       args.enterprise_id = session.enterprise.id;
+      noteFilledIn();
+    }
   }
   return args;
 }
